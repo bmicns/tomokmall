@@ -8,8 +8,15 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
+require __DIR__ . '/../app/legal.php';
 
-render_header('이용약관');
+// ?embed=1 = 회원가입 창 스크롤 칸용 본문 조각(머리·꼬리·목차 없이 — app/legal.php)
+$legalEmbed = legal_embed_requested();
+if ($legalEmbed) {
+    legal_embed_begin();
+} else {
+    render_header('이용약관');
+}
 ?>
 <article class="legal-page">
   <h1 class="legal-title">이용약관</h1>
@@ -43,7 +50,7 @@ render_header('이용약관');
 
   <h3>제3조 (약관의 게시와 변경)</h3>
   <ol>
-    <li>회사는 이 약관과 회사 정보(상호, 대표자, 주소, 전화, 이메일, 사업자등록번호, 통신판매업 신고번호, 개인정보 보호책임자)를 사이트 하단에 게시합니다.</li>
+    <li>회사는 이 약관과 회사 정보(상호, 대표자, 주소, 전화, 이메일, 사업자등록번호, 통신판매업 신고번호)를 사이트 하단에 게시합니다.</li>
     <li>회사는 관련 법령을 어기지 않는 범위에서 이 약관을 바꿀 수 있습니다. 바꿀 때는 적용일 전 7일(이용자에게 불리한 변경은 30일)부터 바뀐 내용과 적용일을 사이트에 알립니다.</li>
     <li>바뀐 약관은 적용일 이후에 맺는 계약에만 적용하고, 그 전에 맺은 계약은 이전 약관을 따릅니다.</li>
     <li>이 약관에 없는 사항은 「전자상거래 등에서의 소비자보호에 관한 법률」, 「약관의 규제에 관한 법률」 등 관련 법령과 상관례를 따릅니다.</li>
@@ -188,4 +195,4 @@ render_header('이용약관');
   <h2>부칙</h2>
   <p>이 약관은 2026년 12월 1일부터 시행합니다.</p>
 </article>
-<?php render_footer(); ?>
+<?php if ($legalEmbed) { legal_embed_end(); } else { render_footer(); } ?>

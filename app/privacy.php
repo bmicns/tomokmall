@@ -37,6 +37,7 @@ const PRIVACY_WITHDRAWN_NAME     = '탈퇴회원';
 const PRIVACY_WITHDRAW_ROLES     = ['customer', 'corporate'];
 const PRIVACY_ACTIVE_ESTIMATE    = ['CONFIRMED', 'APPROVED'];  // 확정·승인 뒤 납품 전이면 진행 중
 const PRIVACY_WITHDRAW_MEMO_MAX  = 300;     // 남기실 말씀 최대 글자(withdraw_reasons.memo)
+const PRIVACY_WITHDRAW_REASON_ETC = 7;      // '기타' — 남기실 말씀은 이 사유를 고를 때만 받는다(사용자 결정 2026-11-30)
 /** 탈퇴 사유(번호는 DB 에 저장되므로 바꾸지 않는다 — 새 사유는 뒤에 번호를 더한다) */
 const PRIVACY_WITHDRAW_REASONS   = [
     1 => '상품 종류가 부족함',
@@ -66,6 +67,19 @@ function privacy_table_exists(PDO $pdo, string $table): bool
     return $cache[$table];
 }
 
+/** 진행 중(확정·승인 뒤 납품 전) 견적 수 — 탈퇴를 막는 조건, 마이페이지 탈퇴 화면 안내에도 쓴다 */
+function privacy_active_estimate_count(int $userId): int
+{
+    $pdo = db();
+    if (!$pdo) {
+        return 0;
+    }
+    $in = implode(',', array_fill(0, count(PRIVACY_ACTIVE_ESTIMATE), '?'));
+    $st = $pdo->prepare("SELECT COUNT(*) FROM estimates WHERE user_id = ? AND status IN ($in) AND delivery_completed_at IS NULL");
+    $st->execute(array_merge([$userId], PRIVACY_ACTIVE_ESTIMATE));
+    return (int) $st->fetchColumn();
+}
+
 /** 탈퇴를 막는 이유 — null 이면 탈퇴 가능 */
 function privacy_withdraw_blocker(int $userId): ?string
 {
@@ -82,10 +96,7 @@ function privacy_withdraw_blocker(int $userId): ?string
     if (!in_array((string) $u['role'], PRIVACY_WITHDRAW_ROLES, true)) {
         return '직원·관리자 계정은 여기서 탈퇴할 수 없습니다. 관리자에게 계정 정리를 요청해 주세요.';
     }
-    $in = implode(',', array_fill(0, count(PRIVACY_ACTIVE_ESTIMATE), '?'));
-    $st = $pdo->prepare("SELECT COUNT(*) FROM estimates WHERE user_id = ? AND status IN ($in) AND delivery_completed_at IS NULL");
-    $st->execute(array_merge([$userId], PRIVACY_ACTIVE_ESTIMATE));
-    if ((int) $st->fetchColumn() > 0) {
+    if (privacy_active_estimate_count($userId) > 0) {
         return '진행 중인 견적·납품이 있어 지금은 탈퇴할 수 없습니다. 납품이 끝난 뒤 다시 시도하시거나 고객센터로 문의해 주세요.';
     }
     return null;
@@ -177,7 +188,8 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
         }
         // 탈퇴 사유(회원과 연결 없음 — id·이메일·시각 저장 안 함)
         $code = ($reasonCode !== null && isset(PRIVACY_WITHDRAW_REASONS[$reasonCode])) ? $reasonCode : null;
-        $memo = mb_substr(privacy_scrub_text($memo), 0, PRIVACY_WITHDRAW_MEMO_MAX);
+        // 남기실 말씀은 '기타'일 때만(화면도 기타를 고를 때만 칸을 보임 — 11-30)
+        $memo = $code === PRIVACY_WITHDRAW_REASON_ETC ? mb_substr(privacy_scrub_text($memo), 0, PRIVACY_WITHDRAW_MEMO_MAX) : '';
         if (($code !== null || $memo !== '') && privacy_table_exists($pdo, 'withdraw_reasons')) {
             $st = $pdo->prepare(
                 'INSERT INTO withdraw_reasons (reason_code, memo, member_role, created_on) VALUES (:c, :m, :r, CURDATE())'
