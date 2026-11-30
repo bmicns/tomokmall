@@ -346,9 +346,9 @@ async function loadProducts(catId) {
 function addProductCard(pid, btn) {
   const qty = btn.previousElementSibling.value;
   quickItems('add', pid, qty);
-  const orig = btn.textContent;
-  btn.textContent = '✓ 추가됨'; btn.disabled = true;
-  setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 900);
+  // 버튼 글자는 바꾸지 않음(사용자 요청 2026-11-30 — '✓ 추가됨' 없앰). 잠깐 두 번 눌림만 막음
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; }, 900);
 }
 
 function clearAll() {
