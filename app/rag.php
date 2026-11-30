@@ -312,8 +312,8 @@ function rag_pair_turn_events(array $messages, array $logs): array
         // chat.php 질문 엔드포인트와 같은 방식으로 자른 질문(최대 1000자)으로 비교
         $q = trim(mb_substr(trim($m['content']), 0, 1000));
         for ($x = $k; $x >= 0; $x--) {
-            if ((string) $logs[$x]['user_msg'] !== $q) {
-                continue;
+            if ((string) $logs[$x]['user_msg'] !== $q || str_contains((string) ($logs[$x]['events_json'] ?? ''), '"type":"ai_error"')) {
+                continue;   // 실패 턴 기록(관리자용, 대화에는 저장되지 않음)은 짝짓지 않음
             }
             $k      = $x - 1;
             $events = json_decode((string) ($logs[$x]['events_json'] ?? ''), true);
@@ -994,10 +994,10 @@ function rag_log_chat(
 }
 
 /**
- * OpenAI API POST — 단순 curl (20초 타임아웃)
- * 반환: 응답 JSON 문자열, 실패 시 false
+ * OpenAI API POST — 단순 curl (기본 45초 타임아웃)
+ * 반환: 응답 JSON 문자열, 실패 시 false. $info 에 관리자 기록용 상세(errno·HTTP 코드·걸린 시간)를 채운다.
  */
-function rag_curl_post(string $url, string $body, array $headers): string|false
+function rag_curl_post(string $url, string $body, array $headers, ?array &$info = null, int $timeout = 45): string|false
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
@@ -1005,14 +1005,97 @@ function rag_curl_post(string $url, string $body, array $headers): string|false
         CURLOPT_POSTFIELDS     => $body,
         CURLOPT_HTTPHEADER     => $headers,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT        => 45,   // 도구 결과가 붙은 GPT-4o 응답은 20초를 넘길 때가 있다(2026-10-29 실제 시험 1건 시간 초과)
+        CURLOPT_CONNECTTIMEOUT => min(10, max(1, $timeout)),
+        CURLOPT_TIMEOUT        => max(1, $timeout),   // 도구 결과가 붙은 GPT-4o 응답은 20초를 넘길 때가 있다(2026-10-29 실제 시험 1건 시간 초과)
     ]);
     $raw   = curl_exec($ch);
     $errno = curl_errno($ch);
+    $info  = [
+        'errno'   => $errno,
+        'error'   => $errno ? curl_error($ch) : '',
+        'http'    => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE),
+        'seconds' => round((float) curl_getinfo($ch, CURLINFO_TOTAL_TIME), 1),
+        'timeout' => $timeout,
+    ];
     curl_close($ch);
     if ($errno) return false;
     return $raw;
+}
+
+/**
+ * AI 상담 실패 처리 — 고객 문구와 관리자 기록을 나눈다(사용자 요청 2026-11-30: 'API 응답 시간이 초과되었습니다' 같은 말을 고객에게 보이지 않음).
+ * 고객: 기술 용어 없는 한 문장(11번가·G마켓 오류 안내 표현) — 로그인 계정은 카카오톡 채널 1:1 상담 안내 끝말(A3 문장, 화면에서 안내 상자가 붙음).
+ * 관리자: 원인·상세·걸린 시간을 서버 로그(error_log)와 상담 로그(chat_logs, 이벤트 'ai_error' — 관리자 'AI 상담로그' 화면)에 남김.
+ */
+const RAG_FAIL_REASONS = [
+    'timeout'      => 'AI 서버(OpenAI) 응답 시간 초과',
+    'network'      => 'AI 서버(OpenAI) 연결 실패',
+    'api_error'    => 'AI 서버(OpenAI) 오류 응답',
+    'bad_response' => 'AI 서버(OpenAI) 응답을 읽지 못함',
+    'no_key'       => 'OpenAI API 키 없음(설정 확인)',
+    'no_answer'    => '답변 없이 끝남(도구 반복 한도 뒤 마지막 요청 실패)',
+    'time_budget'  => '처리 시간 한도 도달(손님 화면 기다림 한도 전에 끊음)',
+];
+
+/** 서버가 한 턴에 쓰는 시간 한도(초) — 화면 기다림 한도(AI 상담 85초·빠른 상담 95초)보다 짧게 두어 화면이 먼저 끊기지 않게 한다 */
+const RAG_TIME_BUDGET = 78;
+
+/** 고객에게 보이는 실패 문구 — $member: 로그인 계정(카카오톡 채널 1:1 상담 안내를 보는 계정) */
+function rag_customer_error_text(bool $member): string
+{
+    return $member
+        ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+        : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
+/** 관리자 상세에서 키 모양 글자를 가림(OpenAI 오류 문장에 키 일부가 들어올 수 있음) */
+function rag_fail_mask(string $s): string
+{
+    $s = (string) preg_replace('/\b(sk|org|proj)-[A-Za-z0-9_\-*]{4,}/', '$1-***', $s);
+    return mb_substr(trim($s), 0, 300);
+}
+
+/**
+ * 실패 결과 — 'error' 는 고객 문구, 'fail' 은 관리자 기록용(화면 응답에서는 빼고 chat_logs 에 남김).
+ * @param array $ctx curl 정보(errno·http·seconds·timeout)·step(몇 번째 요청)·elapsed(턴 전체 초)
+ */
+function rag_fail(string $code, string $detail, bool $member, array $ctx = [], array $extra = []): array
+{
+    $fail = [
+        'type'    => 'ai_error',
+        'code'    => $code,
+        'reason'  => RAG_FAIL_REASONS[$code] ?? $code,
+        'detail'  => rag_fail_mask($detail),
+        'at'      => date('Y-m-d H:i:s'),
+    ];
+    foreach (['step', 'elapsed', 'seconds', 'timeout', 'http', 'errno'] as $k) {
+        if (isset($ctx[$k]) && $ctx[$k] !== '' && $ctx[$k] !== 0) { $fail[$k] = $ctx[$k]; }
+    }
+    error_log('ai consult fail: ' . json_encode($fail, JSON_UNESCAPED_UNICODE));
+    return array_merge(['ok' => false, 'text' => '', 'events' => []], $extra, [
+        'error' => rag_customer_error_text($member),
+        'fail'  => $fail,
+    ]);
+}
+
+/** curl 실패 정보 → 실패 코드·상세 */
+function rag_fail_from_curl(array $info): array
+{
+    $errno = (int) ($info['errno'] ?? 0);
+    if ($errno === 28) {   // CURLE_OPERATION_TIMEDOUT
+        return ['timeout', ($info['timeout'] ?? 45) . '초 안에 응답 없음' . (($info['error'] ?? '') !== '' ? ' — ' . $info['error'] : '')];
+    }
+    return ['network', 'curl ' . $errno . (($info['error'] ?? '') !== '' ? ' — ' . $info['error'] : '')];
+}
+
+/**
+ * 상담 실패 턴을 상담 로그에 남김 — 고객이 본 문구 + 관리자 상세(이벤트 'ai_error'). 화면 응답에는 'fail' 을 넣지 않는다.
+ * 이전 대화 복원(rag_pair_turn_events)은 이 행을 건너뛴다.
+ */
+function rag_log_fail(string $sid, string $userMsg, array $result, ?int $userId): void
+{
+    if (empty($result['fail']) || !is_array($result['fail'])) { return; }
+    rag_log_chat($sid, $userMsg, (string) ($result['error'] ?? ''), [$result['fail']], (string) ($result['category'] ?? ''), $userId);
 }
 
 /**
@@ -2742,12 +2825,14 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
 {
     global $config;
 
+    $member  = function_exists('consult_cta_visible_now') && consult_cta_visible_now();   // 세션을 닫기 전에(실패 문구 끝말 — 로그인 계정만 카카오톡 안내)
+    $started = microtime(true);
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 
     $apiKey = $config['openai']['api_key'] ?? '';
     $model  = $config['openai']['model']   ?? 'gpt-4o-mini';
     if (!$apiKey) {
-        return ['ok' => false, 'text' => '', 'events' => [], 'error' => 'API 키가 설정되지 않았습니다.'];
+        return rag_fail('no_key', 'config openai.api_key 비어 있음', $member);
     }
 
     // 프롬프트·근거 생성(rag_build_prompt) — 내용은 분리 전과 동일
@@ -2856,20 +2941,32 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
         $forceAdd    = false;
         $forceUpdate = false;
 
+        // 턴 전체 시간 한도(RAG_TIME_BUDGET) 안에서만 기다림 — 화면이 먼저 끊겨 관리자 기록 없이 사라지지 않게
+        $left = (int) floor(RAG_TIME_BUDGET - (microtime(true) - $started));
+        $failExtra = ['text' => $responseText, 'events' => $events, 'tools' => $toolLog, 'category' => $categoryKey];
+        if ($left < 8) {
+            return rag_fail('time_budget', ($iter + 1) . '번째 AI 요청 전 남은 시간 ' . max(0, $left) . '초', $member,
+                ['step' => $iter + 1, 'elapsed' => round(microtime(true) - $started, 1)], $failExtra);
+        }
+        $curlInfo = [];
         $raw = rag_curl_post(
             $chatUrl,
             $body,
-            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey]
+            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
+            $curlInfo,
+            min(45, $left)
         );
+        $failCtx = $curlInfo + ['step' => $iter + 1, 'elapsed' => round(microtime(true) - $started, 1)];
         if ($raw === false) {
-            return ['ok' => false, 'text' => $responseText, 'events' => $events, 'tools' => $toolLog,
-                    'error' => 'API 응답 시간이 초과되었습니다. 다시 시도해 주세요.'];
+            [$fc, $fd] = rag_fail_from_curl($curlInfo);
+            return rag_fail($fc, $fd, $member, $failCtx, $failExtra);
         }
 
         $resp = json_decode($raw, true);
         if (!$resp || isset($resp['error'])) {
-            $errMsg = $resp['error']['message'] ?? '알 수 없는 오류가 발생했습니다.';
-            return ['ok' => false, 'text' => $responseText, 'events' => $events, 'tools' => $toolLog, 'error' => $errMsg];
+            return $resp
+                ? rag_fail('api_error', (string) ($resp['error']['message'] ?? '') . ' [' . (string) ($resp['error']['type'] ?? $resp['error']['code'] ?? '') . ']', $member, $failCtx, $failExtra)
+                : rag_fail('bad_response', 'HTTP ' . ($curlInfo['http'] ?? 0) . ' — ' . mb_substr((string) $raw, 0, 120), $member, $failCtx, $failExtra);
         }
 
         $choice       = $resp['choices'][0]     ?? [];
@@ -2998,14 +3095,19 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
 
     // 도구 호출만 하다 반복 한도에 닿으면 최종 답 없이 끝난다(빈 답변) → 도구 없이 답만 1회 더 요청
     if (!$answered) {
-        $raw = rag_curl_post($chatUrl, json_encode(['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages]),
-            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey]);
+        $left = (int) floor(RAG_TIME_BUDGET - (microtime(true) - $started));
+        $curlInfo = [];
+        $raw = $left < 8 ? false : rag_curl_post($chatUrl, json_encode(['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages]),
+            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $curlInfo, min(45, max(1, $left)));
         $final = $raw === false ? null : json_decode($raw, true);
         $content = (string) ($final['choices'][0]['message']['content'] ?? '');
         if ($content !== '') {
             $responseText .= ($responseText !== '' ? "\n" : '') . $content;
         } elseif ($responseText === '' && $preToolText === '') {
-            return ['ok' => false, 'text' => '', 'events' => $events, 'tools' => $toolLog, 'error' => '답변을 만들지 못했습니다. 다시 시도해 주세요.'];
+            $why = $left < 8 ? '마지막 요청 전 남은 시간 ' . max(0, $left) . '초'
+                : ($raw === false ? implode(' — ', rag_fail_from_curl($curlInfo)) : (string) ($final['error']['message'] ?? '빈 답변'));
+            return rag_fail('no_answer', $why, $member, $curlInfo + ['elapsed' => round(microtime(true) - $started, 1)],
+                ['events' => $events, 'tools' => $toolLog, 'category' => $categoryKey]);
         }
     }
 

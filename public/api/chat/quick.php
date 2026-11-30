@@ -343,10 +343,16 @@ if ($action === 'photo') {
         exit;
     }
     set_time_limit(150);
-    $read = quick_photo_read($img['bytes'], $img['mime']);
+    $photoFail = null;
+    $read = quick_photo_read($img['bytes'], $img['mime'], $photoFail);
     unset($img);
     if ($read === null) {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.'], JSON_UNESCAPED_UNICODE);
+        if ($photoFail) {   // 원인은 관리자 'AI 상담로그'에만(사진·글 내용은 남기지 않음)
+            $pf = rag_fail($photoFail[0], '견적서 사진 읽기 — ' . $photoFail[1], false, $photoFail[2]);
+            $pf['error'] = '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.';
+            rag_log_fail($sid, '[견적서 사진 올리기]', $pf, $uid);
+        }
         exit;
     }
     $items = quick_photo_items_text($read);
@@ -422,7 +428,9 @@ $messages[] = ['role' => 'user', 'content' => $userMsg];
 
 $result = rag_process($messages, $sid, 'quick');
 if (!($result['ok'] ?? false)) {
-    echo json_encode(['ok' => false, 'sid' => $sid, 'error' => $result['error'] ?? '답변을 만들지 못했습니다. 다시 시도해 주세요.'], JSON_UNESCAPED_UNICODE);
+    // 고객에게는 rag_process 의 고객 문구만, 원인·상세는 상담 로그(관리자 'AI 상담로그')와 서버 로그에(사용자 요청 2026-11-30)
+    echo json_encode(['ok' => false, 'sid' => $sid, 'error' => $result['error'] ?? rag_customer_error_text(consult_cta_visible($user))], JSON_UNESCAPED_UNICODE);
+    rag_log_fail($sid, $userMsg, $result, $uid);
     exit;
 }
 

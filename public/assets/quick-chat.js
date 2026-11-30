@@ -150,7 +150,7 @@
       }
       const row = aiRow(clean(m.text), m.error ? 'is-error' : '');
       // '하단의 카카오톡 채널 1:1 상담' 안내가 있는 답 아래 카카오톡 안내(consult-request.js — 로그인한 계정에만 로드, 2026-11-30)
-      if (!m.error && typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {
+      if (typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {   // 답을 받지 못한 안내(오류)에도 — 로그인 계정 끝말이 카카오톡 안내(11-30)
         renderConsultCta(row.querySelector('.qc-a-body'), { compact: true });
       }
       const moved = (m.events || []).find(e => e.type === 'estimate_moved');
@@ -183,6 +183,13 @@
   function syncSend() { send.disabled = busy || !input.value.trim(); }
   function grow() { input.style.height = '22px'; input.style.height = Math.min(88, input.scrollHeight) + 'px'; }
 
+  // 답을 받지 못했을 때 고객 문구 — 기술 용어 없이(서버 app/rag.php rag_customer_error_text 와 같은 문장). 로그인 계정은 카카오톡 채널 1:1 상담 끝말
+  function failText() {
+    return typeof renderConsultCta === 'function'
+      ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+      : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+  }
+
   // 질문·사진 공통: 서버에 보내고 답 글을 붙이고, 견적 표가 오면 목록 탭을 바꿈
   async function request(payload, userText, typingText, timeoutMs, timeoutText) {
     setBusy(true);
@@ -207,7 +214,7 @@
       if (d.sid) state.sid = d.sid;
       if (d.ok && d.asked) mine.text = '견적서 사진 — 읽은 품목\n' + String(d.asked).replace(PHOTO_PREFIX, '').trim();
       reply = d.ok ? { role: 'ai', text: d.text || '', events: d.events || [] }
-                   : { role: 'ai', text: d.error || '오류가 발생했습니다. 다시 시도해 주세요.', error: true };
+                   : { role: 'ai', text: d.error || failText(), error: true };
       const q = (d.events || []).filter(e => e.type === 'quote_draft').pop();
       if (q) {
         quote = q; listSeq++; syncBadge();
@@ -216,7 +223,7 @@
       }
       if ((d.events || []).some(e => e.type === 'cart_update') && typeof refreshEstPanel === 'function') refreshEstPanel();
     } catch (e) {
-      reply = { role: 'ai', text: e.name === 'AbortError' ? timeoutText : '오류가 발생했습니다. 다시 시도해 주세요.', error: true };
+      reply = { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버가 관리자 'AI 상담로그'에 남김
     }
     clearInterval(waitTimer);
     state.msgs.push(reply);
@@ -229,7 +236,7 @@
     const msg = String(text || '').trim().slice(0, MAX_LEN);
     if (!msg || busy) return;
     input.value = ''; grow(); syncSend();
-    return request({ action: 'ask', msg }, msg, '답변을 준비하고 있어요', 95000, '응답 시간이 초과되었습니다. 더 짧게 질문해 보세요.');
+    return request({ action: 'ask', msg }, msg, '답변을 준비하고 있어요', 95000, '');
   }
 
   // ── 견적 목록 ──────────────────────────────────────
@@ -567,7 +574,7 @@
     let image = '';
     try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
     closeSheet(false);
-    request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '응답 시간이 초과되었습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
+    request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
   }
 
   if (PHOTO_ON) {
