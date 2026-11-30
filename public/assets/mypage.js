@@ -1,17 +1,33 @@
 // mypage.js — 마이페이지 전체 인터랙션
 // MP_ORDERS, MP_INIT 는 mypage.php 인라인 <script>로 주입됨
 
+// 왼쪽 세로 메뉴(마이페이지 2안, 2026-11-30): 버튼 data-tab 으로 화면 전환, 주소 ?tab= 도 바꿔 새로고침해도 그 화면
 function switchTab(tab) {
+    var panel = document.getElementById('tab-'+tab);
+    if (!panel) return;
     document.querySelectorAll('.mp-tab-content').forEach(function(el){ el.style.display='none'; });
-    document.getElementById('tab-'+tab).style.display='';
-    document.querySelectorAll('.mp-tab').forEach(function(b){ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
-    // 탭 안 아이콘(svg)·라벨을 눌러도 버튼 기준으로 활성화
-    var btn = event.target.closest ? event.target.closest('.mp-tab') : event.target;
-    btn.classList.add('active');
-    btn.setAttribute('aria-selected','true');
+    panel.style.display='';
+    document.querySelectorAll('.mp-tab').forEach(function(b){
+        var on = b.getAttribute('data-tab') === tab;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    });
+    try { var u = new URL(location.href); u.searchParams.set('tab', tab); history.replaceState(null, '', u); } catch (e) {}
+    showActiveMenu();
     if (tab==='favorites') loadFavorites();
     if (tab==='sites') loadSites();
 }
+
+// 좁은 화면(메뉴가 가로 줄)에서 고른 메뉴가 화면 밖이면 보이게 — 가로로만 민다
+function showActiveMenu() {
+    var a = document.querySelector('.mp-side-btn.active');
+    var list = a && a.parentElement;
+    if (!list || list.scrollWidth <= list.clientWidth) return;
+    var l = a.offsetLeft - list.offsetLeft, r = l + a.offsetWidth;
+    if (l < list.scrollLeft) list.scrollLeft = l;
+    else if (r > list.scrollLeft + list.clientWidth) list.scrollLeft = r - list.clientWidth;
+}
+showActiveMenu();
 
 // ── 프로필 ────────────────────────────────────────────────
 (async function() {
@@ -23,14 +39,6 @@ function switchTab(tab) {
             document.getElementById('p-zip').value          = d.profile.address_zip || '';
             document.getElementById('p-addr').value         = d.profile.address || '';
             document.getElementById('p-addr-detail').value  = d.profile.address_detail || '';
-            // 전화번호가 비어 있으면 입력 안내(불러온 뒤에만 — 불러오기 실패 시에는 비었는지 알 수 없으므로 표시하지 않음)
-            const phoneEl = document.getElementById('p-phone');
-            const hintEl  = document.getElementById('p-phone-hint');
-            if (phoneEl && hintEl) {
-                const syncHint = () => { hintEl.hidden = phoneEl.value.trim() !== ''; };
-                syncHint();
-                phoneEl.addEventListener('input', syncHint);
-            }
         }
     } catch {}
 })();
@@ -82,7 +90,19 @@ async function changePw() {
     btn.disabled=false; btn.textContent='비밀번호 변경';
 }
 
-// ── 회원 탈퇴(A안 — /api/mypage/withdraw.php) ─────────────────
+// ── 회원 탈퇴(A안 — /api/mypage/withdraw.php, 화면 = 마이페이지 2안) ─────────────────
+// 비밀번호와 동의 체크가 다 되면 [탈퇴하기]가 빨간색(그 전에는 회색 — 눌러도 안내만)
+function withdrawReady() {
+    var pw = document.getElementById('wd-pw'), ag = document.getElementById('wd-agree');
+    return !!(pw && ag && pw.value !== '' && ag.checked);
+}
+function syncWithdrawBtn() {
+    var btn = document.getElementById('wd-btn');
+    if (!btn) return;
+    var ok = withdrawReady();
+    btn.classList.toggle('is-off', !ok);
+    btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
+}
 async function withdrawAccount() {
     const pw  = document.getElementById('wd-pw').value;
     const agree = document.getElementById('wd-agree').checked;
@@ -91,20 +111,24 @@ async function withdrawAccount() {
     const memo = document.getElementById('wd-memo').value.trim();
     const msg = document.getElementById('wd-msg');
     const btn = document.getElementById('wd-btn');
-    if (!pw) { showMsg(msg,'err','지금 비밀번호를 입력해 주세요.'); return; }
+    if (btn.disabled) return;
+    if (!pw) { showMsg(msg,'err','비밀번호를 입력해 주세요.'); document.getElementById('wd-pw').focus(); return; }
     if (!agree) { showMsg(msg,'err','안내 사항을 확인하고 탈퇴 동의에 체크해 주세요.'); return; }
     btn.disabled=true; btn.textContent='처리 중...'; msg.style.display='none';
     try {
         const r = await fetch('/api/mypage/withdraw.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw,agree:true,reason:reason,memo:memo})});
         const d = await r.json().catch(() => null);
         if (d && d.ok) {
-            showMsg(msg,'ok','탈퇴가 끝났습니다. 그동안 이용해 주셔서 감사합니다.');
-            setTimeout(function(){ location.href = '/'; }, 1500);
+            // 세션이 끝났으므로 메뉴는 숨기고 완료 화면만
+            document.getElementById('wd-form').hidden = true;
+            var side = document.querySelector('.mp-side'); if (side) side.hidden = true;
+            var done = document.getElementById('wd-done'); done.hidden = false;
+            var home = done.querySelector('a'); if (home) home.focus();
             return;
         }
         showMsg(msg,'err',(d && d.error)||'탈퇴하지 못했습니다.');
     } catch { showMsg(msg,'err','네트워크 오류가 발생했습니다.'); }
-    btn.disabled=false; btn.textContent='회원 탈퇴하기';
+    btn.disabled=false; btn.textContent='탈퇴하기';
 }
 
 // ── 자주찾는 품목 ─────────────────────────────────────────

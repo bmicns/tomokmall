@@ -343,23 +343,6 @@ function render_header(string $title, string $mode = 'normal'): void
       <label class="auth-modal-label">회사명</label>
       <input id="m-reg-company" type="text" class="auth-modal-input" placeholder="(주)비엠아이씨앤에스" maxlength="120" autocomplete="organization">
     </div>
-    <div class="auth-modal-field">
-      <label class="auth-modal-label">전화번호 <span class="auth-opt-tag">(선택)</span></label>
-      <input id="m-reg-phone" type="tel" class="auth-modal-input" placeholder="010-0000-0000" maxlength="40" autocomplete="tel">
-    </div>
-    <div class="auth-modal-field">
-      <label class="auth-modal-label">주소 <span class="auth-opt-tag">(선택)</span></label>
-      <div style="display:flex;gap:6px">
-        <input id="m-reg-zip" type="text" class="auth-modal-input" placeholder="우편번호" style="flex:0 0 110px" readonly>
-        <button type="button" onclick="openDaumPost('reg')" style="padding:0 12px;background:var(--color-primary);color:#fff;border:none;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;font-family:var(--font)">주소 찾기</button>
-      </div>
-    </div>
-    <div class="auth-modal-field">
-      <input id="m-reg-addr" type="text" class="auth-modal-input" placeholder="기본주소" readonly>
-    </div>
-    <div class="auth-modal-field">
-      <input id="m-reg-addr-detail" type="text" class="auth-modal-input" placeholder="상세주소 (동/호수 등)" maxlength="255">
-    </div>
     <hr class="auth-modal-divider">
     <div class="auth-modal-field">
       <label class="auth-modal-label">이메일</label>
@@ -374,9 +357,20 @@ function render_header(string $title, string $mode = 'normal'): void
       <input id="m-reg-pw2" type="password" class="auth-modal-input" placeholder="비밀번호 재입력" maxlength="100" autocomplete="new-password"
         onkeydown="if(event.key==='Enter')doAuthRegister()">
     </div>
-    <p class="auth-modal-err" id="m-reg-err"></p>
+    <!-- 이용약관·개인정보 처리방침: 케이토목처럼 전문을 펼쳐 두고 동의(회원가입 2안, 사용자 결정 2026-11-30).
+         전화번호·주소는 가입 때 받지 않는다(견적·주문 때 받음 — 처리방침 제1조, 11-27 결정). 본문은 창을 열 때 불러온다(app/legal.php) -->
+    <hr class="auth-modal-divider auth-legal-divider">
+    <div class="auth-legal-title" id="m-reg-terms-title">이용약관</div>
+    <div class="auth-legal-doc" id="m-reg-terms-doc" data-src="/terms.php?embed=1" data-full="/terms.php" tabindex="0" role="region" aria-labelledby="m-reg-terms-title"><p class="auth-legal-loading">불러오는 중...</p></div>
+    <label class="auth-legal-row auth-legal-row-first"><input type="checkbox" id="m-reg-agree-terms" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 이용약관의 내용에 동의합니다.</span></label>
+    <div class="auth-legal-title" id="m-reg-privacy-title">개인정보 처리방침</div>
+    <div class="auth-legal-doc" id="m-reg-privacy-doc" data-src="/privacy.php?embed=1" data-full="/privacy.php" tabindex="0" role="region" aria-labelledby="m-reg-privacy-title"><p class="auth-legal-loading">불러오는 중...</p></div>
+    <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-privacy" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 개인정보 처리방침의 내용에 동의합니다.</span></label>
+    <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-age" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 만 14세 이상입니다.</span></label>
+    <label class="auth-legal-row auth-legal-all"><input type="checkbox" id="m-reg-agree-all" onchange="toggleRegAgreeAll(this.checked)"><span>위 내용에 모두 동의합니다</span></label>
+    <p class="auth-modal-err" id="m-reg-err" role="alert"></p>
     <p class="auth-modal-ok" id="m-reg-ok">가입 완료! 로그인 화면으로 이동합니다...</p>
-    <button class="auth-modal-btn" id="m-reg-btn" onclick="doAuthRegister()">가입하기</button>
+    <button class="auth-modal-btn auth-reg-btn is-off" id="m-reg-btn" onclick="doAuthRegister()" aria-disabled="true">가입하기</button>
     <p class="auth-modal-switch">이미 계정이 있으신가요? <a onclick="openAuthModal('login')">로그인</a></p>
   </div>
 </div>
@@ -386,6 +380,7 @@ function openAuthModal(type) {
   ['login','register','admin'].forEach(function(t){ document.getElementById('modal-'+t).classList.remove('open'); });
   document.getElementById('modal-'+type).classList.add('open');
   document.body.style.overflow='hidden';
+  if(type==='register')loadRegLegalDocs();
   setTimeout(function(){ var el=document.getElementById({login:'m-login-email',admin:'m-admin-email'}[type]||'m-reg-name'); if(el)el.focus(); },80);
 }
 function closeAuthModal() {
@@ -442,27 +437,56 @@ async function doAdminLogin() {
   btn.disabled=false;btn.textContent='관리자 로그인';
 }
 
+// 회원가입 동의(2안): 필수 3개를 모두 체크해야 가입. '모두 동의'는 3개를 한 번에 켜고 끔
+var REG_AGREE_IDS=['m-reg-agree-terms','m-reg-agree-privacy','m-reg-agree-age'];
+function regAgreeOk(){ return REG_AGREE_IDS.every(function(id){ return document.getElementById(id).checked; }); }
+function syncRegAgree(){
+  var ok=regAgreeOk();
+  document.getElementById('m-reg-agree-all').checked=ok;
+  var btn=document.getElementById('m-reg-btn');
+  btn.classList.toggle('is-off',!ok);
+  btn.setAttribute('aria-disabled',ok?'false':'true');
+  if(ok){var err=document.getElementById('m-reg-err');if(err.dataset.agree==='1'){err.style.display='none';err.dataset.agree='';}}
+}
+function toggleRegAgreeAll(on){
+  REG_AGREE_IDS.forEach(function(id){ document.getElementById(id).checked=on; });
+  syncRegAgree();
+}
+// 약관·처리방침 전문: 창을 처음 열 때 한 번 불러온다(모든 페이지에 본문을 싣지 않게). 실패하면 전문 페이지 링크
+function loadRegLegalDocs(){
+  ['m-reg-terms-doc','m-reg-privacy-doc'].forEach(function(id){
+    var box=document.getElementById(id);
+    if(!box||box.dataset.loaded==='1')return;
+    box.dataset.loaded='1';
+    fetch(box.dataset.src,{credentials:'same-origin'})
+      .then(function(r){ if(!r.ok)throw new Error('http'); return r.text(); })
+      .then(function(html){ box.innerHTML=html; })   // 같은 사이트의 고정 문서 조각(사용자 입력 없음)
+      .catch(function(){
+        box.dataset.loaded='';
+        box.innerHTML='<p class="auth-legal-loading">내용을 불러오지 못했습니다. <a href="'+box.dataset.full+'" target="_blank" rel="noopener">전문 보기</a></p>';
+      });
+  });
+}
+
 async function doAuthRegister() {
   var role=document.getElementById('m-reg-role').value;
   var name=document.getElementById('m-reg-name').value.trim();
   var co=role==='corporate'?document.getElementById('m-reg-company').value.trim():'';
-  var phone=document.getElementById('m-reg-phone').value.trim();
-  var zip=document.getElementById('m-reg-zip').value.trim();
-  var addr=document.getElementById('m-reg-addr').value.trim();
-  var addrDetail=document.getElementById('m-reg-addr-detail').value.trim();
   var email=document.getElementById('m-reg-email').value.trim();
   var pw=document.getElementById('m-reg-pw').value;
   var pw2=document.getElementById('m-reg-pw2').value;
   var err=document.getElementById('m-reg-err');
   var btn=document.getElementById('m-reg-btn');
+  err.dataset.agree='';
   if(!name){authShowErr(err,'이름을 입력해주세요.');return;}
   if(role==='corporate'&&!co){authShowErr(err,'회사명을 입력해주세요.');return;}
   if(!email){authShowErr(err,'이메일을 입력해주세요.');return;}
   if(pw.length<8){authShowErr(err,'비밀번호는 8자 이상이어야 합니다.');return;}
   if(pw!==pw2){authShowErr(err,'비밀번호가 일치하지 않습니다.');return;}
+  if(!regAgreeOk()){authShowErr(err,'필수 항목에 모두 동의해 주세요.');err.dataset.agree='1';return;}
   btn.disabled=true;btn.textContent='처리 중...';err.style.display='none';
   try{
-    var r=await fetch('/api/auth/register.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,name,company_name:co,phone,email,password:pw,address_zip:zip,address:addr,address_detail:addrDetail})});
+    var r=await fetch('/api/auth/register.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,name,company_name:co,email,password:pw,agree_terms:true,agree_privacy:true,age_14:true})});
     // 오류도 200 + ok:false 로 온다. JSON 이 아니면(서버 오류 페이지 등) 일반 문구
     var d=await r.json().catch(function(){return null;});
     if(d&&d.ok){
@@ -481,15 +505,10 @@ function openDaumPost(target) {
         var zip = data.zonecode;
         var addr = data.roadAddress || data.jibunAddress;
         if (data.buildingName && data.apartment === 'Y') addr += ' (' + data.buildingName + ')';
-        if (target === 'reg') {
-          document.getElementById('m-reg-zip').value = zip;
-          document.getElementById('m-reg-addr').value = addr;
-          document.getElementById('m-reg-addr-detail').focus();
-        } else {
-          document.getElementById('p-zip').value = zip;
-          document.getElementById('p-addr').value = addr;
-          document.getElementById('p-addr-detail').focus();
-        }
+        // 가입 창 주소 칸은 없앴다(2026-11-30) — 마이페이지 주소 칸만
+        document.getElementById('p-zip').value = zip;
+        document.getElementById('p-addr').value = addr;
+        document.getElementById('p-addr-detail').focus();
       }
     }).open();
   }

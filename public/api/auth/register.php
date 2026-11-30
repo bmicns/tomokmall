@@ -5,7 +5,10 @@ declare(strict_types=1);
  * 기업회원 신규 가입
  *
  * 인증: 불필요
- * 검증: name/email/password 필수, company_name·phone 선택
+ * 검증: name/email/password 필수, company_name 선택,
+ *       agree_terms·agree_privacy·age_14 = true 필수(이용약관·개인정보 처리방침 동의, 만 14세 이상 — 회원가입 2안, 사용자 결정 2026-11-30)
+ *       전화번호·주소는 가입 때 받지 않는다(보내도 저장하지 않음 — 처리방침 제1조, 사용자 결정 2026-11-27).
+ *       회원은 견적 요청·마이페이지에서 기본 연락처·배송지를 적는다.
  * 보안: password_hash(BCRYPT), email 중복 체크
  * 오류 응답: 입력 검증 실패·이메일 중복도 HTTP 200 + {"ok":false,"error":…}
  *           (닷홈 Apache 가 4xx 본문을 HTML 오류 페이지로 바꿔 JSON 문구가 사라짐 — quote.php 와 같은 방식)
@@ -29,12 +32,15 @@ $name           = trim((string) ($body['name']           ?? ''));
 $email          = trim((string) ($body['email']          ?? ''));
 $password       = (string) ($body['password']       ?? '');
 $company_name   = trim((string) ($body['company_name']   ?? ''));
-$phone          = trim((string) ($body['phone']          ?? ''));
-$address_zip    = trim((string) ($body['address_zip']    ?? ''));
-$address        = trim((string) ($body['address']        ?? ''));
-$address_detail = trim((string) ($body['address_detail'] ?? ''));
+$agreed         = ($body['agree_terms'] ?? false) === true
+               && ($body['agree_privacy'] ?? false) === true
+               && ($body['age_14'] ?? false) === true;
 
 // ── 입력 검증 ──────────────────────────────────────────────
+if (!$agreed) {
+    echo json_encode(['ok' => false, 'error' => '필수 항목에 모두 동의해 주세요.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if (!in_array($role, ['customer', 'corporate'], true)) {
     echo json_encode(['ok' => false, 'error' => '회원 유형이 올바르지 않습니다.']);
     exit;
@@ -53,22 +59,6 @@ if (mb_strlen($password) < 8 || mb_strlen($password) > 100) {
 }
 if ($company_name !== '' && mb_strlen($company_name) > 120) {
     echo json_encode(['ok' => false, 'error' => '회사명은 120자 이하로 입력해주세요.']);
-    exit;
-}
-if ($phone !== '' && mb_strlen($phone) > 40) {
-    echo json_encode(['ok' => false, 'error' => '전화번호는 40자 이하로 입력해주세요.']);
-    exit;
-}
-if ($address_zip !== '' && mb_strlen($address_zip) > 10) {
-    echo json_encode(['ok' => false, 'error' => '우편번호가 올바르지 않습니다.']);
-    exit;
-}
-if ($address !== '' && mb_strlen($address) > 255) {
-    echo json_encode(['ok' => false, 'error' => '기본주소는 255자 이하로 입력해주세요.']);
-    exit;
-}
-if ($address_detail !== '' && mb_strlen($address_detail) > 255) {
-    echo json_encode(['ok' => false, 'error' => '상세주소는 255자 이하로 입력해주세요.']);
     exit;
 }
 
@@ -91,19 +81,15 @@ if ($chk->fetch()) {
 $hash = password_hash($password, PASSWORD_BCRYPT);
 
 $ins = $pdo->prepare(
-    'INSERT INTO users (role, name, email, password_hash, phone, company_name, address_zip, address, address_detail, is_active, created_at)
-     VALUES (:role, :name, :email, :password_hash, :phone, :company_name, :address_zip, :address, :address_detail, 1, NOW())'
+    'INSERT INTO users (role, name, email, password_hash, company_name, is_active, created_at)
+     VALUES (:role, :name, :email, :password_hash, :company_name, 1, NOW())'
 );
 $ins->execute([
-    'role'           => $role,
-    'name'           => $name,
-    'email'          => $email,
-    'password_hash'  => $hash,
-    'phone'          => $phone !== '' ? $phone : null,
-    'company_name'   => $company_name !== '' ? $company_name : null,
-    'address_zip'    => $address_zip !== '' ? $address_zip : null,
-    'address'        => $address !== '' ? $address : null,
-    'address_detail' => $address_detail !== '' ? $address_detail : null,
+    'role'          => $role,
+    'name'          => $name,
+    'email'         => $email,
+    'password_hash' => $hash,
+    'company_name'  => $company_name !== '' ? $company_name : null,
 ]);
 
 echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);

@@ -8,8 +8,15 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
+require __DIR__ . '/../app/legal.php';
 
-render_header('개인정보 처리방침');
+// ?embed=1 = 회원가입 창 스크롤 칸용 본문 조각(머리·꼬리·목차 없이 — app/legal.php)
+$legalEmbed = legal_embed_requested();
+if ($legalEmbed) {
+    legal_embed_begin();
+} else {
+    render_header('개인정보 처리방침');
+}
 ?>
 <article class="legal-page">
   <h1 class="legal-title">개인정보 처리방침</h1>
@@ -168,4 +175,4 @@ render_header('개인정보 처리방침');
   <h2 id="p10">제10조 처리방침의 변경</h2>
   <p>이 처리방침은 2026년 12월 1일부터 시행합니다. 내용이 바뀌면 시행 7일 전부터 사이트에 알리고, 이전 처리방침은 이 화면에서 계속 볼 수 있게 둡니다.</p>
 </article>
-<?php render_footer(); ?>
+<?php if ($legalEmbed) { legal_embed_end(); } else { render_footer(); } ?>

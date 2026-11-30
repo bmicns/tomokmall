@@ -8,8 +8,15 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
+require __DIR__ . '/../app/legal.php';
 
-render_header('이용약관');
+// ?embed=1 = 회원가입 창 스크롤 칸용 본문 조각(머리·꼬리·목차 없이 — app/legal.php)
+$legalEmbed = legal_embed_requested();
+if ($legalEmbed) {
+    legal_embed_begin();
+} else {
+    render_header('이용약관');
+}
 ?>
 <article class="legal-page">
   <h1 class="legal-title">이용약관</h1>
@@ -188,4 +195,4 @@ render_header('이용약관');
   <h2>부칙</h2>
   <p>이 약관은 2026년 12월 1일부터 시행합니다.</p>
 </article>
-<?php render_footer(); ?>
+<?php if ($legalEmbed) { legal_embed_end(); } else { render_footer(); } ?>
