@@ -1725,7 +1725,7 @@ function ai_is_cover_row(array $r): bool
  */
 function ai_cover_missing_note(string $query, array $rows = [], ?bool $member = null): string
 {
-    return "해당 조건에 맞는 '{$query}' 상품은 사이트에 등록되지 않았습니다. " . ai_no_match_tail($member);
+    return "말씀하신 조건에 맞는 '{$query}' 상품은 아직 없습니다. " . ai_no_match_tail($member);
 }
 
 /**
@@ -1825,7 +1825,7 @@ function ai_not_carried_note(string $query, ?bool $member = null): string
     // 2026-11-13 사용자 결정: '판매하지 않음'이 아니라 '사이트에 아직 등록 안 됨' + 견적 요청(상용콘크리트 카탈로그에는 있으나 규격표가 없어 상품 미등록)
     if (!$missing) { return ''; }
     $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
-    return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. '
+    return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 아직 없습니다. '
         . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.' : '다른 자재나 조건을 말씀해 주시면 다시 찾아 드릴게요.');
 }
 
