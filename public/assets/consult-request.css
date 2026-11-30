@@ -1,0 +1,47 @@
+/* 상담원 연결 유도 — 카카오톡 채널 1:1 상담 안내 (AI 상담 /chat.php·우측 하단 AI 빠른 상담 공통)
+ * 시안: '상담원 연결 유도 (추천 시점)'·'AI 상담 미등록 답변(After)'·'AI 빠른 상담 미등록 답변(After)' 아트보드(2026-11-30)
+ * 표시 대상: 로그인한 계정 전부(비회원만 안 보임, app/auth.php consult_cta_visible — 사용자 결정 2026-11-30) */
+.consult-cta { margin-top: 6px; padding: 16px 18px; border: 1px solid #DDDDDD; border-radius: 8px; background: #FFFFFF; }
+.consult-cta-head { display: flex; align-items: center; gap: 8px; }
+.consult-cta-head svg { flex-shrink: 0; }
+.consult-cta-title { font-size: 14.5px; font-weight: 600; color: #222222; }
+.consult-cta-desc { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: #666666; }
+.consult-cta-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; height: 40px; margin-top: 12px; padding: 0 12px;
+  border: 1px solid #004EA1; border-radius: 4px; background: #FFFFFF; color: #004EA1;
+  font-size: 13.5px; font-weight: 500; font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.consult-cta-btn svg { flex-shrink: 0; }
+.consult-cta-btn:hover { background: #EEF4FB; color: #004EA1; }   /* 전역 button:hover(흰 글자) 덮어씀 */
+.consult-cta-btn:focus-visible { outline: 2px solid #004EA1; outline-offset: 2px; }
+.consult-cta-hours { margin: 8px 0 0; font-size: 12px; color: #888888; text-align: center; }
+
+/* 빠른 상담 창 안(창 폭에 맞춰 글자·여백만 줄임) */
+.consult-cta.is-compact { margin-top: 10px; padding: 12px 12px 10px; border-radius: 6px; }
+.consult-cta.is-compact .consult-cta-head { gap: 6px; }
+.consult-cta.is-compact .consult-cta-title { font-size: 13px; }
+.consult-cta.is-compact .consult-cta-desc { margin-top: 4px; font-size: 12px; line-height: 1.55; }
+.consult-cta.is-compact .consult-cta-btn { margin-top: 10px; font-size: 13px; }
+.consult-cta.is-compact .consult-cta-hours { margin-top: 6px; font-size: 11.5px; }
+
+/* 상담 시간 외 안내 — 화면 가운데 모달(두 상담 공통, 사용자 요청 2026-11-30) */
+.consult-off-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+.consult-off-wrap[hidden] { display: none; }
+.consult-off { position: relative; width: 400px; max-width: 100%; padding: 30px 26px 24px; border: 1px solid #DDDDDD; background: #FFFFFF; color: #222222; font-family: inherit; box-sizing: border-box; }
+.consult-off-x { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; border: none; background: none; font-size: 22px; line-height: 1; color: #777777; cursor: pointer; }
+.consult-off-x:hover { background: none; color: #222222; }
+.consult-off-title { margin: 0 0 8px; font-size: 18px; font-weight: 700; }
+.consult-off-desc { margin: 0; font-size: 13.5px; line-height: 1.7; color: #555555; }
+.consult-off-hours { margin: 12px 0 0; padding: 10px 12px; background: #F7F7F7; font-size: 12.5px; color: #555555; }
+.consult-off-btns { display: flex; gap: 8px; margin-top: 16px; }
+.consult-off-close { flex: 0 0 96px; height: 44px; border: 1px solid #DDDDDD; background: #FFFFFF; color: #222222; font-size: 14px; font-family: inherit; cursor: pointer; }
+.consult-off-close:hover { background: #F7F7F7; color: #222222; }
+.consult-off-go { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border: none; background: #004EA1; color: #FFFFFF; font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.consult-off-go:hover { background: #003F82; color: #FFFFFF; }
+.consult-off-x:focus-visible, .consult-off-close:focus-visible, .consult-off-go:focus-visible { outline: 2px solid #004EA1; outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .consult-cta-btn { height: 44px; }
+  .consult-off { padding: 26px 18px 18px; }
+}

@@ -777,6 +777,11 @@ function render_quick_chat(): void
         </div>
     </div>
 </section>
+<?php if (consult_cta_visible($user)):   // 카카오톡 채널 1:1 상담 안내 — 로그인한 계정에만(비회원 제외, 사용자 결정 2026-11-30)
+        $cv = (string) @filemtime($root . '/assets/consult-request.js') . '-' . (string) @filemtime($root . '/assets/consult-request.css'); ?>
+<link rel="stylesheet" href="/assets/consult-request.css?v=<?= e($cv) ?>">
+<script src="/assets/consult-request.js?v=<?= e($cv) ?>"></script>
+<?php endif; ?>
 <script src="/assets/quick-chat.js?v=<?= e($v) ?>"></script>
     <?php
 }

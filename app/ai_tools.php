@@ -616,6 +616,9 @@ function tool_search_products(array $input): string
     $fetch = max(40, $limit * 8);
     // 제외할 제품이 있으면 더 깊이 조회 — 넓은 검색어('그레이팅')는 위 40행이 모두 뺄 상품명의 다른 규격이라 '다른 제품 없음'으로 잘못 끝났다(2026-11-12)
     if (ai_int_list($input['exclude_ids'] ?? null) !== []) { $fetch = max($fetch, 300); }
+    // 차량 조건(하중 등급)이 있으면 더 깊이 조회 — 업체가 늘어 같은 이름의 가벼운 등급(그레이팅수로용·디자인그레이팅수로용 수백 개)이
+    //   위 40행을 채우면 하중 필터 뒤 0개 → '등록되지 않음'(운영 시험 11-27, 운영 그레이팅 수로용 241개)
+    if ((AI_LOAD_RANK[ai_traffic_value($input['traffic'] ?? null)] ?? 0) > 0) { $fetch = max($fetch, 300); }
     $query = $qText; // 이후 용도 필터·하이라이트 재정렬은 텍스트 기준
     $note      = null;   // 모델이 손님에게 전달할 안내(교정/대안 사유)
     $corrected = null;   // 교정된 검색어(있으면)
@@ -701,7 +704,9 @@ function tool_search_products(array $input): string
         // 덮개처럼 추천하지 않는다. 덮개가 하나도 없으면 표 없이 '판매 중인 덮개 없음'(2026-11-12)
         if (ai_is_cover_query($query)) {
             $covers = array_values(array_filter($rows, 'ai_is_cover_row'));
-            if (!$covers && $rows) {
+            // 치수 조건으로 덮개가 0개여도 같은 이름의 덮개가 판매 중이면 '덮개 미등록'이 아니다 — 아래 가까운 치수(유사 제품)로.
+            //   운영 시험 11-27: '그레이팅 수로용' 폭 320 → 검색이 넓어지며(OR) 320 규격 수로관 본체·집수정만 걸려 '덮개 단품 미등록'이라고 답함(운영 그레이팅수로용 241개)
+            if (!$covers && $rows && !array_filter(ai_exclude_accessories(search_products($qText, 40), $qText), 'ai_is_cover_row')) {
                 $coverNote = ai_cover_missing_note($query, $rows);
             }
             $rows = $covers;
@@ -1598,13 +1603,16 @@ function ai_dim_no_match_text(string $query, string $cond, array $dims, string $
         . ($dims ? ' 등록된 ' . ($axisName === '길이' ? '길이는 ' : '폭은 ') . ai_format_widths($dims) . '입니다. 규격을 다시 확인해 주세요.' : '');
 }
 
+/** 등록 치수·가까운 치수를 고를 때 보는 후보 수 — 같은 검색어 상품 전체를 보려고 넉넉히(80 이면 업체가 늘었을 때 가벼운 등급 이름만 남아 차량 조건 뒤 0개, 운영 시험 11-27) */
+const AI_DIM_POOL = 600;
+
 /** 치수 조건 0건 안내 (DB: 같은 검색어의 확인된 등록 치수 — 통행 조건이 있으면 그 하중 등급만) */
 function ai_dim_no_match_note(string $query, string $cond, array $want, string $traffic = ''): string
 {
     $k = isset($want['w']) ? 'w' : 'l';
     $dims = [];
     try {
-        $all = ai_exclude_accessories(search_products($query, 80), $query);
+        $all = ai_exclude_accessories(search_products($query, AI_DIM_POOL), $query);
         if ($traffic !== '') { [$all] = ai_filter_load_class($all, $traffic); }
         $dims = ai_dims_by_name($all, $k);
     } catch (\Throwable $e) {
@@ -1685,7 +1693,7 @@ function ai_same_class_gratings(string $query, float $widthMm, string $traffic, 
     $isManhole = (bool) preg_match('/맨홀|집수정/u', $query);
     $params = [];
     $total = null;
-    $rows = search_products('그레이팅', max($fetch, 80), 0, $total, ai_dim_sql(['w' => $widthMm], $params), $params);
+    $rows = search_products('그레이팅', max($fetch, AI_DIM_POOL), 0, $total, ai_dim_sql(['w' => $widthMm], $params), $params);
     [$ok] = ai_filter_dims($rows, ['w' => $widthMm]);   // 폭이 확인된 규격만 대체 후보(확인 불가는 쓰지 않음)
     return array_values(array_filter($ok, static function ($r) use ($traffic, $isManhole) {
         $n = (string) ($r['name'] ?? '');
@@ -1712,18 +1720,26 @@ function ai_is_cover_row(array $r): bool
 
 /**
  * 덮개 단품이 사이트에 없을 때 안내 (순수 함수, 2026-11-13 사용자 결정: '취급 안 함'이 아니라 '아직 등록 안 됨' + 견적 요청).
- * 상용콘크리트 카탈로그에는 그레이팅 분류가 있으나 규격표가 없어 상품을 아직 만들지 않았다(syc-products.md). 검색에 걸린 수로관 중
- * 상세 치수에 그레이팅 규격 옵션이 있는 제품은 알려 준다(가격 포함 여부는 모름 — 옵션으로만).
+ * 검색에 걸린 수로관 본체·집수정은 덮개가 아니므로 이름을 말하지 않고 조건에 맞는 상품이 없다는 말로만 끝낸다(사용자 요청 11-27 —
+ * 운영 시험에서 '원형사각수로관·NS용집수정'이 걸려 덮개 이야기에 섞임). $rows 는 예전 호출과 맞추려고 받기만 한다.
  */
-function ai_cover_missing_note(string $query, array $rows): string
+function ai_cover_missing_note(string $query, array $rows = [], ?bool $member = null): string
 {
-    $note = "'{$query}'(덮개) 단품은 사이트에 아직 등록되지 않았습니다. 견적요청하기로 문의해 주시면 확인해 드립니다.";
-    $opt = array_values(array_unique(array_map(static fn($r) => (string) ($r['name'] ?? ''), array_filter($rows, static fn($r) => str_contains((string) ($r['spec_detail'] ?? ''), '그레이팅')))));
-    if ($opt) {
-        return $note . ' ' . implode(', ', array_map(static fn($n) => "'{$n}'", array_slice($opt, 0, 3))) . ' 등은 그레이팅 규격이 옵션으로 표기된 제품입니다(상품 상세의 세부 치수 참고).';
-    }
-    $bodies = array_values(array_unique(array_filter(array_map(static fn($r) => (string) ($r['name'] ?? ''), $rows), static fn($n) => preg_match('/그레이팅/u', $n) === 1)));
-    return $note . ($bodies ? ' 이름에 그레이팅이 들어간 ' . implode(', ', array_map(static fn($n) => "'{$n}'", array_slice($bodies, 0, 3))) . '은(는) 덮개가 아니라 수로관 본체입니다.' : '');
+    return "문의하신 조건으로 확인되는 '{$query}' 상품이 없습니다. " . ai_no_match_tail($member);
+}
+
+/**
+ * 미등록 안내의 끝말 (11-30 사용자 결정). 견적요청하기로는 미등록 상품을 문의할 수 없으므로 쓰지 않는다.
+ * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+ * - 비회원(카카오톡 안내 없음): 조건을 바꿔 말하면 다시 찾아 준다는 말로 끝냄
+ * $member null = 지금 요청의 로그인 상태(consult_cta_visible_now), 테스트는 true/false 로 고정
+ */
+function ai_no_match_tail(?bool $member = null): string
+{
+    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
+    return $member
+        ? '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+        : '원하시면 폭이나 용도를 바꿔 다시 찾아드릴게요.';
 }
 
 /**
@@ -1786,7 +1802,7 @@ function ai_category_match_rows(string $query, array $rows, array $want, int $sp
  * 검색어의 품목 이름 중 카탈로그(판매 중인 상품 이름·분류 이름)에 아예 없는 것 안내 (DB) — '이중벽관'·'PE 배수관'의 '배수관'(2026-11-12 상용콘크리트).
  * 품목 이름 낱말(…관·…블록·…석·맨홀·…받이·그레이팅·트렌치·볼라드·…철망·플륨·암거·집수정)만 본다. 합성어는 조각이 모두 있으면 있음('투수블록' → '인조화강블록 투수/불투수').
  */
-function ai_not_carried_note(string $query): string
+function ai_not_carried_note(string $query, ?bool $member = null): string
 {
     static $hay = null;
     $pdo = db();
@@ -1807,7 +1823,10 @@ function ai_not_carried_note(string $query): string
         if (!$found) { $missing[] = $tok; }
     }
     // 2026-11-13 사용자 결정: '판매하지 않음'이 아니라 '사이트에 아직 등록 안 됨' + 견적 요청(상용콘크리트 카탈로그에는 있으나 규격표가 없어 상품 미등록)
-    return $missing ? implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. 견적요청하기로 문의해 주시면 확인해 드립니다.' : '';
+    if (!$missing) { return ''; }
+    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
+    return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 지금 바로 확인되는 상품이 없습니다. '
+        . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.' : '원하시면 다른 자재나 조건으로 다시 찾아드릴게요.');
 }
 
 /** 수로(배수로·측구·트렌치) 덮개를 찾는 검색어인지 (순수 함수) — 맨홀·집수정 위 덮개는 쓰는 곳이 달라 후보에서 뺀다 */
@@ -1984,7 +2003,7 @@ function ai_similar_retry(array $input, array $change, array $unset, string $det
 function ai_nearest_dim(string $query, array $want, string $traffic = ''): ?array
 {
     try {
-        $all = ai_exclude_accessories(search_products($query, 80), $query);
+        $all = ai_exclude_accessories(search_products($query, AI_DIM_POOL), $query);
         if ($traffic !== '') { [$all] = ai_filter_load_class($all, $traffic); }
     } catch (\Throwable $e) {
         return null;
@@ -2028,7 +2047,7 @@ function ai_filtered_empty_result(string $query, string $cond, string $traffic, 
     $classWidths = [];
     if ($heavier && $traffic !== '') {
         try {
-            $all = ai_exclude_accessories(search_products($query, 80), $query);
+            $all = ai_exclude_accessories(search_products($query, AI_DIM_POOL), $query);
             $classWidths = ai_widths_by_name(array_filter($all, static fn($r) => ai_load_class_of($r) === $traffic));
         } catch (\Throwable $e) {
             $classWidths = [];

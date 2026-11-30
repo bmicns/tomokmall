@@ -149,6 +149,10 @@
         return;
       }
       const row = aiRow(clean(m.text), m.error ? 'is-error' : '');
+      // '하단의 카카오톡 채널 1:1 상담' 안내가 있는 답 아래 카카오톡 안내(consult-request.js — 로그인한 계정에만 로드, 2026-11-30)
+      if (!m.error && typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {
+        renderConsultCta(row.querySelector('.qc-a-body'), { compact: true });
+      }
       const moved = (m.events || []).find(e => e.type === 'estimate_moved');
       if (moved) {
         const a = document.createElement('a');

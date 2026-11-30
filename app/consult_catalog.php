@@ -213,14 +213,17 @@ function consult_load_label(array $g): string
 /**
  * '현재 등록 상품' 프롬프트 구역 (순수 함수). $summary 가 null(조회 실패)이면 ''(구역 없음), 빈 배열이면 '등록 상품 없음' 안내.
  */
-function consult_catalog_prompt(string $kindKey, ?array $summary): string
+function consult_catalog_prompt(string $kindKey, ?array $summary, ?bool $member = null): string
 {
+    // 미등록일 때 끝말: 로그인 계정 = 카카오톡 채널 안내(답 아래 안내가 붙음), 비회원 = 조건을 바꿔 다시 찾기(11-30 사용자 결정)
+    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
+    $guide = $member ? "'하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다'로 안내한다" : "'원하시면 다른 자재나 조건으로 다시 찾아드릴게요'처럼 안내한다(문의 창구·견적요청하기는 말하지 않는다)";
     if ($summary === null || ($kindKey !== 'other' && !isset(CONSULT_KIND_CATEGORY_RULES[$kindKey]))) { return ''; }
     $label = $kindKey === 'other' ? '질문한 자재' : CONSULT_KIND_CATEGORY_RULES[$kindKey][2];
     $head = "\n\n=== 현재 등록 상품: {$label} (판매 중 상품에서 자동으로 만든 목록 — 모든 업체 공통) ===\n";
     if ($summary === []) {
         return $head
-            . "- 지금 사이트에 판매 중인 {$label} 상품이 없다. 상품을 찾았다고 말하거나 종류를 권하지 않고, 필요한 규격·수량을 정리해 견적요청하기로 안내한다.\n";
+            . "- 지금 사이트에 판매 중인 {$label} 상품이 없다. 상품을 찾았다고 말하거나 종류를 권하지 않고, " . ($member ? '필요한 규격·수량을 정리해 ' : '') . "{$guide}.\n";
     }
     $lines = [];
     $hasNoLoad = false;
@@ -240,7 +243,7 @@ function consult_catalog_prompt(string $kindKey, ?array $summary): string
         . "이 목록을 쓰는 규칙:\n"
         . "- search_products 검색어(query)는 위 품명(괄호 앞 이름)이나 그 일반 명칭으로 쓴다. 고객이 찾는 품명·재질이 위에 없으면 있다고 말하거나 권하지 말고"
         . ($more !== '' || $kindKey === 'other' ? " search_products 로 한 번 확인한 뒤(" . ($kindKey === 'other' ? '이 목록은 질문에 나온 말로 고른 것이라 빠진 품명이 있음' : '생략한 품명이 있음') . "), 결과가 없으면" : '')
-        . " 사이트에 아직 등록되지 않았다고 알리고 견적요청하기로 안내한다.\n"
+        . " '문의하신 조건으로 확인되는 상품이 없습니다'처럼 알리고('사이트에 등록되지 않았다'는 말은 쓰지 않는다) {$guide}.\n"
         . "- 하중 등급은 상품명·규격에 표기된 것만 근거다(위 '하중' 칸, 검색 결과의 load_check·load_grade). 등급 이름이나 톤수(예: T-25)를 지어내지 않는다.\n"
         . ($hasNoLoad ? "- '하중 표기 없음' 상품은 차량 통행에 적합하다고 말하지 않는다. 차량이 다니면 '하중 확인 필요'라고 알리고 견적 요청 때 확인한다고 안내한다.\n" : '')
         . "- 상품 수·업체 수는 고객이 물을 때만 말한다(업체 이름은 말하지 않는다).\n";
