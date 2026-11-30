@@ -66,6 +66,19 @@ function privacy_table_exists(PDO $pdo, string $table): bool
     return $cache[$table];
 }
 
+/** 진행 중(확정·승인 뒤 납품 전) 견적 수 — 탈퇴를 막는 조건, 마이페이지 탈퇴 화면 안내에도 쓴다 */
+function privacy_active_estimate_count(int $userId): int
+{
+    $pdo = db();
+    if (!$pdo) {
+        return 0;
+    }
+    $in = implode(',', array_fill(0, count(PRIVACY_ACTIVE_ESTIMATE), '?'));
+    $st = $pdo->prepare("SELECT COUNT(*) FROM estimates WHERE user_id = ? AND status IN ($in) AND delivery_completed_at IS NULL");
+    $st->execute(array_merge([$userId], PRIVACY_ACTIVE_ESTIMATE));
+    return (int) $st->fetchColumn();
+}
+
 /** 탈퇴를 막는 이유 — null 이면 탈퇴 가능 */
 function privacy_withdraw_blocker(int $userId): ?string
 {
@@ -82,10 +95,7 @@ function privacy_withdraw_blocker(int $userId): ?string
     if (!in_array((string) $u['role'], PRIVACY_WITHDRAW_ROLES, true)) {
         return '직원·관리자 계정은 여기서 탈퇴할 수 없습니다. 관리자에게 계정 정리를 요청해 주세요.';
     }
-    $in = implode(',', array_fill(0, count(PRIVACY_ACTIVE_ESTIMATE), '?'));
-    $st = $pdo->prepare("SELECT COUNT(*) FROM estimates WHERE user_id = ? AND status IN ($in) AND delivery_completed_at IS NULL");
-    $st->execute(array_merge([$userId], PRIVACY_ACTIVE_ESTIMATE));
-    if ((int) $st->fetchColumn() > 0) {
+    if (privacy_active_estimate_count($userId) > 0) {
         return '진행 중인 견적·납품이 있어 지금은 탈퇴할 수 없습니다. 납품이 끝난 뒤 다시 시도하시거나 고객센터로 문의해 주세요.';
     }
     return null;

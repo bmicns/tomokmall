@@ -8,8 +8,15 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
+require __DIR__ . '/../app/legal.php';
 
-render_header('개인정보 처리방침');
+// ?embed=1 = 회원가입 창 스크롤 칸용 본문 조각(머리·꼬리·목차 없이 — app/legal.php)
+$legalEmbed = legal_embed_requested();
+if ($legalEmbed) {
+    legal_embed_begin();
+} else {
+    render_header('개인정보 처리방침');
+}
 ?>
 <article class="legal-page">
   <h1 class="legal-title">개인정보 처리방침</h1>
@@ -38,7 +45,8 @@ render_header('개인정보 처리방침');
     <table class="legal-table">
       <thead><tr><th scope="col">구분</th><th scope="col">처리 항목</th><th scope="col">처리 목적</th></tr></thead>
       <tbody>
-        <tr><td>회원가입·회원 관리</td><td>(필수) 이름, 이메일(로그인 아이디), 비밀번호(암호화 저장), 회원 구분(개인·기업)<br>(선택) 휴대전화번호, 회사명, 주소(우편번호·주소·상세주소)</td><td>본인 확인, 회원제 서비스 제공, 회원 등급별 가격 안내, 문의 응대</td></tr>
+        <tr><td>회원가입·회원 관리</td><td>(필수) 이름, 이메일(로그인 아이디), 비밀번호(암호화 저장), 회원 구분(개인·기업)<br>(선택) 회사명(기업회원)</td><td>본인 확인, 회원제 서비스 제공, 회원 등급별 가격 안내, 문의 응대</td></tr>
+        <tr><td>기본 연락처·배송지(회원)</td><td>휴대전화번호, 주소(우편번호·주소·상세주소)</td><td>견적·주문 때 연락처와 배송지 자동 입력, 견적·배송 관련 연락</td></tr>
         <tr><td>견적 요청</td><td>이름, 연락처, 이메일, 회사명, 현장 주소, 희망 납품일, 요청 사항(메모)</td><td>견적 작성·회신, 상담</td></tr>
         <tr><td>주문·배송</td><td>주문자 이름·연락처·이메일, 받는 분 이름·연락처, 배송 주소(우편번호 포함), 배송 메모, 주문·결제 기록</td><td>주문 접수, 대금 결제, 배송, 교환·반품·환불</td></tr>
         <tr><td>현장 관리(회원)</td><td>현장 이름, 현장 주소</td><td>현장별 주문·납품 이력 관리</td></tr>
@@ -48,6 +56,7 @@ render_header('개인정보 처리방침');
     </table>
   </div>
   <ul>
+    <li>기본 연락처·배송지는 회원이 견적·주문 때 적거나 마이페이지에서 직접 적은 것을 저장하며, 견적·주문 연락과 배송에만 씁니다. 회원은 마이페이지에서 언제든 고치거나 지울 수 있습니다.</li>
     <li>AI 상담 창에는 이름·연락처 등 개인정보를 적지 않도록 안내합니다. 견적서 사진은 저장하지 않고 품목·규격·수량만 읽으며, 읽은 글에서 전화번호·이메일 형태는 지웁니다.</li>
     <li>회사는 민감정보와 주민등록번호를 받지 않으며, 만 14세 미만 아동의 회원가입을 받지 않습니다.</li>
     <li>결제대행사(PG)를 연동하면 결제 정보(카드·계좌 등) 처리 내용을 이 방침에 추가합니다.</li>
@@ -166,4 +175,4 @@ render_header('개인정보 처리방침');
   <h2 id="p10">제10조 처리방침의 변경</h2>
   <p>이 처리방침은 2026년 12월 1일부터 시행합니다. 내용이 바뀌면 시행 7일 전부터 사이트에 알리고, 이전 처리방침은 이 화면에서 계속 볼 수 있게 둡니다.</p>
 </article>
-<?php render_footer(); ?>
+<?php if ($legalEmbed) { legal_embed_end(); } else { render_footer(); } ?>
