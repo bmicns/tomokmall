@@ -14,14 +14,33 @@ function consultCtaNeeded(text) {
   return /카카오톡\s*채널\s*1:1\s*상담/.test(String(text || ''));
 }
 
-/** 지금이 상담 시간인지 — 한국 시간 평일(월~금) 09:00~18:00. 공휴일은 따로 보지 않음 */
+/**
+ * 공휴일(관공서 공휴일·대체공휴일·선거일) — 이날은 상담 시간 외로 본다(사용자 요청 2026-11-30).
+ * 2026: 「관공서의 공휴일에 관한 규정」(2026 개정 — 노동절·제헌절 포함) 기준, 2027: 우주항공청 월력요항 기준.
+ * 해마다 연말에 다음 해 날짜를 더하고, 임시공휴일이 정해지면 그날도 더한다.
+ */
+const CONSULT_HOLIDAYS = new Set([
+  // 2026
+  '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-01', '2026-03-02',
+  '2026-05-01', '2026-05-05', '2026-05-24', '2026-05-25', '2026-06-03', '2026-06-06',
+  '2026-07-17', '2026-08-15', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26',
+  '2026-10-03', '2026-10-05', '2026-10-09', '2026-12-25',
+  // 2027
+  '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01',
+  '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17',
+  '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16',
+  '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27',
+]);
+
+/** 한국 시간 평일(공휴일 제외) 09:00~18:00 인지 */
 function consultInHours(now) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(now || new Date());
   const get = t => (parts.find(p => p.type === t) || {}).value || '';
   const day = get('weekday');
+  const ymd = get('year') + '-' + get('month') + '-' + get('day');
   const min = parseInt(get('hour'), 10) * 60 + parseInt(get('minute'), 10);
-  return !['Sat', 'Sun'].includes(day) && min >= 9 * 60 && min < 18 * 60;
+  return !['Sat', 'Sun'].includes(day) && !CONSULT_HOLIDAYS.has(ymd) && min >= 9 * 60 && min < 18 * 60;
 }
 
 function consultOpenKakao() {
