@@ -2290,7 +2290,7 @@ function rag_runs_basis_line(string $text, array $cards, ?array $runs): string
 /** 답이 검색 없이 '등록되지 않음·취급하지 않음'을 단정하는지 (순수 함수, 2026-11-27 운영 시험 — 도구 없이 '그레이팅 수로용은 등록되지 않은 상태') */
 function rag_is_unregistered_claim(string $text): bool
 {
-    return preg_match('/등록(?:되어\s*있지|되지|된\s*(?:제품|상품)이)\s*(?:않|없)|(?:제품|상품)[은는이]?\s*아직\s*없|취급하지\s*않|판매하지\s*않|찾을\s*수\s*없|없는\s*제품/u', $text) === 1;
+    return preg_match('/등록(?:되어\s*있지|되지|된\s*(?:제품|상품)이)\s*(?:않|없)|(?:제품|상품)[은는이]?\s*아직\s*없|확인되는\s*(?:\x27[^\x27]*\x27\s*)?(?:제품|상품)이\s*없|취급하지\s*않|판매하지\s*않|찾을\s*수\s*없|없는\s*제품/u', $text) === 1;
 }
 
 /**
