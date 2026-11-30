@@ -43,3 +43,4 @@
 - 버튼: 상담 시간(한국 시간 평일 09:00~18:00, 공휴일은 보지 않음)이면 채널 채팅 https://pf.kakao.com/_uxexmvX/chat 새 창, 시간 외면 화면 가운데 '지금은 상담 시간이 아니에요' 안내 창(닫기·메시지 남기러 가기).
 - 파일: `public/assets/consult-request.js`·`consult-request.css`(두 상담 공통), `app/chat_renderer.php`, `app/layout.php`, `public/assets/chat-ai.js`, `public/assets/quick-chat.js`.
 - 시안: '토목몰 홈 디자인' 피드백 페이지 'AI 상담 미등록 답변(Before/After)'·'AI 빠른 상담 미등록 답변(Before/After)'. 참고: 케이토목(1분 자동견적 창과 별도로 카카오 공식 '톡상담' 버튼), 상용콘크리트(카카오톡 채널 채팅 버튼), 동아산업(카카오 대신 '실시간 문의' 창).
+- 비회원 문장(11-30 추가 요청): 견적요청하기로는 미등록 상품을 문의할 수 없어 쓰지 않고, 비회원은 카카오톡 안내가 없으므로 끝말을 다시 찾기로 — 덮개 미등록 '해당 조건에 맞는 '…' 상품은 사이트에 등록되지 않았습니다. 폭이나 용도를 바꿔 말씀해 주시면 다시 찾아 드릴게요.', 자재 미등록 '…은(는) 사이트에 아직 등록된 제품이 없습니다. 다른 자재나 조건을 말씀해 주시면 다시 찾아 드릴게요.' 상담 가이드(`consult_catalog_prompt`)도 같은 기준. 로그인 판단 `consult_cta_visible_now()`(세션 기준, CLI = 비회원).

@@ -1723,9 +1723,23 @@ function ai_is_cover_row(array $r): bool
  * 검색에 걸린 수로관 본체·집수정은 덮개가 아니므로 이름을 말하지 않고 조건에 맞는 상품이 없다는 말로만 끝낸다(사용자 요청 11-27 —
  * 운영 시험에서 '원형사각수로관·NS용집수정'이 걸려 덮개 이야기에 섞임). $rows 는 예전 호출과 맞추려고 받기만 한다.
  */
-function ai_cover_missing_note(string $query, array $rows = []): string
+function ai_cover_missing_note(string $query, array $rows = [], ?bool $member = null): string
 {
-    return "해당 조건에 맞는 '{$query}' 상품은 사이트에 등록되지 않았습니다. 다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.";
+    return "해당 조건에 맞는 '{$query}' 상품은 사이트에 등록되지 않았습니다. " . ai_no_match_tail($member);
+}
+
+/**
+ * 미등록 안내의 끝말 (11-30 사용자 결정). 견적요청하기로는 미등록 상품을 문의할 수 없으므로 쓰지 않는다.
+ * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.'
+ * - 비회원(카카오톡 안내 없음): 조건을 바꿔 말하면 다시 찾아 준다는 말로 끝냄
+ * $member null = 지금 요청의 로그인 상태(consult_cta_visible_now), 테스트는 true/false 로 고정
+ */
+function ai_no_match_tail(?bool $member = null): string
+{
+    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
+    return $member
+        ? '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.'
+        : '폭이나 용도를 바꿔 말씀해 주시면 다시 찾아 드릴게요.';
 }
 
 /**
@@ -1788,7 +1802,7 @@ function ai_category_match_rows(string $query, array $rows, array $want, int $sp
  * 검색어의 품목 이름 중 카탈로그(판매 중인 상품 이름·분류 이름)에 아예 없는 것 안내 (DB) — '이중벽관'·'PE 배수관'의 '배수관'(2026-11-12 상용콘크리트).
  * 품목 이름 낱말(…관·…블록·…석·맨홀·…받이·그레이팅·트렌치·볼라드·…철망·플륨·암거·집수정)만 본다. 합성어는 조각이 모두 있으면 있음('투수블록' → '인조화강블록 투수/불투수').
  */
-function ai_not_carried_note(string $query): string
+function ai_not_carried_note(string $query, ?bool $member = null): string
 {
     static $hay = null;
     $pdo = db();
@@ -1809,7 +1823,10 @@ function ai_not_carried_note(string $query): string
         if (!$found) { $missing[] = $tok; }
     }
     // 2026-11-13 사용자 결정: '판매하지 않음'이 아니라 '사이트에 아직 등록 안 됨' + 견적 요청(상용콘크리트 카탈로그에는 있으나 규격표가 없어 상품 미등록)
-    return $missing ? implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. 다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.' : '';
+    if (!$missing) { return ''; }
+    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
+    return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. '
+        . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.' : '다른 자재나 조건을 말씀해 주시면 다시 찾아 드릴게요.');
 }
 
 /** 수로(배수로·측구·트렌치) 덮개를 찾는 검색어인지 (순수 함수) — 맨홀·집수정 위 덮개는 쓰는 곳이 달라 후보에서 뺀다 */

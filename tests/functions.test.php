@@ -1793,13 +1793,17 @@ $cr = [
 $cs = consult_catalog_summary($cr);
 eq('품명별 요약: 상품 많은 순, 업체 수 = 출처 종류, 하중 표기 현황(업체별 이름 규칙 반영)', array_map(static fn($g) => [$g['name'], $g['count'], $g['vendors'], consult_load_label($g)], $cs),
     [['중하중그레이팅수로용', 3, 1, '대형차용 1 · 승용차용 2'], ['그레이팅수로용', 2, 2, '보행자용 1 · 하중 표기 없음 1']]);
-$cp = consult_catalog_prompt('grating', $cs);
+$cp = consult_catalog_prompt('grating', $cs, true);
 ok('프롬프트: 품명·분류·상품 수·업체 수·하중, 검색어는 목록 품명, 목록에 없으면 카카오톡 채널 1:1 상담, 표기 없음은 차량 적합이라 말하지 않음, 가격·업체명 없음',
     str_contains($cp, '=== 현재 등록 상품: 그레이팅·덮개류') && str_contains($cp, '- 중하중그레이팅수로용(스틸제품): 상품 3개 · 업체 1곳 · 하중: 대형차용 1 · 승용차용 2')
     && str_contains($cp, '하단의 카카오톡 채널 1:1 상담') && str_contains($cp, "'하중 표기 없음' 상품은 차량 통행에 적합하다고 말하지 않는다") && str_contains($cp, 'T-25')
     && !preg_match('/원|price|ktomok|vendor-/u', preg_replace('/견적요청|업체 이름은|품명\(괄호 앞 이름\)/u', '', $cp)));
 eq('조회 실패면 구역 없음, 판매 상품이 없으면 없다고 안내(상품을 권하지 않음), 모르는 품목은 없음', [
     consult_catalog_prompt('grating', null), str_contains(consult_catalog_prompt('pe_pipe', []), '판매 중인 배수관·관류 상품이 없다'), consult_catalog_prompt('etc', $cs)], ['', true, '']);
+ok('비회원 프롬프트(11-30): 미등록이면 카카오톡·견적요청하기 대신 조건을 바꿔 다시 찾기 안내',
+    ($gp = consult_catalog_prompt('grating', $cs, false)) !== '' && !str_contains($gp, '카카오톡') && str_contains($gp, '다시 찾아 드린다고 안내한다')
+    && str_contains(consult_catalog_prompt('pe_pipe', [], false), '다른 자재나 조건') && !str_contains(consult_catalog_prompt('pe_pipe', [], false), '규격·수량을 정리해'));
+ok('CLI(세션 없음)는 비회원으로 봄', !consult_cta_visible_now());
 ok('하중 표기 없음 규칙은 그런 상품이 있을 때만', !str_contains(consult_catalog_prompt('grating', [$cs[0]]), '하중 표기 없음'));
 ai_tiered_load_sources(null, true);
 

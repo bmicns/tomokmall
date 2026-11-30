@@ -121,3 +121,12 @@ function consult_cta_visible(?array $user): bool
 {
     return $user !== null && in_array($user['role'] ?? '', ['customer', 'corporate', 'staff', 'admin'], true);
 }
+
+/**
+ * 지금 요청의 사용자가 카카오톡 안내를 보는지 — 세션이 열려 있을 때만 확인(CLI·테스트는 비회원으로 봄).
+ * 미등록 안내 끝말을 나눌 때 쓴다: 로그인 계정 = '하단의 카카오톡 채널…', 비회원 = 다시 찾기 안내(사용자 결정 2026-11-30).
+ */
+function consult_cta_visible_now(): bool
+{
+    return session_status() === PHP_SESSION_ACTIVE && consult_cta_visible(current_user());
+}
