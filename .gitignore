@@ -27,3 +27,6 @@ public/uploads/*
 
 # 운영 복제 개발 DB 스냅샷·작업 파일(scripts/testdb/devdb.sh) — 운영 데이터, 커밋 금지
 /.devdb/
+
+# AI 상담 실패 기록(운영 서버에서 생김)
+app/logs/

@@ -312,8 +312,8 @@ function rag_pair_turn_events(array $messages, array $logs): array
         // chat.php 질문 엔드포인트와 같은 방식으로 자른 질문(최대 1000자)으로 비교
         $q = trim(mb_substr(trim($m['content']), 0, 1000));
         for ($x = $k; $x >= 0; $x--) {
-            if ((string) $logs[$x]['user_msg'] !== $q || str_contains((string) ($logs[$x]['events_json'] ?? ''), '"type":"ai_error"')) {
-                continue;   // 실패 턴 기록(관리자용, 대화에는 저장되지 않음)은 짝짓지 않음
+            if ((string) $logs[$x]['user_msg'] !== $q) {
+                continue;
             }
             $k      = $x - 1;
             $events = json_decode((string) ($logs[$x]['events_json'] ?? ''), true);
@@ -1025,7 +1025,8 @@ function rag_curl_post(string $url, string $body, array $headers, ?array &$info 
 /**
  * AI 상담 실패 처리 — 고객 문구와 관리자 기록을 나눈다(사용자 요청 2026-11-30: 'API 응답 시간이 초과되었습니다' 같은 말을 고객에게 보이지 않음).
  * 고객: 기술 용어 없는 한 문장(11번가·G마켓 오류 안내 표현) — 로그인 계정은 카카오톡 채널 1:1 상담 안내 끝말(A3 문장, 화면에서 안내 상자가 붙음).
- * 관리자: 원인·상세·걸린 시간을 서버 로그(error_log)와 상담 로그(chat_logs, 이벤트 'ai_error' — 관리자 'AI 상담로그' 화면)에 남김.
+ * 관리자: 원인·상세·걸린 시간을 로그 파일(app/logs/ai-fail.log — 웹루트 밖, 화면 없음)에만 남김. AI 상담 점검 때 확인용
+ *   (마스터님 11-30: 'AI 상담로그' 화면은 그대로 — 상담 로그 표(chat_logs)에는 쓰지 않음).
  */
 const RAG_FAIL_REASONS = [
     'timeout'      => 'AI 서버(OpenAI) 응답 시간 초과',
@@ -1071,7 +1072,6 @@ function rag_fail(string $code, string $detail, bool $member, array $ctx = [], a
     foreach (['step', 'elapsed', 'seconds', 'timeout', 'http', 'errno'] as $k) {
         if (isset($ctx[$k]) && $ctx[$k] !== '' && $ctx[$k] !== 0) { $fail[$k] = $ctx[$k]; }
     }
-    error_log('ai consult fail: ' . json_encode($fail, JSON_UNESCAPED_UNICODE));
     return array_merge(['ok' => false, 'text' => '', 'events' => []], $extra, [
         'error' => rag_customer_error_text($member),
         'fail'  => $fail,
@@ -1088,14 +1088,28 @@ function rag_fail_from_curl(array $info): array
     return ['network', 'curl ' . $errno . (($info['error'] ?? '') !== '' ? ' — ' . $info['error'] : '')];
 }
 
+/** 실패 기록 파일(웹루트 밖) — 1MB 넘으면 .1 로 돌려 최근 것만 둔다(최대 약 2MB) */
+const RAG_FAIL_LOG_FILE = __DIR__ . '/logs/ai-fail.log';
+const RAG_FAIL_LOG_MAX  = 1048576;
+
 /**
- * 상담 실패 턴을 상담 로그에 남김 — 고객이 본 문구 + 관리자 상세(이벤트 'ai_error'). 화면 응답에는 'fail' 을 넣지 않는다.
- * 이전 대화 복원(rag_pair_turn_events)은 이 행을 건너뛴다.
+ * 상담 실패 한 건을 로그 파일에 한 줄(JSON)로 남김 — 시각·상담 키·질문 앞부분·원인·상세. 화면 응답·상담 로그 표에는 넣지 않는다.
+ * 질문의 전화·이메일 모양은 지움. 파일을 못 쓰면 PHP error_log 로.
  */
-function rag_log_fail(string $sid, string $userMsg, array $result, ?int $userId): void
+function rag_log_fail(string $sid, string $userMsg, array $result, ?int $userId, string $file = RAG_FAIL_LOG_FILE): void
 {
     if (empty($result['fail']) || !is_array($result['fail'])) { return; }
-    rag_log_chat($sid, $userMsg, (string) ($result['error'] ?? ''), [$result['fail']], (string) ($result['category'] ?? ''), $userId);
+    $q = (string) preg_replace(['/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', '/\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{4}/u'], ['[이메일]', '[전화]'], $userMsg);
+    $line = json_encode(['sid' => $sid, 'member' => $userId !== null && $userId > 0, 'q' => mb_substr(trim($q), 0, 100)] + $result['fail'],
+        JSON_UNESCAPED_UNICODE) . "\n";
+    try {
+        $dir = dirname($file);
+        if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+        if (is_file($file) && filesize($file) > RAG_FAIL_LOG_MAX) { @rename($file, $file . '.1'); }
+        if (@file_put_contents($file, $line, FILE_APPEND | LOCK_EX) !== false) { return; }
+    } catch (\Throwable $e) {
+    }
+    error_log('ai consult fail: ' . rtrim($line));
 }
 
 /**

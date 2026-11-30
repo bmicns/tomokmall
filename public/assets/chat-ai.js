@@ -538,7 +538,7 @@ async function send() {
     }
   } catch (err) {
     stopWaiting();
-    // 기다림 한도(85초)·연결 끊김·서버 오류 모두 같은 고객 문구 — 원인은 서버가 관리자 'AI 상담로그'에 남김
+    // 기다림 한도(85초)·연결 끊김·서버 오류 모두 같은 고객 문구 — 원인은 서버 로그 파일에 남김
     bubble.textContent = aiFailText();
     consultCtaForText(bubble.textContent, content);
   }

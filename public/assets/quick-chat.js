@@ -223,7 +223,7 @@
       }
       if ((d.events || []).some(e => e.type === 'cart_update') && typeof refreshEstPanel === 'function') refreshEstPanel();
     } catch (e) {
-      reply = { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버가 관리자 'AI 상담로그'에 남김
+      reply = { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
     }
     clearInterval(waitTimer);
     state.msgs.push(reply);

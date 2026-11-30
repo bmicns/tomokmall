@@ -43,16 +43,15 @@ ok('curl 28 → timeout', $c1 === 'timeout');
 ok('curl 7 → network', $c2 === 'network');
 $r = rag_fail('timeout', '45초 안에 응답 없음', false, ['step' => 2, 'elapsed' => 61.3, 'seconds' => 45.0, 'timeout' => 45]);
 ok('fail: ok=false·고객 문구·관리자 이벤트', $r['ok'] === false && $r['error'] === $g && ($r['fail']['type'] ?? '') === 'ai_error' && ($r['fail']['step'] ?? 0) === 2);
-ok('fail: 서버 로그에도 남김', str_contains((string) @file_get_contents($tmp . '/php-error.log'), 'ai consult fail'));
 
-echo "[이전 대화 복원 — 실패 기록은 짝짓지 않음]\n";
-$msgs = [['role' => 'user', 'content' => '그레이팅'], ['role' => 'assistant', 'content' => '추천']];
-$logs = [
-    ['user_msg' => '그레이팅', 'events_json' => json_encode([['type' => 'product_cards', 'products' => [['id' => 1]]]])],
-    ['user_msg' => '그레이팅', 'events_json' => json_encode([$r['fail']], JSON_UNESCAPED_UNICODE)],   // 나중에 같은 질문이 실패
-];
-$paired = rag_pair_turn_events($msgs, $logs);
-ok('성공 턴의 추천표로 복원', ($paired[1][0]['type'] ?? '') === 'product_cards');
+echo "[로그 파일 — 화면·상담 로그 표에는 안 남김]\n";
+$lf = $tmp . '/logs/ai-fail.log';
+rag_log_fail('qc123', '차량 통행 그레이팅 010-1234-5678 a@b.co', $r, 7, $lf);
+$line = json_decode((string) @file_get_contents($lf), true);
+ok('파일에 한 줄(JSON): 원인·상담 키·질문', ($line['code'] ?? '') === 'timeout' && ($line['sid'] ?? '') === 'qc123' && str_contains($line['q'] ?? '', '그레이팅'));
+ok('질문의 전화·이메일은 지움', !str_contains($line['q'] ?? '', '1234') && !str_contains($line['q'] ?? '', 'a@b.co'));
+rag_log_fail('qc123', 'x', ['ok' => true], null, $lf);
+ok('성공 결과는 기록 안 함', count(file($lf)) === 1);
 
 echo "[목업 AI 서버]\n";
 file_put_contents("{$tmp}/router.php", '<?php $mode = trim((string) @file_get_contents(__DIR__ . "/mode"));
@@ -87,7 +86,8 @@ $c = $turn('ok');
 ok('정상 응답은 그대로', ($c['ok'] ?? false) === true && !isset($c['fail']));
 
 proc_terminate($srv);
-array_map('unlink', glob("{$tmp}/*") ?: []);
+array_map('unlink', array_merge(glob("{$tmp}/logs/*") ?: [], glob("{$tmp}/*.*") ?: [], glob("{$tmp}/mode") ?: []));
+@rmdir("{$tmp}/logs");
 @rmdir($tmp);
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);
