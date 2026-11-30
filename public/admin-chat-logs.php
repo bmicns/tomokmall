@@ -9,7 +9,6 @@ require_admin();
 $filterCat    = preg_replace('/[^\w]/', '', $_GET['cat']    ?? '');
 $filterRating = $_GET['rating'] ?? '';  // '1', '-1', 'null', ''
 $filterFs     = isset($_GET['fs']) ? (int)$_GET['fs'] : -1;
-$filterErr    = ($_GET['err'] ?? '') === '1';   // 답을 못 한 턴만(관리자용 원인 기록 — app/rag.php rag_log_fail)
 $page         = max(1, (int)($_GET['page'] ?? 1));
 $perPage      = 20;
 $offset       = ($page - 1) * $perPage;
@@ -27,7 +26,6 @@ elseif ($filterRating === '0')  { $where[] = 'rating IS NULL'; }
 
 if ($filterFs === 1)  { $where[] = 'is_fewshot = 1'; }
 elseif ($filterFs === 0) { $where[] = 'is_fewshot = 0'; }
-if ($filterErr) { $where[] = "tools_json = 'ai_error'"; }
 
 $whereStr = implode(' AND ', $where);
 
@@ -38,7 +36,6 @@ try {
 
     $stmt = db()->prepare(
         "SELECT id, session_key, user_id, user_msg, assistant_txt, tools_json,
-                IF(tools_json = 'ai_error', events_json, NULL) AS fail_json,
                 category_key, rating, is_fewshot, created_at
          FROM chat_logs
          WHERE {$whereStr}
@@ -103,10 +100,6 @@ render_admin_header('AI 상담로그', 'chat-logs');
 .export-btn{height:34px;padding:0 14px;border:1px solid #004EA1;border-radius:6px;background:#fff;color:#004EA1;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
 .export-btn:hover{background:#004EA1;color:#fff}
 .page-info{font-size:12px;color:#888;margin-left:auto}
-.fail-box{max-width:320px;border-left:3px solid #c62828;background:#fdf3f3;padding:6px 8px;border-radius:0 4px 4px 0;color:#333;line-height:1.5}
-.fail-box b{color:#c62828}
-.fail-box .fail-meta{color:#666;font-size:11px;word-break:break-all}
-.fail-box .fail-cust{color:#888;font-size:11px;margin-top:3px}
 </style>
 
 <div class="page-heading">AI 상담로그</div>
@@ -133,11 +126,6 @@ render_admin_header('AI 상담로그', 'chat-logs');
         <option value="-1" <?= $filterFs < 0 ? 'selected' : '' ?>>전체</option>
         <option value="1"  <?= $filterFs === 1 ? 'selected' : '' ?>>⭐ Few-shot 후보</option>
         <option value="0"  <?= $filterFs === 0 ? 'selected' : '' ?>>일반</option>
-    </select>
-
-    <select onchange="applyFilter('err', this.value)" aria-label="답을 못 한 상담만 보기">
-        <option value="" <?= !$filterErr ? 'selected' : '' ?>>전체 결과</option>
-        <option value="1" <?= $filterErr ? 'selected' : '' ?>>답을 못 한 상담(오류)</option>
     </select>
 
     <span class="fs-count">⭐ 후보 <?= $fewshotCount ?>건</span>
@@ -175,12 +163,6 @@ render_admin_header('AI 상담로그', 'chat-logs');
             $isBad    = $log['rating'] === '-1' || $log['rating'] === -1;
             $isFs     = (int)$log['is_fewshot'] === 1;
             $dt       = date('m/d H:i', strtotime($log['created_at']));
-            $fail     = null;   // 답을 못 한 턴: 원인·상세(고객에게는 보이지 않음)
-            if (!empty($log['fail_json'])) {
-                foreach ((array) json_decode((string) $log['fail_json'], true) as $ev) {
-                    if (is_array($ev) && ($ev['type'] ?? '') === 'ai_error') { $fail = $ev; break; }
-                }
-            }
         ?>
             <tr data-id="<?= $log['id'] ?>">
                 <td style="color:#888;font-size:11px"><?= $log['id'] ?></td>
@@ -192,23 +174,9 @@ render_admin_header('AI 상담로그', 'chat-logs');
                     </div>
                 </td>
                 <td>
-                    <?php if ($fail):
-                        $meta = [];
-                        if (!empty($fail['step']))    { $meta[] = $fail['step'] . '번째 AI 요청'; }
-                        if (isset($fail['seconds']))  { $meta[] = '이 요청 ' . $fail['seconds'] . '초' . (isset($fail['timeout']) ? '(한도 ' . $fail['timeout'] . '초)' : ''); }
-                        if (isset($fail['elapsed']))  { $meta[] = '전체 ' . $fail['elapsed'] . '초'; }
-                        if (!empty($fail['http']))    { $meta[] = 'HTTP ' . $fail['http']; }
-                    ?>
-                    <div class="fail-box">
-                        <b>답을 못 함</b> — <?= htmlspecialchars((string) ($fail['reason'] ?? $fail['code'] ?? ''), ENT_QUOTES) ?>
-                        <div class="fail-meta"><?= htmlspecialchars(trim(($fail['detail'] ?? '') . ($meta ? ' · ' . implode(' · ', $meta) : ''), ' ·'), ENT_QUOTES) ?></div>
-                        <div class="fail-cust">고객 화면: <?= htmlspecialchars(mb_substr($log['assistant_txt'] ?? '', 0, 120), ENT_QUOTES) ?></div>
-                    </div>
-                    <?php else: ?>
                     <div class="log-reply" onclick="toggleExpand(this)">
                         <?= htmlspecialchars(mb_substr($log['assistant_txt'] ?? '(없음)', 0, 200), ENT_QUOTES) ?>
                     </div>
-                    <?php endif; ?>
                 </td>
                 <td>
                     <?php foreach ($tools as $t): ?>
@@ -242,7 +210,6 @@ render_admin_header('AI 상담로그', 'chat-logs');
         'cat'    => $filterCat,
         'rating' => $filterRating,
         'fs'     => $filterFs >= 0 ? $filterFs : null,
-        'err'    => $filterErr ? '1' : null,
     ]));
     for ($p = 1; $p <= min($totalPages, 20); $p++):
     ?>
