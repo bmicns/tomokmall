@@ -178,8 +178,8 @@ async function clearEstimate() {
 
 /** POST /api/cart.php — 견적서에 담기 */
 async function addToEstimate(productId, qty, btn) {
+  // 버튼 글자는 바꾸지 않음(사용자 요청 2026-11-30 — '담는 중…'·'추가됨 ✓' 없앰). 담는 동안 두 번 눌림만 막음
   btn.disabled    = true;
-  btn.textContent = '담는 중…';
   try {
     const res  = await fetch('/api/cart.php', {
       method:  'POST',
@@ -188,20 +188,15 @@ async function addToEstimate(productId, qty, btn) {
     });
     const data = await res.json();
     if (data.ok) {
-      // 항상 파란 버튼 그대로, 누를 때마다 그 수량만큼 더 담김(사용자 요청 2026-11-24 — 초록 '담김 ✓'·비활성 없앰). 잠깐 '추가됨 ✓'만 보임
+      // 항상 파란 버튼 그대로, 누를 때마다 그 수량만큼 더 담김(사용자 요청 2026-11-24 — 초록 '담김 ✓'·비활성 없앰)
       btn.disabled    = false;
-      btn.textContent = '추가됨 ✓';
-      clearTimeout(btn._addedTimer);
-      btn._addedTimer = setTimeout(() => { btn.textContent = '견적추가'; }, 1200);
       await refreshEstPanel();
     } else {
       btn.disabled    = false;
-      btn.textContent = '견적추가';
       alert(data.error || '오류가 발생했습니다.');
     }
   } catch {
     btn.disabled    = false;
-    btn.textContent = '견적추가';
     // 서버에서 가격·판매 상태를 확인하지 못함(조회 실패 등) — 담기지 않았음을 안내
     alert('상품 가격·판매 상태를 확인하지 못해 담지 못했습니다. 잠시 후 다시 시도해 주세요.');
   }

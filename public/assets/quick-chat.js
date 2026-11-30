@@ -204,7 +204,6 @@
     let dots = 1;
     const waitTimer = setInterval(() => { dots = dots % 3 + 1; typingEl.textContent = typingText + '.'.repeat(dots); }, 500);
     body.scrollTop = 0;
-    const before = quote ? (quote.items || []).length : 0;
     let reply;
     try {
       const ctrl = new AbortController();
@@ -218,8 +217,7 @@
       const q = (d.events || []).filter(e => e.type === 'quote_draft').pop();
       if (q) {
         quote = q; listSeq++; syncBadge();
-        const after = (q.items || []).length;
-        if (after > before) toast('견적 목록에 담았어요 (' + after + '개)');
+        // 담았다는 알림은 띄우지 않음(사용자 요청 2026-11-30) — 견적 목록 탭 숫자만 바뀜
       }
       if ((d.events || []).some(e => e.type === 'cart_update') && typeof refreshEstPanel === 'function') refreshEstPanel();
     } catch (e) {
