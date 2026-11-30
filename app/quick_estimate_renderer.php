@@ -393,7 +393,7 @@ async function loadHistory() {
 
 async function reorder(estimateId) {
   const d = await API.post('/api/estimate/reorder.php', {estimate_id: estimateId});
-  if (d.ok) { renderItems(d.items, d.total); showTab('new'); alert(`${d.loaded_count}개 품목이 추가되었습니다.`); }
+  if (d.ok) { renderItems(d.items, d.total); showTab('new'); }   // 담았다는 알림은 띄우지 않음(사용자 요청 2026-11-30)
   else alert(d.error || '재구매 적재에 실패했습니다.');
 }
 
