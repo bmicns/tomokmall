@@ -149,14 +149,15 @@ function quick_photo_reply_text(int $read, int $added, array $missing, bool $has
 }
 
 /**
- * 사진 → 품목 JSON 글 (OpenAI 1회, 사진은 이 요청에만 쓰고 버림). 실패 시 null.
+ * 사진 → 품목 JSON 글 (OpenAI 1회, 사진은 이 요청에만 쓰고 버림). 실패 시 null — $fail 에 관리자 기록용 원인(코드·상세, 사진·글 내용 없음).
  */
-function quick_photo_read(string $bytes, string $mime): ?string
+function quick_photo_read(string $bytes, string $mime, ?array &$fail = null): ?string
 {
     global $config;
     $apiKey = $config['openai']['api_key'] ?? '';
     $url    = $config['openai']['chat_url'] ?? 'https://api.openai.com/v1/chat/completions';
-    if ($apiKey === '') { return null; }
+    $fail   = null;
+    if ($apiKey === '') { $fail = ['no_key', 'config openai.api_key 비어 있음', []]; return null; }
     $body = json_encode([
         'model'           => 'gpt-4o',
         'response_format' => ['type' => 'json_object'],
@@ -169,8 +170,18 @@ function quick_photo_read(string $bytes, string $mime): ?string
             ],
         ]],
     ], JSON_UNESCAPED_UNICODE);
-    $raw = rag_curl_post($url, (string) $body, ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey]);
+    $info = [];
+    $raw = rag_curl_post($url, (string) $body, ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $info);
     $d   = $raw === false ? null : json_decode($raw, true);
     $txt = $d['choices'][0]['message']['content'] ?? null;
-    return is_string($txt) && $txt !== '' ? $txt : null;
+    if (is_string($txt) && $txt !== '') { return $txt; }
+    if ($raw === false) {
+        [$code, $detail] = rag_fail_from_curl($info);
+    } elseif (is_array($d) && isset($d['error'])) {
+        [$code, $detail] = ['api_error', (string) ($d['error']['message'] ?? '') . ' [' . (string) ($d['error']['type'] ?? $d['error']['code'] ?? '') . ']'];
+    } else {
+        [$code, $detail] = ['bad_response', 'HTTP ' . ($info['http'] ?? 0) . ' — 사진 읽기 답이 비어 있음'];
+    }
+    $fail = [$code, $detail, $info];
+    return null;
 }

@@ -262,8 +262,8 @@ async function clearEstimate() {
 
 /** POST /api/cart.php — 견적서에 담기 */
 async function addToEstimate(productId, qty, btn) {
+  // 버튼 글자는 바꾸지 않음(사용자 요청 2026-11-30 — '담는 중…'·'추가됨 ✓' 없앰). 담는 동안 두 번 눌림만 막음
   btn.disabled    = true;
-  btn.textContent = '담는 중…';
   try {
     const res  = await fetch('/api/cart.php', {
       method:  'POST',
@@ -272,20 +272,15 @@ async function addToEstimate(productId, qty, btn) {
     });
     const data = await res.json();
     if (data.ok) {
-      // 항상 파란 버튼 그대로, 누를 때마다 그 수량만큼 더 담김(사용자 요청 2026-11-24 — 초록 '담김 ✓'·비활성 없앰). 잠깐 '추가됨 ✓'만 보임
+      // 항상 파란 버튼 그대로, 누를 때마다 그 수량만큼 더 담김(사용자 요청 2026-11-24 — 초록 '담김 ✓'·비활성 없앰)
       btn.disabled    = false;
-      btn.textContent = '추가됨 ✓';
-      clearTimeout(btn._addedTimer);
-      btn._addedTimer = setTimeout(() => { btn.textContent = '견적추가'; }, 1200);
       await refreshEstPanel();
     } else {
       btn.disabled    = false;
-      btn.textContent = '견적추가';
       alert(data.error || '오류가 발생했습니다.');
     }
   } catch {
     btn.disabled    = false;
-    btn.textContent = '견적추가';
     // 서버에서 가격·판매 상태를 확인하지 못함(조회 실패 등) — 담기지 않았음을 안내
     alert('상품 가격·판매 상태를 확인하지 못해 담지 못했습니다. 잠시 후 다시 시도해 주세요.');
   }
@@ -441,6 +436,13 @@ function renderQuoteDraft(q, container) {
     <div class="quote-card-foot"><a class="quote-card-btn" href="/estimate.php">견적 요청하기</a></div>`;
   container.appendChild(card);
   document.getElementById('messages').scrollTop = 9999;
+}
+
+/** 답을 받지 못했을 때 고객 문구 — 기술 용어 없이(서버 app/rag.php rag_customer_error_text 와 같은 문장). 로그인 계정(카카오톡 안내 스크립트가 있음)은 카카오톡 채널 1:1 상담 끝말 */
+function aiFailText() {
+  return typeof renderConsultCta === 'function'
+    ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+    : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
 /** 답 글이 '하단의 카카오톡 채널 1:1 상담' 안내로 끝나면(미등록 답변 등) 그 답 아래에도 카카오톡 안내 — 추천표 아래 안내가 이미 있으면 그대로(consult-request.js, 로그인한 계정만) */
@@ -606,7 +608,8 @@ async function send() {
     stopWaiting();
 
     if (!data.ok) {
-      bubble.textContent = data.error || '오류가 발생했습니다. 다시 시도해 주세요.';
+      bubble.textContent = data.error || aiFailText();
+      consultCtaForText(bubble.textContent, content);
     } else {
       accText = data.text || '';
       bubble.textContent = formatChatText(accText);
@@ -618,16 +621,15 @@ async function send() {
       hasEvents = (data.events || []).length > 0;
 
       if (!accText && !(data.events || []).length) {
-        bubble.textContent = '응답을 받지 못했습니다. 다시 시도해 주세요.';
+        bubble.textContent = aiFailText();
+        consultCtaForText(bubble.textContent, content);
       }
     }
   } catch (err) {
     stopWaiting();
-    if (err.name === 'AbortError') {
-      bubble.textContent = '응답 시간이 초과되었습니다. 더 짧게 질문해 보세요.';
-    } else {
-      bubble.textContent = '오류가 발생했습니다. 다시 시도해 주세요.';
-    }
+    // 기다림 한도(85초)·연결 끊김·서버 오류 모두 같은 고객 문구 — 원인은 서버 로그 파일에 남김
+    bubble.textContent = aiFailText();
+    consultCtaForText(bubble.textContent, content);
   }
 
   document.getElementById('messages').scrollTop = 9999;

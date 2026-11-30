@@ -84,7 +84,7 @@ render_header('마이페이지');
         <div class="info-form">
             <div class="info-field">
                 <label class="info-label" for="p-role">회원 구분</label>
-                <input id="p-role" class="info-input info-input-ro" type="text" value="<?= e(['customer' => '개인회원', 'corporate' => '기업회원', 'staff' => '직원', 'admin' => '관리자'][$user['role']] ?? $user['role']) ?>" readonly>
+                <input id="p-role" class="info-input info-input-ro" type="text" value="<?= e(['customer' => '개인회원', 'corporate' => '기업회원', 'staff' => '직원', 'admin' => '관리자'][$user['role']] ?? $user['role']) ?>" disabled>
             </div>
             <div class="info-field">
                 <label class="info-label">이름 / 담당자명</label>
@@ -220,9 +220,8 @@ render_header('마이페이지');
     <!-- ③ 자주찾는 품목 -->
     <div id="tab-favorites" class="mp-tab-content" style="<?= $activeTab!=='favorites'?'display:none':'' ?>">
         <h1 class="mp-ptitle">자주찾는 품목</h1>
-        <?php // 관심상품: 로그인 회원 공통(개인·기업). 즉시견적은 기업회원 전용 기능이라 링크만 기업회원에게 노출 ?>
+        <?php // 관심상품(제목은 위 '자주찾는 품목' 하나만 — 11-30): 로그인 회원 공통(개인·기업). 즉시견적은 기업회원 전용 기능이라 링크만 기업회원에게 노출 ?>
         <div class="fav-head">
-            <h2 class="fav-title">관심상품</h2>
             <span class="fav-total">총 <strong id="fav-total">0</strong>개</span>
         </div>
         <div id="fav-list-wrap"><div class="mp-empty">불러오는 중...</div></div>

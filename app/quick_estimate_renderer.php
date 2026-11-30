@@ -346,9 +346,9 @@ async function loadProducts(catId) {
 function addProductCard(pid, btn) {
   const qty = btn.previousElementSibling.value;
   quickItems('add', pid, qty);
-  const orig = btn.textContent;
-  btn.textContent = '✓ 추가됨'; btn.disabled = true;
-  setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 900);
+  // 버튼 글자는 바꾸지 않음(사용자 요청 2026-11-30 — '✓ 추가됨' 없앰). 잠깐 두 번 눌림만 막음
+  btn.disabled = true;
+  setTimeout(() => { btn.disabled = false; }, 900);
 }
 
 function clearAll() {
@@ -393,7 +393,7 @@ async function loadHistory() {
 
 async function reorder(estimateId) {
   const d = await API.post('/api/estimate/reorder.php', {estimate_id: estimateId});
-  if (d.ok) { renderItems(d.items, d.total); showTab('new'); alert(`${d.loaded_count}개 품목이 추가되었습니다.`); }
+  if (d.ok) { renderItems(d.items, d.total); showTab('new'); }   // 담았다는 알림은 띄우지 않음(사용자 요청 2026-11-30)
   else alert(d.error || '재구매 적재에 실패했습니다.');
 }
 
