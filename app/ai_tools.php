@@ -1725,7 +1725,7 @@ function ai_is_cover_row(array $r): bool
  */
 function ai_cover_missing_note(string $query, array $rows = []): string
 {
-    return "해당 조건에 맞는 '{$query}' 상품은 사이트에 등록되지 않았습니다. 다른 조건(폭·용도 등)으로 찾아보시거나 견적요청하기로 문의해 주세요.";
+    return "해당 조건에 맞는 '{$query}' 상품은 사이트에 등록되지 않았습니다. 다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.";
 }
 
 /**
