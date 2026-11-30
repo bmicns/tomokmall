@@ -266,15 +266,13 @@ render_header('마이페이지');
                     <div class="wd-th" id="wd-reason-lbl">탈퇴 사유 <span class="wd-opt-tag">(선택)</span></div>
                     <div class="wd-td wd-reasons" role="radiogroup" aria-labelledby="wd-reason-lbl">
                         <?php foreach (PRIVACY_WITHDRAW_REASONS as $wdCode => $wdLabel): ?>
-                        <label class="wd-opt"><input type="radio" name="wd-reason" value="<?= (int) $wdCode ?>"><?= e($wdLabel) ?></label>
+                        <label class="wd-opt"><input type="radio" name="wd-reason" value="<?= (int) $wdCode ?>" onchange="syncWithdrawMemo()"><?= e($wdLabel) ?></label>
                         <?php endforeach; ?>
-                    </div>
-                </div>
-                <div class="wd-row">
-                    <label class="wd-th" for="wd-memo">남기실 말씀 <span class="wd-opt-tag">(선택)</span></label>
-                    <div class="wd-td">
-                        <textarea id="wd-memo" class="wd-memo" maxlength="<?= PRIVACY_WITHDRAW_MEMO_MAX ?>" placeholder="불편했던 점이나 바라는 점을 알려 주시면 서비스 개선에 참고하겠습니다." aria-describedby="wd-memo-hint"></textarea>
-                        <p class="wd-hint" id="wd-memo-hint">서비스 개선에만 쓰며 회원 정보와 연결하지 않습니다. 적으신 전화번호·이메일 등은 지우고 저장합니다.</p>
+                        <!-- '기타'를 고를 때만 남기실 말씀 칸(사용자 결정 2026-11-30) -->
+                        <div class="wd-memo-box" id="wd-memo-box" hidden>
+                            <textarea id="wd-memo" class="wd-memo" maxlength="<?= PRIVACY_WITHDRAW_MEMO_MAX ?>" aria-label="남기실 말씀" placeholder="탈퇴 사유를 적어 주세요. (<?= PRIVACY_WITHDRAW_MEMO_MAX ?>자 이내)" oninput="syncWithdrawMemo()"></textarea>
+                            <div class="wd-memo-count" aria-hidden="true"><span id="wd-memo-len">0</span>/<?= PRIVACY_WITHDRAW_MEMO_MAX ?></div>
+                        </div>
                     </div>
                 </div>
             </div>

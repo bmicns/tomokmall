@@ -103,12 +103,20 @@ function syncWithdrawBtn() {
     btn.classList.toggle('is-off', !ok);
     btn.setAttribute('aria-disabled', ok ? 'false' : 'true');
 }
+// 탈퇴 사유 '기타'(PRIVACY_WITHDRAW_REASON_ETC = 7)를 고를 때만 남기실 말씀 칸(11-30)
+function syncWithdrawMemo() {
+    var box = document.getElementById('wd-memo-box'), memo = document.getElementById('wd-memo');
+    if (!box || !memo) return;
+    var rEl = document.querySelector('input[name="wd-reason"]:checked');
+    box.hidden = !(rEl && rEl.value === '7');
+    var len = document.getElementById('wd-memo-len'); if (len) len.textContent = String(memo.value.length);
+}
 async function withdrawAccount() {
     const pw  = document.getElementById('wd-pw').value;
     const agree = document.getElementById('wd-agree').checked;
     const rEl = document.querySelector('input[name="wd-reason"]:checked');
     const reason = rEl ? parseInt(rEl.value, 10) : null;
-    const memo = document.getElementById('wd-memo').value.trim();
+    const memo = reason === 7 ? document.getElementById('wd-memo').value.trim() : '';
     const msg = document.getElementById('wd-msg');
     const btn = document.getElementById('wd-btn');
     if (btn.disabled) return;

@@ -1628,9 +1628,12 @@ body:has(.product-table.pt-has-desc) :is(main, .header-inner, .footer-inner) { m
 .wd-opt input{width:16px;height:16px;margin:0;padding:0;flex-shrink:0;accent-color:var(--color-primary)}
 .wd-memo{display:block;width:100%;height:88px;border:1px solid var(--color-border);background:#fff;padding:10px 12px;font-size:13.5px;font-family:var(--font);resize:vertical;outline:none}
 .wd-hint{margin:6px 0 0;font-size:12px;color:#767676}
+.wd-memo-box{grid-column:1 / -1;margin-top:6px}
+.wd-memo-box[hidden]{display:none}
+.wd-memo-count{margin-top:4px;text-align:right;font-size:12px;color:#767676}
 .wd-notice{border:1px solid var(--color-border);padding:14px 16px;font-size:13px;line-height:1.8;color:#444}
 .wd-notice ul{margin:0;padding-left:18px;list-style:disc}
-.wd-agree{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;padding:0 16px;border:1px solid var(--color-border);font-size:14px;font-weight:400;color:var(--color-text-primary);cursor:pointer;line-height:1.5}
+.wd-agree{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;padding:0;font-size:14px;font-weight:400;color:var(--color-text-primary);cursor:pointer;line-height:1.5}
 .wd-agree input{width:18px;height:18px;margin:0;padding:0;flex-shrink:0;accent-color:var(--color-primary)}
 .wd-req{color:#A93226}
 .wd-msg{text-align:center;margin-top:12px}

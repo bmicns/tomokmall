@@ -37,6 +37,7 @@ const PRIVACY_WITHDRAWN_NAME     = '탈퇴회원';
 const PRIVACY_WITHDRAW_ROLES     = ['customer', 'corporate'];
 const PRIVACY_ACTIVE_ESTIMATE    = ['CONFIRMED', 'APPROVED'];  // 확정·승인 뒤 납품 전이면 진행 중
 const PRIVACY_WITHDRAW_MEMO_MAX  = 300;     // 남기실 말씀 최대 글자(withdraw_reasons.memo)
+const PRIVACY_WITHDRAW_REASON_ETC = 7;      // '기타' — 남기실 말씀은 이 사유를 고를 때만 받는다(사용자 결정 2026-11-30)
 /** 탈퇴 사유(번호는 DB 에 저장되므로 바꾸지 않는다 — 새 사유는 뒤에 번호를 더한다) */
 const PRIVACY_WITHDRAW_REASONS   = [
     1 => '상품 종류가 부족함',
@@ -187,7 +188,8 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
         }
         // 탈퇴 사유(회원과 연결 없음 — id·이메일·시각 저장 안 함)
         $code = ($reasonCode !== null && isset(PRIVACY_WITHDRAW_REASONS[$reasonCode])) ? $reasonCode : null;
-        $memo = mb_substr(privacy_scrub_text($memo), 0, PRIVACY_WITHDRAW_MEMO_MAX);
+        // 남기실 말씀은 '기타'일 때만(화면도 기타를 고를 때만 칸을 보임 — 11-30)
+        $memo = $code === PRIVACY_WITHDRAW_REASON_ETC ? mb_substr(privacy_scrub_text($memo), 0, PRIVACY_WITHDRAW_MEMO_MAX) : '';
         if (($code !== null || $memo !== '') && privacy_table_exists($pdo, 'withdraw_reasons')) {
             $st = $pdo->prepare(
                 'INSERT INTO withdraw_reasons (reason_code, memo, member_role, created_on) VALUES (:c, :m, :r, CURDATE())'
