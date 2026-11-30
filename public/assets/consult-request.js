@@ -9,7 +9,7 @@ const KAKAO_CHANNEL_CHAT_URL = 'https://pf.kakao.com/_uxexmvX/chat';   // 채널
 const CONSULT_HOURS_TEXT = '상담 가능 시간 평일 09:00 ~ 18:00';
 const CONSULT_KAKAO_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.5c-5 0-9 3.1-9 7 0 2.5 1.7 4.7 4.2 5.9l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.4 0 .7.1 1.1.1 5 0 9-3.1 9-7s-4-7.2-9-7.2z"></path></svg>';
 
-/** 답 글에 카카오톡 채널 1:1 상담 안내가 들어 있는지('하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요' 등) */
+/** 답 글에 카카오톡 채널 1:1 상담 안내가 들어 있는지('하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다' 등) */
 function consultCtaNeeded(text) {
   return /카카오톡\s*채널\s*1:1\s*상담/.test(String(text || ''));
 }

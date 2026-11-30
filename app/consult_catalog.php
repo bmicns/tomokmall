@@ -217,7 +217,7 @@ function consult_catalog_prompt(string $kindKey, ?array $summary, ?bool $member 
 {
     // 미등록일 때 끝말: 로그인 계정 = 카카오톡 채널 안내(답 아래 안내가 붙음), 비회원 = 조건을 바꿔 다시 찾기(11-30 사용자 결정)
     $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
-    $guide = $member ? "'하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요'로 안내한다" : "'원하시면 다른 자재나 조건으로 다시 찾아드릴게요'처럼 안내한다(문의 창구·견적요청하기는 말하지 않는다)";
+    $guide = $member ? "'하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다'로 안내한다" : "'원하시면 다른 자재나 조건으로 다시 찾아드릴게요'처럼 안내한다(문의 창구·견적요청하기는 말하지 않는다)";
     if ($summary === null || ($kindKey !== 'other' && !isset(CONSULT_KIND_CATEGORY_RULES[$kindKey]))) { return ''; }
     $label = $kindKey === 'other' ? '질문한 자재' : CONSULT_KIND_CATEGORY_RULES[$kindKey][2];
     $head = "\n\n=== 현재 등록 상품: {$label} (판매 중 상품에서 자동으로 만든 목록 — 모든 업체 공통) ===\n";

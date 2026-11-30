@@ -1730,7 +1730,7 @@ function ai_cover_missing_note(string $query, array $rows = [], ?bool $member = 
 
 /**
  * 미등록 안내의 끝말 (11-30 사용자 결정). 견적요청하기로는 미등록 상품을 문의할 수 없으므로 쓰지 않는다.
- * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.'
+ * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
  * - 비회원(카카오톡 안내 없음): 조건을 바꿔 말하면 다시 찾아 준다는 말로 끝냄
  * $member null = 지금 요청의 로그인 상태(consult_cta_visible_now), 테스트는 true/false 로 고정
  */
@@ -1738,7 +1738,7 @@ function ai_no_match_tail(?bool $member = null): string
 {
     $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
     return $member
-        ? '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.'
+        ? '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
         : '원하시면 폭이나 용도를 바꿔 다시 찾아드릴게요.';
 }
 
@@ -1826,7 +1826,7 @@ function ai_not_carried_note(string $query, ?bool $member = null): string
     if (!$missing) { return ''; }
     $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
     return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 지금 바로 확인되는 상품이 없습니다. '
-        . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.' : '원하시면 다른 자재나 조건으로 다시 찾아드릴게요.');
+        . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.' : '원하시면 다른 자재나 조건으로 다시 찾아드릴게요.');
 }
 
 /** 수로(배수로·측구·트렌치) 덮개를 찾는 검색어인지 (순수 함수) — 맨홀·집수정 위 덮개는 쓰는 곳이 달라 후보에서 뺀다 */
