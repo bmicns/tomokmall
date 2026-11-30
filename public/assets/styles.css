@@ -1609,7 +1609,8 @@ body:has(.product-table.pt-has-desc) :is(main, .header-inner, .footer-inner) { m
 .info-btn:disabled{opacity:.5;cursor:not-allowed}
 .info-msg{font-size:12px;margin-top:4px;display:none}
 .info-msg.ok{color:#27ae60}.info-msg.err{color:#c0392b}
-.info-form .info-input-ro, .info-form .info-input-ro:focus{background:#EEEEEE;color:#777;border-color:var(--color-border)}
+/* 회원 구분: 바꿀 수 없는 칸 — 눌러도 커서·파란 테두리 없음(disabled, 11-30). iOS 흐림 막기 */
+.info-form .info-input-ro, .info-form .info-input-ro:focus, .info-form .info-input-ro:disabled{background:#EEEEEE;color:#777;-webkit-text-fill-color:#777;opacity:1;border-color:var(--color-border);box-shadow:none;outline:none;cursor:default}
 /* 회원 탈퇴(마이페이지 2안): 탈퇴 정보 입력 표 → 탈퇴 안내 글 상자 → 바로 아래 동의 체크 → [탈퇴하기].
    진행 중 견적이 있으면 표·안내·체크 대신 가운데 안내만 크게 */
 .wd-h2{margin:0 0 10px;font-size:15px;font-weight:700;color:var(--color-text-primary)}
@@ -1694,13 +1695,15 @@ body:has(.product-table.pt-has-desc) :is(main, .header-inner, .footer-inner) { m
 .fav-more{font-size:12px;color:var(--color-text-secondary)}
 .fav-price .fav-val{color:#e12020;font-size:16px;font-weight:700}
 /* 규격: 말줄임 없이 전체 표시(열 폭을 넘는 아주 긴 규격만 줄바꿈) */
-.fav-size .fav-val{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere}
+.fav-size .fav-val{font-size:13px;white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere}   /* 규격 글자 14→13px(11-30 — 한 줄에 들어가게, 아래 열 폭도 줄임) */
 /* 데스크톱: 모든 카드가 열 너비를 공유(subgrid) → 규격 열은 가장 긴 규격에 맞춤(최대 240px), 품명 열은 남는 폭(최소 100px).
    첫·끝 열은 카드 좌우 안쪽 여백(8px·18px)만큼 넓힘(subgrid 는 카드 여백이 가장자리 열 안에 들어감).
    subgrid 미지원 브라우저는 위 .fav-card 고정 열 그대로(규격은 줄바꿈) */
 @media (min-width: 901px) {
   @supports (grid-template-columns: subgrid) {
-    .fav-list{display:grid;grid-template-columns:52px 96px minmax(100px,1fr) 130px fit-content(240px) 120px 110px;column-gap:16px;row-gap:10px}
+    .fav-list{display:grid;grid-template-columns:52px 80px minmax(100px,1fr) 104px fit-content(240px) 112px 104px;column-gap:12px;row-gap:10px}   /* 왼쪽 메뉴(2안)로 좁아진 폭: 사진·업체·판매가 열과 간격을 줄여 규격 열에 줌(11-30) */
+    .fav-thumb{width:80px;height:60px}
+    .fav-cell{padding-left:12px}
     .fav-card{grid-column:1/-1;grid-template-columns:subgrid}
     .fav-size{min-width:80px}
   }
