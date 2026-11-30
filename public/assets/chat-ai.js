@@ -349,6 +349,12 @@ function renderQuoteDraft(q, container) {
   document.getElementById('messages').scrollTop = 9999;
 }
 
+/** 답 글이 '하단의 카카오톡 채널 1:1 상담' 안내로 끝나면(미등록 답변 등) 그 답 아래에도 카카오톡 안내 — 추천표 아래 안내가 이미 있으면 그대로(consult-request.js, 로그인한 계정만) */
+function consultCtaForText(text, content) {
+  if (typeof renderConsultCta !== 'function' || !content || content.querySelector('.consult-cta')) return;
+  if (consultCtaNeeded(text)) renderConsultCta(content);
+}
+
 /** SSE 이벤트 처리 (tool 결과 렌더링) */
 function processEvent(event, content) {
   switch (event.type) {
@@ -514,6 +520,7 @@ async function send() {
       for (const event of (data.events || [])) {
         processEvent(event, content);
       }
+      consultCtaForText(accText, content);
       hasEvents = (data.events || []).length > 0;
 
       if (!accText && !(data.events || []).length) {

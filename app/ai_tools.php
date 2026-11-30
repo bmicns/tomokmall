@@ -1809,7 +1809,7 @@ function ai_not_carried_note(string $query): string
         if (!$found) { $missing[] = $tok; }
     }
     // 2026-11-13 사용자 결정: '판매하지 않음'이 아니라 '사이트에 아직 등록 안 됨' + 견적 요청(상용콘크리트 카탈로그에는 있으나 규격표가 없어 상품 미등록)
-    return $missing ? implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. 견적요청하기로 문의해 주시면 확인해 드립니다.' : '';
+    return $missing ? implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 사이트에 아직 등록된 제품이 없습니다. 다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주세요.' : '';
 }
 
 /** 수로(배수로·측구·트렌치) 덮개를 찾는 검색어인지 (순수 함수) — 맨홀·집수정 위 덮개는 쓰는 곳이 달라 후보에서 뺀다 */
