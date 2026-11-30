@@ -44,7 +44,8 @@ if (isset($_GET['ask']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $messages[] = ['role' => 'user', 'content' => $userMsg];
 
     $result = rag_process($messages, $sessionKey);
-    echo json_encode(array_diff_key($result, ['tools' => true]), JSON_UNESCAPED_UNICODE);   // 도구 기록은 시험용 — 화면 응답은 그대로
+    echo json_encode(array_diff_key($result, ['tools' => true, 'fail' => true]), JSON_UNESCAPED_UNICODE);   // 도구 기록은 시험용·실패 상세는 관리자용 — 화면 응답에서 뺌
+    rag_log_fail($sessionKey, $userMsg, $result, $logUserId);   // 실패 턴: 원인을 로그 파일에(app/logs/ai-fail.log, 화면 없음)
 
     // Stage 3: 상담 로그 기록
     if ($result['ok'] ?? false) {

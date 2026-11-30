@@ -349,6 +349,13 @@ function renderQuoteDraft(q, container) {
   document.getElementById('messages').scrollTop = 9999;
 }
 
+/** 답을 받지 못했을 때 고객 문구 — 기술 용어 없이(서버 app/rag.php rag_customer_error_text 와 같은 문장). 로그인 계정(카카오톡 안내 스크립트가 있음)은 카카오톡 채널 1:1 상담 끝말 */
+function aiFailText() {
+  return typeof renderConsultCta === 'function'
+    ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+    : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
 /** 답 글이 '하단의 카카오톡 채널 1:1 상담' 안내로 끝나면(미등록 답변 등) 그 답 아래에도 카카오톡 안내 — 추천표 아래 안내가 이미 있으면 그대로(consult-request.js, 로그인한 계정만) */
 function consultCtaForText(text, content) {
   if (typeof renderConsultCta !== 'function' || !content || content.querySelector('.consult-cta')) return;
@@ -512,7 +519,8 @@ async function send() {
     stopWaiting();
 
     if (!data.ok) {
-      bubble.textContent = data.error || '오류가 발생했습니다. 다시 시도해 주세요.';
+      bubble.textContent = data.error || aiFailText();
+      consultCtaForText(bubble.textContent, content);
     } else {
       accText = data.text || '';
       bubble.textContent = formatChatText(accText);
@@ -524,16 +532,15 @@ async function send() {
       hasEvents = (data.events || []).length > 0;
 
       if (!accText && !(data.events || []).length) {
-        bubble.textContent = '응답을 받지 못했습니다. 다시 시도해 주세요.';
+        bubble.textContent = aiFailText();
+        consultCtaForText(bubble.textContent, content);
       }
     }
   } catch (err) {
     stopWaiting();
-    if (err.name === 'AbortError') {
-      bubble.textContent = '응답 시간이 초과되었습니다. 더 짧게 질문해 보세요.';
-    } else {
-      bubble.textContent = '오류가 발생했습니다. 다시 시도해 주세요.';
-    }
+    // 기다림 한도(85초)·연결 끊김·서버 오류 모두 같은 고객 문구 — 원인은 서버 로그 파일에 남김
+    bubble.textContent = aiFailText();
+    consultCtaForText(bubble.textContent, content);
   }
 
   document.getElementById('messages').scrollTop = 9999;
