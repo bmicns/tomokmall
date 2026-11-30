@@ -135,6 +135,32 @@ ok('한 줄(줄 구성 없음)이면 그대로', rag_runs_basis_line('권장 수
 $r = rag_runs_basis_line('추천드립니다.', [['name' => 'A', 'qty_basis' => '10m·15m: 10m 4본 + 15m 6본 = 10본(줄마다 ÷ 2.5m 올림)'], ['name' => 'B', 'qty_basis' => '10m·15m: 10m 10개 + 15m 15개 = 25개(줄마다 ÷ 1m 올림)']], $runs);
 ok('제품 1개 길이가 다르면 제품별로', str_contains($r, 'A 10m 4본') && str_contains($r, 'B 10m 10개'), $r);
 
+echo "[수량 기준: 기존 상담은 표 레이어, 빠른 상담만 답변 글 (11-30)]\n";
+ok('기존 상담(consult)은 답변 글에 줄별 수량 기준 문단을 넣지 않음', rag_basis_in_text('consult') === false);
+ok('빠른 상담(quick)은 그대로 넣음', rag_basis_in_text('quick') === true);
+$jsSrc = (string) file_get_contents(__DIR__ . '/../public/assets/chat-ai.js');
+if (preg_match('/^function qtyTipRows\(basis\) \{.*?^\}$/ms', $jsSrc, $fm) === 1 && trim((string) shell_exec('command -v node')) !== '') {
+    $cases = [
+        '10m×2줄: 한 줄 10m ÷ 1m = 10개 × 2줄 = 20개(줄 끝은 잘라 쓰고 자투리는 다른 줄에 쓰지 않는 기준)',
+        '10m·15m: 10m 4본 + 15m 6본 = 10본(줄마다 ÷ 2.5m 올림)(줄 끝은 잘라 쓰고 자투리는 다른 줄에 쓰지 않는 기준)',
+        '20m ÷ 1m = 20개',
+        '총 30m(3줄, 줄마다 길이 모름): 30m ÷ 1m = 30개',
+        '10m × 0.3m = 3㎡ → 3㎡',
+        '20m → 20M',
+    ];
+    $tmp = tempnam(sys_get_temp_dir(), 'qtip') . '.js';
+    file_put_contents($tmp, $fm[0] . "\nconsole.log(JSON.stringify(" . json_encode($cases, JSON_UNESCAPED_UNICODE) . ".map(qtyTipRows)));\n");
+    $out = json_decode((string) shell_exec('node ' . escapeshellarg($tmp)), true);
+    @unlink($tmp);
+    ok("시안 그대로: 설치 길이 '10m × 2줄'·한 줄 수량 '10m ÷ 1m = 10개'·권장 수량 '10개 × 2줄 = 20개'·줄마다 안내", ($out[0] ?? null) === ['perRun' => true, 'rows' => [['설치 길이', '10m × 2줄'], ['한 줄 수량', '10m ÷ 1m = 10개'], ['권장 수량', '10개 × 2줄 = 20개']]], $out[0] ?? $out);
+    ok("줄마다 다른 길이: '10m, 15m (2줄)'·줄별 '10m ÷ 2.5m = 4본'·'4본 + 6본 = 10본'", ($out[1] ?? null) === ['perRun' => true, 'rows' => [['설치 길이', '10m, 15m (2줄)'], ['1번째 줄', '10m ÷ 2.5m = 4본'], ['2번째 줄', '15m ÷ 2.5m = 6본'], ['권장 수량', '4본 + 6본 = 10본']]], $out[1] ?? $out);
+    ok('한 줄: 설치 길이·권장 수량 두 줄(줄마다 안내 없음)', ($out[2] ?? null) === ['perRun' => false, 'rows' => [['설치 길이', '20m'], ['권장 수량', '20m ÷ 1m = 20개']]], $out[2] ?? $out);
+    ok('줄마다 길이 모름: 앞 설명 그대로', ($out[3] ?? null) === ['perRun' => false, 'rows' => [['설치 길이', '총 30m(3줄, 줄마다 길이 모름)'], ['권장 수량', '30m ÷ 1m = 30개']]], $out[3] ?? $out);
+    ok('면적(㎡)·미터 단위는 안내 버튼 없음', is_array($out) && count($out) === 6 && $out[4] === null && $out[5] === null, $out);
+} else {
+    echo "  - qtyTipRows 화면 함수 시험 건너뜀(node 없음 또는 함수 못 찾음)\n";
+}
+
 echo "[검색 없이 '등록 안 됨' 단정 rag_is_unregistered_claim (11-27)]\n";
 ok("운영 시험 답('사이트에 등록되지 않은 상태') → 검색을 강제할 대상", rag_is_unregistered_claim("현재 '그레이팅 수로용' 제품은 사이트에 등록되지 않은 상태입니다.") && !rag_is_unregistered_claim('폭을 알려 주세요.'));
 ok("11-30 표현('확인되는 … 상품이 없습니다')도 검색 강제 대상, '아직 정하지 않으셨다면'은 아님", rag_is_unregistered_claim("문의하신 조건으로 확인되는 '그레이팅 수로용' 상품이 없습니다.") && !rag_is_unregistered_claim('설치 길이를 아직 정하지 않으셨다면 대략적인 길이도 괜찮아요.'));

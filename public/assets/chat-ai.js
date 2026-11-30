@@ -57,6 +57,90 @@ function formatChatText(text) {
   return cleanChatText(text).replace(/^(.*?니다[.!])\s*(?=\S)/, '$1\n\n').replace(/\s+$/, '');
 }
 
+/**
+ * 권장 수량 계산식(서버 qty_basis 그대로 — app/install_runs.php install_runs_piece_qty)을 '수량 안내' 레이어 줄로 (순수 함수, 사용자 결정 2026-11-30 QtyBasis After).
+ * 길이로 나누는 수량만(면적 ㎡·모르는 형식은 null → 안내 버튼 없음). 계산식은 바꾸지 않고 서버 글을 나눠 보일 뿐이다.
+ * @return {null|{rows: Array<[string,string]>, perRun: boolean}}
+ */
+function qtyTipRows(basis) {
+  let b = String(basis || '').trim();
+  if (!b || b.includes('㎡') || b.includes('자투리를 다른 줄에 이어')) return null;
+  b = b.replace(/\(줄 끝은 잘라 쓰고[^)]*\)/g, '').trim();
+  const perNote = b.match(/\(줄마다 ÷ ([\d.]+m) 올림\)$/);
+  b = b.replace(/\(줄마다 ÷ [\d.]+m 올림\)$/, '').trim();
+  const ci = b.indexOf(': ');
+  const label = ci > 0 ? b.slice(0, ci).trim() : '';
+  const body  = ci > 0 ? b.slice(ci + 2).trim() : b;
+  const sp = t => t.replace(/(\d)m×(\d)/g, '$1m × $2');
+  let m;
+  // 같은 길이 여러 줄: '한 줄 10m ÷ 1m = 10개 × 2줄 = 20개'
+  if ((m = body.match(/^한 줄 ([\d.]+m) ÷ ([\d.]+m) = (\d+)(\S+?) × (\d+)줄 = (\d+)(\S+)$/))) {
+    return { perRun: true, rows: [
+      ['설치 길이', sp(label || `${m[1]} × ${m[5]}줄`)],
+      ['한 줄 수량', `${m[1]} ÷ ${m[2]} = ${m[3]}${m[4]}`],
+      ['권장 수량', `${m[3]}${m[4]} × ${m[5]}줄 = ${m[6]}${m[7]}`],
+    ] };
+  }
+  // 줄마다 다른 길이: '10m 4본 + 15m 6본 = 10본' (+ '(줄마다 ÷ 2.5m 올림)')
+  if (perNote && (m = body.match(/^(.+) = (\d+)(\S+)$/))) {
+    const parts = m[1].split(' + ').map(x => x.match(/^([\d.]+m) (\d+)(\S+)$/));
+    if (parts.length < 2 || parts.some(x => !x)) return null;
+    return { perRun: true, rows: [
+      ['설치 길이', parts.map(x => x[1]).join(', ') + ` (${parts.length}줄)`],
+      ...parts.map((x, i) => [`${i + 1}번째 줄`, `${x[1]} ÷ ${perNote[1]} = ${x[2]}${x[3]}`]),
+      ['권장 수량', parts.map(x => x[2] + x[3]).join(' + ') + ` = ${m[2]}${m[3]}`],
+    ] };
+  }
+  // 한 줄(또는 줄마다 길이 모름 — 합계): '10m ÷ 1m = 10개'
+  if ((m = body.match(/^([\d.]+m) ÷ ([\d.]+m) = (\d+)(\S+)$/))) {
+    return { perRun: false, rows: [
+      ['설치 길이', sp(label || m[1])],
+      ['권장 수량', `${m[1]} ÷ ${m[2]} = ${m[3]}${m[4]}`],
+    ] };
+  }
+  return null;
+}
+
+/** 수량 안내 레이어(한 번에 하나) — 화면에 고정해 표 스크롤에 잘리지 않게, ×·Esc·스크롤·다른 곳 누르기로 닫힘 */
+let qtyTipOpen = null;   // { lay, btn }
+function closeQtyTip(focusBtn) {
+  if (!qtyTipOpen) return;
+  const { lay, btn } = qtyTipOpen;
+  qtyTipOpen = null;
+  lay.remove();
+  btn.setAttribute('aria-expanded', 'false');
+  if (focusBtn) btn.focus();
+}
+function openQtyTip(btn, tip) {
+  const same = qtyTipOpen && qtyTipOpen.btn === btn;
+  closeQtyTip(false);
+  if (same) return;
+  const lay = document.createElement('div');
+  lay.className = 'qty-tip';
+  lay.setAttribute('role', 'dialog');
+  lay.setAttribute('aria-label', '수량 안내');
+  lay.innerHTML = `<h3 class="qty-tip-title">수량 안내</h3>
+    <button type="button" class="qty-tip-x" aria-label="수량 안내 닫기">×</button>
+    ${tip.rows.map(([k, v]) => `<div class="qty-tip-row"><span>${escHtml(k)}</span><b>${escHtml(v)}</b></div>`).join('')}
+    ${tip.perRun ? '<div class="qty-tip-ft">줄마다 끝을 잘라 쓰는 기준입니다.</div>' : ''}`;
+  document.body.appendChild(lay);
+  lay.querySelector('.qty-tip-x').addEventListener('click', () => closeQtyTip(true));
+  const r = btn.getBoundingClientRect();
+  const w = lay.offsetWidth, h = lay.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const left = Math.max(8, Math.min(r.right - w + 8, vw - w - 8));
+  const top  = (r.bottom + 6 + h > vh - 8 && r.top - 6 - h > 8) ? r.top - 6 - h : r.bottom + 6;
+  lay.style.left = left + 'px';
+  lay.style.top  = top + 'px';
+  btn.setAttribute('aria-expanded', 'true');
+  qtyTipOpen = { lay, btn };
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && qtyTipOpen) closeQtyTip(true); });
+document.addEventListener('click', e => {
+  if (qtyTipOpen && !qtyTipOpen.lay.contains(e.target) && !qtyTipOpen.btn.contains(e.target)) closeQtyTip(false);
+});
+window.addEventListener('resize', () => closeQtyTip(false));
+document.addEventListener('scroll', e => { if (qtyTipOpen && !qtyTipOpen.lay.contains(e.target)) closeQtyTip(false); }, true);
+
 /** XSS 방지용 이스케이프 */
 function escHtml(str) {
   return String(str ?? '')
@@ -235,7 +319,7 @@ function renderProductCards(products, container) {
       ? '₩' + fmt(viewPrice(p))
       : (PRICE_STATE_LABEL[state] || PRICE_STATE_LABEL.unknown);
     // 단위·예상 비용은 판매가가 있는 상품만(가격 문의·판매 중지·변경 상품에는 금액을 보이지 않음)
-    // 'AI 상담 답변 개선(After)' 시안: 예상 비용 한 줄만(최저 표시·최저와의 차이·요약 박스·권장수량 계산식은 표시하지 않음 — 수량·자재비 설명은 답변 글에서)
+    // 'AI 상담 답변 개선(After)' 시안: 예상 비용 한 줄만(최저 표시·최저와의 차이·요약 박스·권장수량 계산식은 표에 펼쳐 두지 않음 — 수량 칸 아래 '권장 N개' 안내 버튼의 레이어로, 2026-11-30)
     const unitHtml = (state === 'ok' && p.unit) ? `<span class="compare-unit">/${escHtml(p.unit)}</span>` : '';
     const cost     = state === 'ok' ? viewCost(p) : null;   // 화면 단가(회원은 할인가) × 권장 수량
     const costHtml = (cost && cost > 0)
@@ -251,6 +335,12 @@ function renderProductCards(products, container) {
       : `<div class="compare-img-ph"></div>`;
     // 수량 칸 = 답변 글에서 안내한 권장 수량(suggested_qty, 사용자 요청 2026-11-25). 계산할 수 없으면 1. 장바구니 상한 999 를 넘으면 999
     const startQty = (Number(p.suggested_qty) > 0) ? Math.min(999, Math.floor(Number(p.suggested_qty))) : 1;
+    // 수량 칸 아래 '권장 N개' + 수량 안내 버튼(계산식은 답변 글 대신 레이어로 — 사용자 결정 2026-11-30 QtyBasis After)
+    const tip = (Number(p.suggested_qty) > 0 && !blocked) ? qtyTipRows(p.qty_basis) : null;
+    const recUnit = (tip && (tip.rows[tip.rows.length - 1][1].match(/\d(\D+)$/) || [])[1]) || p.unit || '개';
+    const recHtml = (Number(p.suggested_qty) > 0 && !blocked)
+      ? `<div class="compare-rec">권장 ${fmt(Math.floor(Number(p.suggested_qty)))}${escHtml(recUnit)}${tip ? `<button type="button" class="compare-rec-info" aria-label="수량 안내 보기" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 11v6" stroke-linecap="round"></path><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"></circle></svg></button>` : ''}</div>`
+      : '';
     return `
       <tr data-pid="${p.id}">
         <td>${imgHtml}</td>
@@ -262,7 +352,7 @@ function renderProductCards(products, container) {
           ${stateNote}
         </td>
         <td class="compare-price${state === 'ok' ? '' : ' is-state'}">${price}${unitHtml}${costHtml}</td>
-        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}></td>
+        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}>${recHtml}</td>
         <td><button class="btn-compare-add"${blocked ? ' disabled' : ''}>견적추가</button></td>
       </tr>`;
   }).join('');
@@ -287,6 +377,10 @@ function renderProductCards(products, container) {
       const q = Math.max(1, parseInt(qty.value, 10) || 1);   // 상한(999)은 장바구니 API 가 검증
       addToEstimate(pid, q, btn);
     });
+    const info = row.querySelector('.compare-rec-info');
+    const p = products.find(x => parseInt(x.id, 10) === pid);
+    const tip = info && p ? qtyTipRows(p.qty_basis) : null;
+    if (info && tip) info.addEventListener('click', e => { e.stopPropagation(); openQtyTip(info, tip); });
   });
 
   container.appendChild(wrap);
