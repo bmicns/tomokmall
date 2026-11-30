@@ -2,7 +2,8 @@
 declare(strict_types=1);
 /**
  * 관리자 탈퇴 사유 API (사용자 결정 2026-11-27 — 기한 없이 보관, 관리자가 직접 지움)
- * POST { action:'delete', id:N }  → 그 사유 한 건 삭제
+ * POST { action:'delete', ids:[N,…] } → 고른 사유 삭제(최대 100건, 관리자 화면 '선택 삭제' — 11-30)
+ *      { action:'delete', id:N }     → 한 건 삭제(예전 요청 모양도 받음)
  * 표: withdraw_reasons(회원과 연결 없음 — database/20261127_withdraw_reasons.sql)
  */
 
@@ -29,14 +30,23 @@ $body   = is_array($body) ? $body : [];
 $action = (string) ($body['action'] ?? '');
 
 if ($action === 'delete') {
-    $id = (int) ($body['id'] ?? 0);
-    if ($id <= 0) {
+    $raw = isset($body['ids']) && is_array($body['ids']) ? $body['ids'] : [$body['id'] ?? 0];
+    $ids = [];
+    foreach ($raw as $v) {
+        if (is_int($v) || (is_string($v) && ctype_digit($v))) {
+            $n = (int) $v;
+            if ($n > 0) { $ids[$n] = $n; }
+        }
+    }
+    $ids = array_values($ids);
+    if (!$ids || count($ids) > 100 || count($ids) !== count($raw)) {
         echo json_encode(['ok' => false, 'error' => '잘못된 요청입니다.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     try {
-        $st = $pdo->prepare('DELETE FROM withdraw_reasons WHERE id = :id');
-        $st->execute(['id' => $id]);
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $st = $pdo->prepare("DELETE FROM withdraw_reasons WHERE id IN ($in)");
+        $st->execute($ids);
         echo json_encode(['ok' => true, 'deleted' => $st->rowCount()], JSON_UNESCAPED_UNICODE);
     } catch (\Throwable $e) {
         error_log('admin withdraw-reasons: ' . $e->getMessage());

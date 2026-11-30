@@ -93,7 +93,8 @@ $uC = $mk('customer', 'c');      // 다른 회원(그대로 있어야)
 $uS = $mk('staff', 's');         // 직원(거절)
 $uM = $mk('admin', 'm');         // 관리자(탈퇴 사유 화면)
 $uD = $mk('corporate', 'd');     // 사유 없이 탈퇴
-$userIds = [$uA['id'], $uB['id'], $uC['id'], $uS['id'], $uM['id'], $uD['id']];
+$uE = $mk('customer', 'e');      // '기타' 아닌 사유 + 말씀(말씀은 저장 안 함 — 11-30)
+$userIds = [$uA['id'], $uB['id'], $uC['id'], $uS['id'], $uM['id'], $uD['id'], $uE['id']];
 $hasWr = privacy_table_exists($pdo, 'withdraw_reasons');
 $wrMax = $hasWr ? (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM withdraw_reasons')->fetchColumn() : 0;
 
@@ -152,7 +153,7 @@ try {
     ok('거절된 요청은 탈퇴 사유를 남기지 않음', !$hasWr || $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id > ?', [$wrMax]) === 0);
 
     echo "[탈퇴 — 회원 A]\n";
-    $r = $req('POST', '/api/mypage/withdraw.php', ['password' => PW, 'agree' => true, 'reason' => 4,
+    $r = $req('POST', '/api/mypage/withdraw.php', ['password' => PW, 'agree' => true, 'reason' => 7,
         'memo' => '현장이 끝났어요. 연락은 010-2222-3333, test@example.test 로 주세요'], $ja);
     ok('탈퇴 성공', ($r['json']['ok'] ?? null) === true, $r['json']);
     $u = $pdo->prepare('SELECT * FROM users WHERE id = ?');
@@ -185,23 +186,29 @@ try {
         $wr->execute([$wrMax]);
         $wrs = $wr->fetchAll();
         $w = $wrs[0] ?? [];
-        ok('사유 한 행: 사유 4·회원 종류 customer·오늘 날짜', count($wrs) === 1 && (int) $w['reason_code'] === 4 && $w['member_role'] === 'customer' && $w['created_on'] === date('Y-m-d'), $wrs);
+        ok('사유 한 행: 사유 7(기타)·회원 종류 customer·오늘 날짜', count($wrs) === 1 && (int) $w['reason_code'] === 7 && $w['member_role'] === 'customer' && $w['created_on'] === date('Y-m-d'), $wrs);
         ok('말씀: 전화·이메일 지우고 나머지 그대로', isset($w['memo']) && str_starts_with((string) $w['memo'], '현장이 끝났어요.') && !str_contains((string) $w['memo'], '010') && !str_contains((string) $w['memo'], '@'), $w);
         $cols = $pdo->query('SHOW COLUMNS FROM withdraw_reasons')->fetchAll(\PDO::FETCH_COLUMN);
         ok('표에 회원과 이어지는 칸 없음(id·사유·말씀·회원 종류·날짜만)', $cols === ['id', 'reason_code', 'memo', 'member_role', 'created_on'], $cols);
         $before = $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id > ?', [$wrMax]);
         privacy_withdraw_user($uD['id'], null, '  ');
         ok('사유·말씀 없이 탈퇴하면 사유 행 안 만듦', $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id > ?', [$wrMax]) === $before);
+        privacy_withdraw_user($uE['id'], 1, '규격이 없어요');
+        $we = $pdo->query('SELECT reason_code, memo FROM withdraw_reasons WHERE id > ' . $wrMax . ' ORDER BY id DESC LIMIT 1')->fetch();
+        ok("'기타'가 아니면 사유만 저장·말씀은 버림", $we && (int) $we['reason_code'] === 1 && $we['memo'] === null, $we);
 
         $wid = (int) $w['id'];
         $r = $req('POST', '/api/admin/withdraw-reasons.php', ['action' => 'delete', 'id' => $wid], $js);
         ok('직원은 사유 삭제 못 함(관리자만)', ($r['json']['ok'] ?? null) !== true && $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id = ?', [$wid]) === 1, $r['code']);
         $jm = [];
         $req('POST', '/api/auth/login.php', ['email' => $uM['email'], 'password' => PW], $jm);
-        $pg = $req('GET', '/admin-withdraw-reasons.php?reason=4', null, $jm);
-        ok('관리자 화면: 사유·말씀 보임', $pg['code'] === 200 && str_contains($pg['body'], '공사·현장이 끝나 이용할 일이 없음') && str_contains($pg['body'], '현장이 끝났어요.'), $pg['code']);
-        $r = $req('POST', '/api/admin/withdraw-reasons.php', ['action' => 'delete', 'id' => $wid], $jm)['json'];
-        ok('관리자 삭제 → 행 사라짐', ($r['ok'] ?? null) === true && $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id = ?', [$wid]) === 0, $r);
+        $pg = $req('GET', '/admin-withdraw-reasons.php', null, $jm);
+        ok('관리자 화면: 사유·말씀 보임', $pg['code'] === 200 && str_contains($pg['body'], '기타') && str_contains($pg['body'], '현장이 끝났어요.') && str_contains($pg['body'], '선택하기'), $pg['code']);
+        $r = $req('POST', '/api/admin/withdraw-reasons.php', ['action' => 'delete', 'ids' => [$wid, 'x']], $jm)['json'];
+        ok('잘못된 번호가 섞인 선택 삭제는 거절(하나도 안 지움)', ($r['ok'] ?? null) === false && $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id = ?', [$wid]) === 1, $r);
+        $newIds = array_map('intval', $pdo->query('SELECT id FROM withdraw_reasons WHERE id > ' . $wrMax)->fetchAll(\PDO::FETCH_COLUMN));
+        $r = $req('POST', '/api/admin/withdraw-reasons.php', ['action' => 'delete', 'ids' => $newIds], $jm)['json'];
+        ok('관리자 선택 삭제 → 고른 행 모두 사라짐', ($r['ok'] ?? null) === true && ($r['deleted'] ?? 0) === count($newIds) && $cnt('SELECT COUNT(*) FROM withdraw_reasons WHERE id > ?', [$wrMax]) === 0, $r);
     }
 
     echo "[다른 회원은 그대로]\n";

@@ -37,6 +37,19 @@ $sum0      = estimate_amount_summary($cartTotal, null); // 초기 상태: 배송
 $qtyMax    = 999;
 $shipRegion = ai_quote_card_enabled() ? quote_region_get() : null;   // 상담에서 말한 배송 지역(목록에 있는 시·도만, 없으면 null)
 $user  = current_user();
+// 회원 기본 연락처·배송지(마이페이지 정보수정)로 연락처·현장 주소를 미리 채움 — 고쳐서 신청할 수 있음
+$prefillPhone = '';
+$prefillAddr  = '';
+if ($user && in_array($user['role'], ['customer', 'corporate'], true) && ($pdoP = db())) {
+    try {
+        $stP = $pdoP->prepare('SELECT phone, address, address_detail FROM users WHERE id = :id');
+        $stP->execute(['id' => (int) $user['id']]);
+        if ($rowP = $stP->fetch()) {
+            $prefillPhone = trim((string) ($rowP['phone'] ?? ''));
+            $prefillAddr  = trim(trim((string) ($rowP['address'] ?? '')) . ' ' . trim((string) ($rowP['address_detail'] ?? '')));
+        }
+    } catch (\Throwable $e) { /* 미리 채우기는 선택 — 실패해도 빈 칸으로 */ }
+}
 $nowMin = date('Y-m-d\TH:i');
 
 render_header('견적 요청');
@@ -292,7 +305,7 @@ render_header('견적 요청');
                     <input name="customer_name" required value="<?= e($user['name'] ?? '') ?>" placeholder="홍길동">
                 </label>
                 <label>연락처 *
-                    <input name="phone" required placeholder="010-0000-0000">
+                    <input name="phone" required placeholder="010-0000-0000" value="<?= e($prefillPhone) ?>">
                 </label>
             </div>
             <div class="form-2col">
@@ -304,7 +317,7 @@ render_header('견적 요청');
                 </label>
             </div>
             <label>현장 주소
-                <input name="site_address" placeholder="납품지 주소">
+                <input name="site_address" placeholder="납품지 주소" value="<?= e($prefillAddr) ?>">
             </label>
             <label>납품 희망 일시
                 <div class="delivery-row">

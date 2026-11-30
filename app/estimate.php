@@ -11,6 +11,7 @@ declare(strict_types=1);
  *  estimate_create()         — AI 상담 + 즉시견적 양쪽에서 공유하는 견적 생성 로직
  *  estimate_items_match()    — 화면에서 보낸 품목·수량과 세션 품목 일치 여부
  *  estimate_amount_summary() — 견적 화면 금액 요약(상품 합계 + 예상 운임 → 부가세·최종 예상 금액)
+ *  estimate_fill_member_contact() — 회원 기본 연락처·배송지가 비었으면 견적의 연락처·현장 주소로 채움
  */
 
 require_once __DIR__ . '/cart.php';
@@ -153,6 +154,16 @@ function estimate_create(array $data): array
 
     privacy_estimate_purge();   // 1년 지난 견적 개인정보 정리 — 가끔, 일부씩
 
+    // 회원 기본 연락처·배송지가 비어 있으면 이번 견적의 연락처·현장 주소로 채움(처리방침 제1조 '기본 연락처·배송지',
+    // 사용자 결정 2026-11-27 — 가입 때 받지 않고 견적·주문 때 받아 저장). 이미 적은 값은 바꾸지 않는다. 실패해도 견적은 그대로
+    if ($userId !== null) {
+        try {
+            estimate_fill_member_contact($userId, $phone, mb_substr(trim((string) ($data['site_address'] ?? '')), 0, 255));
+        } catch (\Throwable $e) {
+            error_log('estimate_fill_member_contact: ' . $e->getMessage());
+        }
+    }
+
     // 견적 완료 후 cart + quick_items 모두 초기화
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     $_SESSION['cart']        = [];
@@ -160,6 +171,30 @@ function estimate_create(array $data): array
     session_write_close();
 
     return ['ok' => true, 'estimate_id' => $estimateId];
+}
+
+/**
+ * 회원 기본 연락처·배송지 채우기 — 비어 있는 칸만(개인·기업회원만, 직원·관리자는 고객 대신 신청할 수 있어 제외).
+ * 주소는 기본주소·상세주소·우편번호가 모두 비었을 때만 기본주소 칸에 현장 주소를 넣는다(우편번호는 없음).
+ * 회원은 마이페이지 정보수정에서 고치거나 지운다.
+ */
+function estimate_fill_member_contact(int $userId, string $phone, string $siteAddress): void
+{
+    $pdo = db();
+    if (!$pdo) {
+        return;
+    }
+    $pdo->prepare(
+        "UPDATE users
+            SET phone   = CASE WHEN (phone IS NULL OR phone = '') AND :ph1 <> '' THEN :ph2 ELSE phone END,
+                address = CASE WHEN (address IS NULL OR address = '') AND (address_detail IS NULL OR address_detail = '')
+                                    AND (address_zip IS NULL OR address_zip = '') AND :ad1 <> '' THEN :ad2 ELSE address END
+          WHERE id = :id AND is_active = 1 AND role IN ('customer', 'corporate')"
+    )->execute([
+        'ph1' => $phone, 'ph2' => $phone,
+        'ad1' => $siteAddress, 'ad2' => $siteAddress,
+        'id'  => $userId,
+    ]);
 }
 
 /**

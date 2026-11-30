@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * 인증: 로그인 필요(require_login), 개인·기업회원만(직원·관리자는 거절)
  * 입력(JSON): password(지금 비밀번호), agree = true(탈퇴 동의 체크 — 사용자 결정 2026-11-27, 예전 '탈퇴' 글자 입력 대신),
- *            reason(선택, 1~7 — PRIVACY_WITHDRAW_REASONS), memo(선택, 300자 — 전화·이메일·사업자번호 모양은 지우고 저장)
+ *            reason(선택, 1~7 — PRIVACY_WITHDRAW_REASONS), memo(선택, 300자 — 사유가 '기타'(7)일 때만 저장, 전화·이메일·사업자번호 모양은 지우고 저장)
  * 오류 응답: 검증 실패·비밀번호 불일치·진행 중 견적도 HTTP 200 + {"ok":false,"error":…} (profile.php 와 같은 방식)
  *           405(메서드)·503(DB 연결 실패)·401(비로그인)은 상태 코드 유지
  * 성공: 세션 파기 + 비회원 상담 토큰 쿠키 삭제 → {"ok":true}

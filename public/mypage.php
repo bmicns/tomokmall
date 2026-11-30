@@ -40,38 +40,52 @@ try {
     }
 } catch (\Throwable $e) { $orders = []; }
 
-$activeTab = $_GET['tab'] ?? 'info';
+// 회원 탈퇴 메뉴: 개인·기업회원만(직원·관리자는 관리자에게 계정 정리 요청 — app/privacy.php)
+$canWithdraw   = in_array($user['role'], PRIVACY_WITHDRAW_ROLES, true);
+$wdActiveCount = 0;   // 진행 중 견적 — 있으면 탈퇴 화면 대신 안내만(탈퇴 API 도 같은 조건으로 막음)
+if ($canWithdraw) {
+    try { $wdActiveCount = privacy_active_estimate_count($uid); } catch (\Throwable $e) { $wdActiveCount = 0; }
+}
+
+$mpTabKeys = ['info', 'orders', 'favorites', 'sites'];
+if ($canWithdraw) { $mpTabKeys[] = 'withdraw'; }
+$activeTab = (string) ($_GET['tab'] ?? 'info');
+if (!in_array($activeTab, $mpTabKeys, true)) { $activeTab = 'info'; }
 
 render_header('마이페이지');
 ?>
 
-<div class="mp-wrap">
-    <div class="mp-userbar">
-        <div>
-            <div class="mp-username"><?= e($user['name']) ?></div>
-            <?php // 회원 구분: 내부 코드(customer 등) 대신 화면 이름 — 디자인 '마이페이지 정보수정(After)'. 회사명은 아래 '회사명' 칸에 표시 ?>
-            <div class="mp-userrole"><?= e(['customer' => '개인회원', 'corporate' => '기업회원', 'staff' => '직원', 'admin' => '관리자'][$user['role']] ?? $user['role']) ?></div>
-        </div>
-    </div>
-
+<div class="mp-wrap mp-side-layout">
     <?php
-    // 카테고리 탭: [키, 라벨, 아이콘(SVG path)] — 아이콘은 장식(aria-hidden), 활성 탭은 aria-selected
-    $mpTabs = [
-        ['info',      '정보수정',      '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'],
-        ['orders',    '이전주문',      '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/>'],
-        ['favorites', '자주찾는 품목', '<polygon points="12 2.5 15 8.6 21.7 9.6 16.9 14.3 18 21 12 17.8 6 21 7.1 14.3 2.3 9.6 9 8.6 12 2.5"/>'],
-        ['sites',     '현장관리',      '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'],
+    // 마이페이지 2안(왼쪽 세로 메뉴, 사용자 결정 2026-11-30 — 디자인 '마이페이지(After) 2안'):
+    // 메뉴 [키, 이름]. 회원 탈퇴는 구분선 아래 따로(개인·기업회원만)
+    $mpMenu = [
+        ['info',      '정보수정'],
+        ['orders',    '이전주문'],
+        ['favorites', '자주찾는 품목'],
+        ['sites',     '현장관리'],
     ];
+    if ($canWithdraw) { $mpMenu[] = ['withdraw', '회원 탈퇴']; }
     ?>
-    <div class="mp-tabs" role="tablist">
-        <?php foreach ($mpTabs as [$tk, $tl, $ti]): $on = $activeTab === $tk; ?>
-        <button type="button" role="tab" aria-selected="<?= $on ? 'true' : 'false' ?>" class="mp-tab mp-tab-<?= $tk ?> <?= $on ? 'active' : '' ?>" onclick="switchTab('<?= $tk ?>')"><svg class="mp-tab-ico" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><?= $ti ?></svg><span><?= $tl ?></span></button>
-        <?php endforeach; ?>
-    </div>
+    <nav class="mp-side" aria-label="마이페이지 메뉴">
+        <div class="mp-side-title">마이페이지</div>
+        <div class="mp-side-list">
+            <?php foreach ($mpMenu as [$tk, $tl]): $on = $activeTab === $tk; ?>
+            <?php if ($tk === 'withdraw'): ?><div class="mp-side-gap" aria-hidden="true"></div><?php endif; ?>
+            <button type="button" class="mp-tab mp-side-btn<?= $on ? ' active' : '' ?>" data-tab="<?= $tk ?>"<?= $on ? ' aria-current="page"' : '' ?> onclick="switchTab('<?= $tk ?>')"><?= $tl ?></button>
+            <?php endforeach; ?>
+        </div>
+    </nav>
 
+    <div class="mp-main">
     <!-- ① 정보수정 -->
     <div id="tab-info" class="mp-tab-content" style="<?= $activeTab!=='info'?'display:none':'' ?>">
+        <h1 class="mp-ptitle">정보수정</h1>
         <div class="info-form">
+            <div class="info-field">
+                <label class="info-label" for="p-role">회원 구분</label>
+                <input id="p-role" class="info-input info-input-ro" type="text" value="<?= e(['customer' => '개인회원', 'corporate' => '기업회원', 'staff' => '직원', 'admin' => '관리자'][$user['role']] ?? $user['role']) ?>" readonly>
+            </div>
             <div class="info-field">
                 <label class="info-label">이름 / 담당자명</label>
                 <input id="p-name" class="info-input" type="text" value="<?= e($user['name']) ?>" maxlength="80">
@@ -83,7 +97,7 @@ render_header('마이페이지');
             <div class="info-field">
                 <label class="info-label" for="p-phone">전화번호</label>
                 <input id="p-phone" class="info-input" type="tel" value="" maxlength="40" placeholder="예: 010-1234-5678" autocomplete="tel" aria-describedby="p-phone-hint">
-                <p class="info-hint" id="p-phone-hint" hidden>전화번호를 입력해 주세요.</p>
+                <p class="info-hint" id="p-phone-hint">견적·주문 때 연락처 정보로 사용됩니다.</p>
             </div>
             <div class="info-field">
                 <label class="info-label">주소</label>
@@ -96,7 +110,8 @@ render_header('마이페이지');
                 <input id="p-addr" class="info-input" type="text" placeholder="기본주소" readonly>
             </div>
             <div class="info-field">
-                <input id="p-addr-detail" class="info-input" type="text" placeholder="상세주소 (동/호수 등)" maxlength="255">
+                <input id="p-addr-detail" class="info-input" type="text" placeholder="상세주소 (동/호수 등)" maxlength="255" aria-describedby="p-addr-hint">
+                <p class="info-hint" id="p-addr-hint">견적·주문 때 배송지 정보로 사용됩니다.</p>
             </div>
             <div class="info-field">
                 <label class="info-label">이메일 (변경 불가)</label>
@@ -122,44 +137,12 @@ render_header('마이페이지');
             <p class="info-msg" id="pw-msg"></p>
             <div><button class="info-btn" id="pw-btn" onclick="changePw()">비밀번호 변경</button></div>
 
-            <?php if (in_array($user['role'], ['customer', 'corporate'], true)): ?>
-            <hr class="info-divider">
-            <!-- 회원 탈퇴(A안 — 계정 잠금 + 개인정보 지우기, 사용자 결정 2026-11-26, app/privacy.php) -->
-            <details class="wd-box" id="wd-box">
-                <summary class="wd-summary">회원 탈퇴</summary>
-                <div class="wd-body">
-                    <ul class="wd-notes">
-                        <li>탈퇴하면 이름·연락처·주소 등 회원 정보와 이전 상담, 현장, 관심상품이 바로 지워지고 되돌릴 수 없습니다.</li>
-                        <li>주문 기록은 전자상거래법에 따라 5년 동안 따로 보관한 뒤 지웁니다.</li>
-                        <li>진행 중인 견적·납품이 있으면 끝난 뒤에 탈퇴할 수 있습니다.</li>
-                        <li>같은 이메일로 다시 가입할 수 있습니다.</li>
-                    </ul>
-                    <fieldset class="wd-reasons">
-                        <legend class="info-label">탈퇴 사유 (선택)</legend>
-                        <?php foreach (PRIVACY_WITHDRAW_REASONS as $wdCode => $wdLabel): ?>
-                        <label class="wd-opt"><input type="radio" name="wd-reason" value="<?= (int) $wdCode ?>"> <?= e($wdLabel) ?></label>
-                        <?php endforeach; ?>
-                    </fieldset>
-                    <div class="info-field">
-                        <label class="info-label" for="wd-memo">남기실 말씀 (선택)</label>
-                        <textarea id="wd-memo" class="info-input" rows="3" maxlength="<?= PRIVACY_WITHDRAW_MEMO_MAX ?>" style="resize:vertical" aria-describedby="wd-memo-hint"></textarea>
-                        <p class="wd-hint" id="wd-memo-hint">서비스 개선에만 쓰며 회원 정보와 연결하지 않습니다. 적으신 전화번호·이메일 등은 지우고 저장합니다.</p>
-                    </div>
-                    <div class="info-field">
-                        <label class="info-label" for="wd-pw">지금 비밀번호</label>
-                        <input id="wd-pw" class="info-input" type="password" autocomplete="current-password" maxlength="100">
-                    </div>
-                    <label class="wd-agree"><input type="checkbox" id="wd-agree"> 위 안내 사항을 모두 확인했으며, 회원 탈퇴에 동의합니다. (필수)</label>
-                    <p class="info-msg" id="wd-msg" role="alert"></p>
-                    <div><button type="button" class="info-btn wd-btn" id="wd-btn" onclick="withdrawAccount()">회원 탈퇴하기</button></div>
-                </div>
-            </details>
-            <?php endif; ?>
         </div>
     </div>
 
     <!-- ② 이전주문 -->
     <div id="tab-orders" class="mp-tab-content" style="<?= $activeTab!=='orders'?'display:none':'' ?>">
+        <h1 class="mp-ptitle">이전주문</h1>
         <?php if ($orders): ?>
         <div class="ord-list">
         <?php foreach ($orders as $o):
@@ -188,6 +171,7 @@ render_header('마이페이지');
 
     <!-- ④ 현장관리 -->
     <div id="tab-sites" class="mp-tab-content" style="<?= $activeTab!=='sites'?'display:none':'' ?>">
+        <h1 class="mp-ptitle">현장관리</h1>
         <div class="site-toolbar">
             <button class="site-add-btn" onclick="openSiteForm()">+ 현장 추가</button>
         </div>
@@ -235,6 +219,7 @@ render_header('마이페이지');
 
     <!-- ③ 자주찾는 품목 -->
     <div id="tab-favorites" class="mp-tab-content" style="<?= $activeTab!=='favorites'?'display:none':'' ?>">
+        <h1 class="mp-ptitle">자주찾는 품목</h1>
         <?php // 관심상품: 로그인 회원 공통(개인·기업). 즉시견적은 기업회원 전용 기능이라 링크만 기업회원에게 노출 ?>
         <div class="fav-head">
             <h2 class="fav-title">관심상품</h2>
@@ -244,6 +229,69 @@ render_header('마이페이지');
         <?php if ($isCorp): ?>
         <a href="/estimate-quick.php" class="btn-to-quick">즉시견적 바로가기 →</a>
         <?php endif; ?>
+    </div>
+
+    <?php if ($canWithdraw): ?>
+    <!-- ⑤ 회원 탈퇴(A안 — 계정 잠금 + 개인정보 지우기, 사용자 결정 2026-11-26, app/privacy.php · 화면 = 마이페이지 2안) -->
+    <div id="tab-withdraw" class="mp-tab-content" style="<?= $activeTab!=='withdraw'?'display:none':'' ?>">
+        <h1 class="mp-ptitle">회원 탈퇴</h1>
+        <div id="wd-done" class="wd-done" hidden>
+            <div class="wd-done-ico" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></div>
+            <div class="wd-done-title" role="status">회원 탈퇴가 완료되었습니다</div>
+            <div class="wd-done-sub">그동안 토목몰을 이용해 주셔서 감사합니다.</div>
+            <a href="/" class="wd-big-btn wd-home-btn">첫 화면으로</a>
+        </div>
+        <?php if ($wdActiveCount > 0): ?>
+        <div class="wd-blocked" role="alert">
+            <div class="wd-blocked-head"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>지금은 탈퇴할 수 없습니다</div>
+            <div class="wd-blocked-body">
+                <b>진행 중인 견적이 <?= (int) $wdActiveCount ?>건 있습니다.</b><br>
+                납품이 끝난 뒤 다시 시도하시거나 고객센터로 문의해 주세요.
+                <div><a href="/my-estimates.php" class="wd-blocked-link">견적 보기</a></div>
+            </div>
+        </div>
+        <?php else: ?>
+        <div id="wd-form">
+            <h2 class="wd-h2">탈퇴 정보 입력</h2>
+            <div class="wd-table">
+                <div class="wd-row">
+                    <div class="wd-th">아이디(이메일)</div>
+                    <div class="wd-td wd-td-muted"><?= e($user['email']) ?></div>
+                </div>
+                <div class="wd-row">
+                    <label class="wd-th" for="wd-pw">비밀번호 <span class="wd-star" aria-hidden="true">*</span></label>
+                    <div class="wd-td"><input id="wd-pw" class="wd-field" type="password" autocomplete="current-password" maxlength="100" required oninput="syncWithdrawBtn()"></div>
+                </div>
+                <div class="wd-row">
+                    <div class="wd-th" id="wd-reason-lbl">탈퇴 사유 <span class="wd-opt-tag">(선택)</span></div>
+                    <div class="wd-td wd-reasons" role="radiogroup" aria-labelledby="wd-reason-lbl">
+                        <?php foreach (PRIVACY_WITHDRAW_REASONS as $wdCode => $wdLabel): ?>
+                        <label class="wd-opt"><input type="radio" name="wd-reason" value="<?= (int) $wdCode ?>" onchange="syncWithdrawMemo()"><?= e($wdLabel) ?></label>
+                        <?php endforeach; ?>
+                        <!-- '기타'를 고를 때만 남기실 말씀 칸(사용자 결정 2026-11-30) -->
+                        <div class="wd-memo-box" id="wd-memo-box" hidden>
+                            <textarea id="wd-memo" class="wd-memo" maxlength="<?= PRIVACY_WITHDRAW_MEMO_MAX ?>" aria-label="남기실 말씀" placeholder="탈퇴 사유를 적어 주세요. (<?= PRIVACY_WITHDRAW_MEMO_MAX ?>자 이내)" oninput="syncWithdrawMemo()"></textarea>
+                            <div class="wd-memo-count" aria-hidden="true"><span id="wd-memo-len">0</span>/<?= PRIVACY_WITHDRAW_MEMO_MAX ?></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h2 class="wd-h2 wd-h2-notice">탈퇴 안내</h2>
+            <div class="wd-notice">
+                <ul>
+                    <li>탈퇴하면 이름·연락처·주소 등 회원 정보와 이전 상담, 현장, 관심상품이 바로 지워지며 되돌릴 수 없습니다.</li>
+                    <li>주문 기록은 전자상거래법에 따라 5년 동안 따로 보관한 뒤 지웁니다.</li>
+                    <li>진행 중인 견적·납품이 있으면 끝난 뒤에 탈퇴할 수 있습니다.</li>
+                </ul>
+            </div>
+            <label class="wd-agree"><input type="checkbox" id="wd-agree" onchange="syncWithdrawBtn()"><span>위 안내 사항을 모두 확인했으며, 회원 탈퇴에 동의합니다. <span class="wd-req">(필수)</span></span></label>
+            <p class="info-msg wd-msg" id="wd-msg" role="alert"></p>
+            <div class="wd-actions"><button type="button" class="wd-big-btn wd-submit is-off" id="wd-btn" aria-disabled="true" onclick="withdrawAccount()">탈퇴하기</button></div>
+        </div>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
     </div>
 </div>
 
