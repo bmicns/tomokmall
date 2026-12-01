@@ -2402,3 +2402,12 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   .legal-page h2 { font-size: 17px; margin-top: 32px; }
   .legal-table { min-width: 480px; }
 }
+
+/* 권장 수량 '수량 안내' 레이어 — 기존 AI 상담 추천표·AI 빠른 상담 견적 목록 공통(public/assets/qty-tip.js, 11-30·12-01) */
+.qty-tip { position: fixed; z-index: 1000; width: 290px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 16px 18px; background: #FFFFFF; border: 1px solid #CCCCCC; box-shadow: 0 2px 8px rgba(0,0,0,.12); text-align: left; font-family: var(--font); }
+.qty-tip-title { margin: 0 0 10px; padding-right: 28px; font-size: 14px; font-weight: 700; color: #222222; }
+.qty-tip-x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: none; background: none; font-size: 20px; color: #555555; cursor: pointer; line-height: 1; }
+.qty-tip-x:focus-visible { outline: 2px solid var(--color-primary); }
+.qty-tip-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 1.9; color: #333333; }
+.qty-tip-row span { flex: none; }
+.qty-tip-row b { font-weight: 600; color: #222222; text-align: right; }

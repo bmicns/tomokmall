@@ -879,6 +879,10 @@ function tool_search_products(array $input): string
           // '더 튼튼한' 요청: 확인된 하중 등급과 근거(상품명 등급·규격 표기)
           + ($strongerIds && ($lc = ai_load_class_of($p)) !== '' ? ['load_grade' => AI_TRAFFIC_CLASS_LABEL[$lc], 'load_basis' => ai_load_status($p, $lc)['basis']] : []);
     }, $products);
+    // 빠른 견적 창: 이번 표 제품의 권장 수량 근거를 기억 → 담으면 견적 목록 탭 '권장 N개' 수량 안내(12-01, 근거 없는 검색이면 그 제품 근거를 지움)
+    if (cart_store_is_quick_list()) {
+        quick_basis_remember(array_column(array_map(static fn($c) => ['id' => (int) $c['id'], 'b' => (int) ($c['suggested_qty'] ?? 0) > 0 ? (string) ($c['qty_basis'] ?? '') : ''], $cards), 'b', 'id'));
+    }
     // 자재 분류 설명(운영자가 쓴 카테고리 설명 — 상품 분류, 없으면 상위 분류) — 답변 글의 '자재 설명' 재료. 화면 표에는 보내지 않는다(ai_cards_for_screen)
     $catDesc = ai_category_descs(array_map(static fn($p) => (int) ($p['category_id'] ?? 0), $products));
     // 등록 규격의 실제 사실(1개 중량)과 그 제품 종류의 국가표준(KS 확인 행) — 제품 간 비교·설명 재료(화면 표에는 보내지 않음)
@@ -2790,6 +2794,9 @@ function tool_update_cart(array $input, string $sid): string
         unset($cart[$productId]);
     } else {
         $cart[$productId] = $quantity;
+    }
+    if (cart_store_is_quick_list() && ($quantity === 0 || $basis !== null)) {   // 빠른 견적 창: 길이로 맞춘 근거 기억, 빼면 지움(12-01)
+        $_SESSION[quick_basis_key()] = array_diff_key((array) ($_SESSION[quick_basis_key()] ?? []), [$productId => 1]) + ($basis !== null && $quantity > 0 ? [$productId => $basis] : []);
     }
     cart_session_write($cart);
 

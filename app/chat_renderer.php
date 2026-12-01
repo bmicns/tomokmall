@@ -308,6 +308,11 @@ render_header('AI 자재 상담', 'chat');
     width: 62px; padding: 4px; border: 1px solid #CCCCCC;
     font-size: 13px; text-align: center; font-family: var(--font); background: #fff;
   }
+  /* 수량 칸 아래 '권장 N개' + 수량 안내 레이어(사용자 결정 2026-11-30 QtyBasis After — 계산식은 답변 글 대신 여기) */
+  .compare-rec { display: flex; align-items: center; gap: 3px; margin-top: 5px; font-size: 11.5px; color: #777777; white-space: nowrap; }
+  .compare-rec-info { width: 20px; height: 20px; padding: 0; border: none; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #999999; border-radius: 50%; }
+  .compare-rec-info:hover, .compare-rec-info[aria-expanded="true"] { color: #555555; }
+  .compare-rec-info:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
   .btn-compare-add {
     background: var(--color-primary); color: #fff; border: none;
     padding: 6px 10px; font-size: 12px; font-family: var(--font); cursor: pointer; white-space: nowrap;
@@ -738,6 +743,7 @@ render_header('AI 자재 상담', 'chat');
 <script>
 window.SID = '<?= e($_sid) ?>';
 </script>
+<script src="/assets/qty-tip.js?v=<?= time() ?>"></script>
 <script src="/assets/chat-ai.js?v=<?= time() ?>"></script>
 <?php if (consult_cta_visible(current_user())): // 상담원 연결 유도(카카오톡 채널 1:1 상담)는 로그인한 계정에만 — 비회원은 스크립트가 없어 표시 안 됨(사용자 결정 2026-11-30) ?>
 <link rel="stylesheet" href="/assets/consult-request.css?v=<?= time() ?>">

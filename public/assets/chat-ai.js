@@ -57,6 +57,8 @@ function formatChatText(text) {
   return cleanChatText(text).replace(/^(.*?니다[.!])\s*(?=\S)/, '$1\n\n').replace(/\s+$/, '');
 }
 
+// 권장 수량 '수량 안내' 레이어(qtyTipRows·openQtyTip)는 public/assets/qty-tip.js — 빠른 상담 견적 목록과 같이 씀(12-01)
+
 /** XSS 방지용 이스케이프 */
 function escHtml(str) {
   return String(str ?? '')
@@ -230,7 +232,7 @@ function renderProductCards(products, container) {
       ? '₩' + fmt(viewPrice(p))
       : (PRICE_STATE_LABEL[state] || PRICE_STATE_LABEL.unknown);
     // 단위·예상 비용은 판매가가 있는 상품만(가격 문의·판매 중지·변경 상품에는 금액을 보이지 않음)
-    // 'AI 상담 답변 개선(After)' 시안: 예상 비용 한 줄만(최저 표시·최저와의 차이·요약 박스·권장수량 계산식은 표시하지 않음 — 수량·자재비 설명은 답변 글에서)
+    // 'AI 상담 답변 개선(After)' 시안: 예상 비용 한 줄만(최저 표시·최저와의 차이·요약 박스·권장수량 계산식은 표에 펼쳐 두지 않음 — 수량 칸 아래 '권장 N개' 안내 버튼의 레이어로, 2026-11-30)
     const unitHtml = (state === 'ok' && p.unit) ? `<span class="compare-unit">/${escHtml(p.unit)}</span>` : '';
     const cost     = state === 'ok' ? viewCost(p) : null;   // 화면 단가(회원은 할인가) × 권장 수량
     const costHtml = (cost && cost > 0)
@@ -246,6 +248,12 @@ function renderProductCards(products, container) {
       : `<div class="compare-img-ph"></div>`;
     // 수량 칸 = 답변 글에서 안내한 권장 수량(suggested_qty, 사용자 요청 2026-11-25). 계산할 수 없으면 1. 장바구니 상한 999 를 넘으면 999
     const startQty = (Number(p.suggested_qty) > 0) ? Math.min(999, Math.floor(Number(p.suggested_qty))) : 1;
+    // 수량 칸 아래 '권장 N개' + 수량 안내 버튼(계산식은 답변 글 대신 레이어로 — 사용자 결정 2026-11-30 QtyBasis After)
+    const tip = (Number(p.suggested_qty) > 0 && !blocked) ? qtyTipRows(p.qty_basis) : null;
+    const recUnit = (tip && (tip.rows[tip.rows.length - 1][1].match(/\d(\D+)$/) || [])[1]) || p.unit || '개';
+    const recHtml = (Number(p.suggested_qty) > 0 && !blocked)
+      ? `<div class="compare-rec">권장 ${fmt(Math.floor(Number(p.suggested_qty)))}${escHtml(recUnit)}${tip ? `<button type="button" class="compare-rec-info" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button>` : ''}</div>`
+      : '';
     return `
       <tr data-pid="${p.id}">
         <td>${imgHtml}</td>
@@ -257,7 +265,7 @@ function renderProductCards(products, container) {
           ${stateNote}
         </td>
         <td class="compare-price${state === 'ok' ? '' : ' is-state'}">${price}${unitHtml}${costHtml}</td>
-        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}></td>
+        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}>${recHtml}</td>
         <td><button class="btn-compare-add"${blocked ? ' disabled' : ''}>견적추가</button></td>
       </tr>`;
   }).join('');
@@ -282,6 +290,10 @@ function renderProductCards(products, container) {
       const q = Math.max(1, parseInt(qty.value, 10) || 1);   // 상한(999)은 장바구니 API 가 검증
       addToEstimate(pid, q, btn);
     });
+    const info = row.querySelector('.compare-rec-info');
+    const p = products.find(x => parseInt(x.id, 10) === pid);
+    const tip = info && p ? qtyTipRows(p.qty_basis) : null;
+    if (info && tip) info.addEventListener('click', e => { e.stopPropagation(); openQtyTip(info, tip); });
   });
 
   container.appendChild(wrap);
