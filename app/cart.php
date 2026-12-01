@@ -15,6 +15,8 @@ declare(strict_types=1);
  *  cart_summary_from_items()    — 조회된 items 기준 count/total 계산
  *  cart_summary()               — cart 배열로 count/total 계산
  *  quick_items_fetch()          — quick_items 세션 품목 조회 (B2B 단가 우선)
+ *  quick_basis_remember()       — 빠른 견적 창 목록: 상품별 권장 수량 근거(qty_basis) 기억(수량 안내 레이어용)
+ *  quick_basis_attach()         — 목록 품목에 기억한 근거 붙이기
  */
 
 /**
@@ -86,6 +88,52 @@ function cart_session_read(): array
         session_start();
     }
     return $_SESSION[cart_store_key()] ?? [];
+}
+
+/** 빠른 견적 창 목록의 권장 수량 근거를 담는 세션 칸 */
+function quick_basis_key(): string
+{
+    return cart_store_key() . '_basis';
+}
+
+/**
+ * 빠른 견적 창 목록일 때만: 상품별 권장 수량 근거(서버 계산 qty_basis 문구 그대로)를 세션에 기억한다.
+ * 견적 목록 탭의 '권장 N개' 수량 안내 레이어용(사용자 요청 2026-12-01 — 기존 상담 표와 같게). 빈 문구면 그 상품 근거를 지운다.
+ * 수량·가격은 바꾸지 않는다. 최근 40개만 둔다.
+ * @param array<int,?string> $map [product_id => qty_basis|null]
+ */
+function quick_basis_remember(array $map): void
+{
+    if (!cart_store_is_quick_list() || !$map) { return; }
+    $opened = false;
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+        $opened = true;
+    }
+    $cur = (array) ($_SESSION[quick_basis_key()] ?? []);
+    foreach ($map as $pid => $b) {
+        unset($cur[(int) $pid]);
+        $b = trim((string) $b);
+        if ($b !== '') { $cur[(int) $pid] = mb_substr($b, 0, 300); }
+    }
+    $_SESSION[quick_basis_key()] = array_slice($cur, -40, null, true);
+    if ($opened) { session_write_close(); }
+}
+
+/**
+ * 목록 품목(product_id 포함)에 기억한 권장 수량 근거를 'qty_basis' 로 붙인다(빠른 견적 창 목록일 때만, 없으면 그대로).
+ * @param list<array> $items
+ * @return list<array>
+ */
+function quick_basis_attach(array $items): array
+{
+    if (!cart_store_is_quick_list()) { return $items; }
+    $map = (array) ($_SESSION[quick_basis_key()] ?? []);
+    foreach ($items as $i => $it) {
+        $b = (string) ($map[(int) ($it['product_id'] ?? 0)] ?? '');
+        if ($b !== '') { $items[$i]['qty_basis'] = $b; }
+    }
+    return $items;
 }
 
 /**

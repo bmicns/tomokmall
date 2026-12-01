@@ -74,7 +74,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
             'quantity'   => $qty,
             'unit_price' => $unit,      // 0 = 가격 문의(금액에서 제외, O4)
             'subtotal'   => $sub,
-        ];
+        ] + (isset($it['qty_basis']) && $it['qty_basis'] !== '' ? ['qty_basis' => (string) $it['qty_basis']] : []);   // 빠른 견적 창 목록 '권장 N개' 수량 안내(12-01)
     }
 
     $status = $rows ? (string) ($freight['status'] ?? 'none') : 'empty';
@@ -137,7 +137,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
  */
 function quote_draft_current(?string $region): array
 {
-    $items = items_with_display_prices(cart_fetch_items(cart_session_read()));
+    $items = quick_basis_attach(items_with_display_prices(cart_fetch_items(cart_session_read())));   // 빠른 견적 창 목록: 권장 수량 근거(12-01)
     if (!$items) {
         return quote_draft_build([], ['status' => 'empty'], $region);
     }

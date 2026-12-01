@@ -313,14 +313,6 @@ render_header('AI 자재 상담', 'chat');
   .compare-rec-info { width: 20px; height: 20px; padding: 0; border: none; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #999999; border-radius: 50%; }
   .compare-rec-info:hover, .compare-rec-info[aria-expanded="true"] { color: #555555; }
   .compare-rec-info:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-  .qty-tip { position: fixed; z-index: 1000; width: 290px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 16px 18px; background: #FFFFFF; border: 1px solid #CCCCCC; box-shadow: 0 2px 8px rgba(0,0,0,.12); text-align: left; font-family: var(--font); }
-  .qty-tip-title { margin: 0 0 10px; padding-right: 28px; font-size: 14px; font-weight: 700; color: #222222; }
-  .qty-tip-x { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border: none; background: none; font-size: 20px; color: #555555; cursor: pointer; line-height: 1; }
-  .qty-tip-x:focus-visible { outline: 2px solid var(--color-primary); }
-  .qty-tip-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 1.9; color: #333333; }
-  .qty-tip-row span { flex: none; }
-  .qty-tip-row b { font-weight: 600; color: #222222; text-align: right; }
-  .qty-tip-ft { margin-top: 8px; padding-top: 8px; border-top: 1px solid #EEEEEE; font-size: 12px; color: #777777; line-height: 1.6; }
   .btn-compare-add {
     background: var(--color-primary); color: #fff; border: none;
     padding: 6px 10px; font-size: 12px; font-family: var(--font); cursor: pointer; white-space: nowrap;
@@ -751,6 +743,7 @@ render_header('AI 자재 상담', 'chat');
 <script>
 window.SID = '<?= e($_sid) ?>';
 </script>
+<script src="/assets/qty-tip.js?v=<?= time() ?>"></script>
 <script src="/assets/chat-ai.js?v=<?= time() ?>"></script>
 <?php if (consult_cta_visible(current_user())): // 상담원 연결 유도(카카오톡 채널 1:1 상담)는 로그인한 계정에만 — 비회원은 스크립트가 없어 표시 안 됨(사용자 결정 2026-11-30) ?>
 <link rel="stylesheet" href="/assets/consult-request.css?v=<?= time() ?>">

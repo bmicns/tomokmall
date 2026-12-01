@@ -693,7 +693,7 @@ function render_quick_chat(): void
     }
     // 캐시버스팅: 운영은 app/ 과 웹루트(/html)가 떨어져 있어 __DIR__ 기준 경로로는 파일을 못 찾는다(빈 버전 → 옛 JS 캐시, 2026-11-24) — 웹루트 기준
     $root  = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__ . '/../public';
-    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css');
+    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css') . '-' . (string) @filemtime($root . '/assets/qty-tip.js');
     ?>
 <link rel="stylesheet" href="/assets/quick-chat.css?v=<?= e($v) ?>">
 <?php
@@ -782,6 +782,7 @@ function render_quick_chat(): void
 <link rel="stylesheet" href="/assets/consult-request.css?v=<?= e($cv) ?>">
 <script src="/assets/consult-request.js?v=<?= e($cv) ?>"></script>
 <?php endif; ?>
+<script src="/assets/qty-tip.js?v=<?= e($v) ?>"></script>
 <script src="/assets/quick-chat.js?v=<?= e($v) ?>"></script>
     <?php
 }
