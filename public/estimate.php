@@ -750,10 +750,10 @@ if (document.getElementById('ship-region')?.value) refreshFreight(0);
                 </ul>
             </div>
             <div style="text-align:left;font-size:12px;color:#333;line-height:1.9;flex-shrink:0;margin-left:20px">
-                회사명: <strong>BMI C&amp;S</strong><br>
+                회사명: <strong><?= e(SITE_COMPANY_NAME) ?></strong><br>
                 대표이사: 김동의<br>
-                담당자 연락처: bmicns@gmail.com<br>
-                전화번호: 010-8490-9271
+                담당자 연락처: <?= e(SITE_CONTACT_EMAIL) ?><br>
+                전화번호: <?= e(SITE_CONTACT_PHONE) ?>
             </div>
         </div>
         <div>

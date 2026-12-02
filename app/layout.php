@@ -21,7 +21,11 @@ const MEGA_MENU_GROUPS = [
 const MEGA_MENU_GROUP_REST = '그 밖의 자재';
 
 // 고객상담 전화(푸터·빠른 견적 창 안내 공통 — 사이트에 공개된 회사 대표 번호)
-const SITE_CONTACT_PHONE = '010-8490-9271';
+const SITE_CONTACT_PHONE = '010-2826-6385';
+// 사업자 정보(사업자등록증과 같게 — 하단·견적서 미리보기 공통, 2026-12-02 이니시스 심사 대비)
+const SITE_COMPANY_NAME    = '주식회사 비엠아이씨앤에스';
+const SITE_COMPANY_ADDRESS = '서울특별시 금천구 디지털로10길 78, 8층 813호(가산동, 가산테라타워)';
+const SITE_BIZ_NO          = '2638703481';   // 사업자등록번호(숫자만) — 공정위 사업자정보확인 링크에도 씀
 const SITE_CONTACT_EMAIL = 'bmicns@gmail.com';   // 하단·개인정보 처리방침(보호책임자 연락처)에 같이 씀
 
 /**
@@ -533,10 +537,10 @@ function render_footer(): void
 <footer class="site-footer">
     <div class="footer-inner">
         <div class="footer-company">
-            <strong>BMI C&amp;S Co., Ltd.</strong>
-            <p>대표이사 김동의 &nbsp; 주소 서울시 강남구 강남대로 354 (역삼동, 혜천빌딩 1126-5호)</p>
+            <p>상호 <?= e(SITE_COMPANY_NAME) ?> &nbsp; 대표이사 김동의</p>
+            <p>주소 <?= e(SITE_COMPANY_ADDRESS) ?></p>
             <p>전화 <?= e(SITE_CONTACT_PHONE) ?> &nbsp; 이메일 <?= e(SITE_CONTACT_EMAIL) ?></p>
-            <p>사업자등록번호 263-87-03481 &nbsp; 통신판매신고번호 2025-경기광명-0189</p>
+            <p>사업자등록번호 263-87-03481 <a class="footer-bizcheck" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=<?= e(SITE_BIZ_NO) ?>" target="_blank" rel="noopener">사업자정보확인</a> &nbsp; 통신판매업신고번호 2025-경기광명-0189</p>
             <p>영업시간 평일 09:00 ~ 18:00</p>
             <p class="footer-legal"><a href="/terms.php">이용약관</a><span class="footer-legal-sep" aria-hidden="true">|</span><a href="/privacy.php">개인정보 처리방침</a></p>
             <p>Copyright &copy; 2026 BMI C&amp;S Co., Ltd. All rights reserved.</p>

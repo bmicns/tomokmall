@@ -247,6 +247,9 @@ render_header($p['name']);
 .pd-info-text ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
 .pd-info-text li{font-size:14px;color:var(--color-text-secondary);line-height:1.7}
 .pd-info-text li strong{color:var(--color-text-primary);font-weight:600}
+.pd-info-text ul+h4{margin-top:28px}
+.pd-info-more{margin:20px 0 0;font-size:13px;color:var(--color-text-secondary)}
+.pd-info-more a{color:var(--color-primary);text-decoration:underline}
 @media(max-width:800px){
   .pd-body{grid-template-columns:1fr}
   .pd-img-area{min-height:280px;padding:20px}
@@ -570,7 +573,7 @@ render_header($p['name']);
                     <li>현장 상황 및 수급 여건에 따라 납기일이 변경될 수 있습니다.</li>
                     <li>규격·수량·납기는 반드시 <strong>사전 협의</strong> 후 발주해 주시기 바랍니다.</li>
                     <li>주문 후 취소 시 기발생 물류비용이 청구될 수 있습니다.</li>
-                    <li>현장 계측 오류로 인한 반품·교환은 불가합니다. 수량 확인 후 주문해 주세요.</li>
+                    <li>수량을 잘못 계산해 반품하시는 경우 왕복 운송비와 상하차비는 고객 부담입니다. 수량 확인 후 주문해 주세요.</li>
                 </ul>
             </div>
         </div>
@@ -583,15 +586,23 @@ render_header($p['name']);
                     <li>건설자재 특성상 <strong>화물 차량</strong>으로 배송되며, 배송비는 지역·수량·제품에 따라 별도 산정됩니다.</li>
                     <li>도서·산간 지역은 추가 운반비가 발생할 수 있습니다.</li>
                     <li>현장 진입이 어려운 경우 별도 협의가 필요합니다.</li>
-                    <li>납기일은 재고 상황 및 생산 일정에 따라 달라질 수 있으며, 담당자가 확인 후 안내드립니다.</li>
+                    <li>배송기간: 주문일로부터 <strong>7일 이내</strong> 배송됩니다. 주문 제작 상품이거나 생산 일정·재고·날씨로 늦어지는 경우 주문 확인 때 배송 예정일을 안내드립니다.</li>
+                    <li>상품은 공급업체(제조 공장)에서 현장으로 바로 출고될 수 있습니다.</li>
                 </ul>
                 <h4>교환/반품 안내</h4>
                 <ul>
-                    <li>제품 하자·오배송의 경우 수령일로부터 <strong>7일 이내</strong>에 연락주시면 교환·반품 처리해 드립니다.</li>
-                    <li>단순 변심, 현장 사정에 의한 반품은 원칙적으로 불가합니다.</li>
-                    <li>반품 시 왕복 운송비 및 하역비는 고객 부담입니다.</li>
-                    <li>절단·가공된 제품은 교환·반품이 불가합니다.</li>
+                    <li>상품을 받은 날로부터 <strong>7일 이내</strong>에 교환·반품(청약철회)을 신청하실 수 있습니다.</li>
+                    <li>받은 상품이 표시·광고 또는 계약 내용과 다른 경우 받은 날로부터 3개월 이내, 그 사실을 안 날(알 수 있었던 날)로부터 30일 이내에 신청하실 수 있습니다.</li>
+                    <li>단순 변심에 의한 교환·반품 시 왕복 운송비와 상하차비는 고객 부담이며, 상품 하자·오배송의 경우 회사가 부담합니다.</li>
+                    <li>반품 상품이 회수된 날로부터 3영업일 이내에 환불해 드립니다. 카드 결제는 카드 결제 취소로 환불됩니다.</li>
                 </ul>
+                <h4>교환/반품이 불가능한 경우</h4>
+                <ul>
+                    <li>고객의 책임으로 상품이 파손·훼손된 경우</li>
+                    <li>현장에 설치·시공하는 등 사용하여 상품 가치가 크게 떨어진 경우</li>
+                    <li>고객 요청에 따라 따로 제작·절단·가공한 상품으로, 주문 전에 교환·반품 제한을 안내받고 동의하신 경우</li>
+                </ul>
+                <p class="pd-info-more">기업회원의 사업용 구매는 개별 거래 조건을 따릅니다. 자세한 내용은 <a href="/terms.php#t4">이용약관 제4장</a>을 확인해 주세요.</p>
             </div>
         </div>
         </div><!-- /.pd-tabs-wrap2 -->
