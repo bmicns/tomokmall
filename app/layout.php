@@ -380,6 +380,18 @@ function render_header(string $title, string $mode = 'normal'): void
 </div>
 
 <script>
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정): 견적 요청 화면(/estimate.php)으로 가는 링크·버튼은 이동하지 않고 로그인 창을 띄운다
+// (AI 상담 견적 카드·견적 요청하기 버튼, AI 빠른 상담 창 안내 링크 공통 — 상품 상세·머리 '견적보기'와 같은 방식)
+window.TM_GUEST = <?= current_user() ? 'false' : 'true' ?>;
+document.addEventListener('click', function (e) {
+  if (!window.TM_GUEST) return;
+  var a = e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+  if (u.origin !== location.origin || u.pathname !== '/estimate.php') return;
+  e.preventDefault();
+  openAuthModal('login');
+}, true);
 function openAuthModal(type) {
   ['login','register','admin'].forEach(function(t){ document.getElementById('modal-'+t).classList.remove('open'); });
   document.getElementById('modal-'+type).classList.add('open');

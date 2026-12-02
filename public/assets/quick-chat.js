@@ -391,6 +391,8 @@
   // [견적 요청하기]: 창 안 목록을 사이트 견적서로 옮기고(수량 미정 품목 제외) 견적 요청 화면으로
   async function toEstimate() {
     if (busy) return;
+    // 비회원은 견적 요청 불가(2026-12-02) — 이 화면에서 로그인 창만 띄운다(app/layout.php openAuthModal)
+    if (window.TM_GUEST && typeof window.openAuthModal === 'function') { window.openAuthModal('login'); return; }
     if (!quote || !(quote.items || []).some(it => (parseInt(it.quantity, 10) || 0) > 0)) {
       toast('수량이 있는 제품을 먼저 담아 주세요');
       return;

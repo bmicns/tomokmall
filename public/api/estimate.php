@@ -32,6 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정 — 상품 상세·AI 상담 두 창 모두 로그인 창으로 안내)
+if (!current_user()) {
+    echo json_encode(['ok' => false, 'login_required' => true, 'error' => '견적·주문은 로그인 후 이용 가능합니다'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 $body              = json_decode(file_get_contents('php://input'), true) ?? [];
 $sid               = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($body['sid'] ?? ''));
 $deliveryUndecided = (bool) ($body['delivery_undecided'] ?? false);

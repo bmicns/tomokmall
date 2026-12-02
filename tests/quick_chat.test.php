@@ -230,6 +230,13 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
     [$st, $d] = $post(['action' => 'new'], null);
     ok(FEATURE_AI_QUICK_CHAT === 'all' ? '비로그인 → 새 대화 키 발급(모든 방문자)' : '비로그인 → 403',
         FEATURE_AI_QUICK_CHAT === 'all' ? ($st === 200 && str_starts_with((string) ($d['sid'] ?? ''), 'qc')) : $st === 403);
+    if (FEATURE_AI_QUICK_CHAT === 'all') {   // 비회원 견적 요청 불가(2026-12-02 사용자 결정)
+        [$st, $d] = $post(['action' => 'to_estimate', 'sid' => ''], null);
+        ok('비로그인 [견적 요청하기] → 견적서로 옮기지 않고 로그인 안내', ($d['ok'] ?? null) === false && ($d['login_required'] ?? false) === true, $d);
+        [$st, $d] = $post(['action' => 'ask', 'sid' => '', 'msg' => '견적서 만들어줘'], null);
+        ok("비로그인 '견적서 만들어줘' → 로그인 안내(옮기지 않음)", str_contains((string) ($d['text'] ?? ''), '로그인 후 이용 가능합니다')
+            && !in_array('estimate_moved', array_column($d['events'] ?? [], 'type'), true), $d);
+    }
 
     // 직원 로그인 세션(로컬 테스트 DB 의 직원 id, 세션 파일에만)
     if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }

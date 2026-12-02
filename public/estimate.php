@@ -10,6 +10,11 @@ require_once __DIR__ . '/../app/cart.php';
 require_once __DIR__ . '/../app/quote_draft.php';   // AI 상담에서 들은 배송 지역(시·도) 미리 선택 — 2026-11-23 A8
 require __DIR__ . '/../app/layout.php';
 
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 주소로 바로 들어와도 로그인 화면으로(estimate-quick.php 와 같은 방식)
+if (!current_user()) {
+    redirect('/login.php?redirect=' . urlencode('/estimate.php'));
+}
+
 $cart      = cart_session_read();
 $cartItems = cart_fetch_items($cart);
 // 담겨 있지만 지금은 팔지 않는 상품(비활성·없어짐) — 회색 줄 + X 로 빼게 함(금액·접수에는 원래대로 안 들어감, 2026-11-17)
@@ -758,7 +763,7 @@ if (document.getElementById('ship-region')?.value) refreshFreight(0);
         </div>
         <div>
             <div class="pv-footer-title">입금은행</div>
-            <p style="margin:0;color:#555">기업은행 &nbsp; 000-000000-00-000<br>예금주 BMI C&amp;S</p>
+            <p style="margin:0;color:#555">하나은행 &nbsp; 238-910024-56104<br>예금주 (주)비엠아이씨앤에스</p>
         </div>
     </div>
 </div>

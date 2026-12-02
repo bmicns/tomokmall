@@ -2867,6 +2867,11 @@ function quote_tool_result(array $quote, ?string $regionError): array
  */
 function tool_create_estimate(array $input, string $sid): string
 {
+    // 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 상담에서는 로그인 안내만(견적은 만들지 않음)
+    if (!function_exists('current_user') || !current_user()) {
+        return json_encode(['ok' => false, 'login_required' => true,
+            'error' => '견적·주문은 로그인 후 이용 가능합니다. 고객에게 로그인 후 견적 요청하기 버튼을 눌러 달라고 안내한다.'], JSON_UNESCAPED_UNICODE);
+    }
     $result = estimate_create([
         'customer_name' => $input['customer_name'] ?? '',
         'phone'         => $input['phone']         ?? '',
