@@ -49,7 +49,8 @@ render_header('요청된 견적');
 .my-title{font-size:22px;font-weight:700;margin-bottom:4px}
 .my-sub{font-size:13px;color:var(--color-text-secondary);margin-bottom:28px}
 .est-list{display:flex;flex-direction:column;gap:10px;}
-.est-card{border:1px solid var(--color-border);background:#fff;padding:16px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.est-card{border:1px solid var(--color-border);background:#fff;padding:16px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:inherit;text-decoration:none;}
+.est-card:hover{border-color:var(--color-primary);}
 .est-card-id{font-size:11px;color:#aaa;font-family:monospace;flex-shrink:0;width:70px;}
 .est-card-info{flex:1;min-width:0;}
 .est-card-date{font-size:13px;font-weight:600;color:var(--color-text-primary);}
@@ -85,7 +86,7 @@ render_header('요청된 견적');
         $total = (int)$e['total_amount'];
         $cnt   = (int)$e['item_cnt'];
     ?>
-    <div class="est-card">
+    <a class="est-card" href="/my-estimate.php?id=<?= (int) $e['id'] ?>">
         <div class="est-card-id">#<?= str_pad((string)$e['id'], 5, '0', STR_PAD_LEFT) ?></div>
         <div class="est-card-info">
             <div class="est-card-date"><?= e($date) ?> 접수</div>
@@ -93,7 +94,7 @@ render_header('요청된 견적');
         </div>
         <div class="est-card-amount"><?= $total > 0 ? number_format($total).'원' : '담당자 문의' ?></div>
         <div class="est-card-status"><span class="<?= $badge ?>"><?= $label ?></span></div>
-    </div>
+    </a>
     <?php endforeach; ?>
     </div>
     <?php else: ?>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/auth.php';
 require __DIR__ . '/../../app/staff_layout.php';
+require __DIR__ . '/../../app/payment.php';
 
 $staffUser = require_staff();
 
@@ -43,6 +44,19 @@ $statusLabels = [
     'SENT' => '발송됨', 'APPROVED' => '완료', 'CANCELED' => '취소',
 ];
 $isEditable = in_array($estimate['status'], ['REQUESTED', 'WORKING'], true);
+
+// 고객 결제 금액(회원 등급 단가·조정 단가 + 운임 − 할인 + 부가세 — 고객 견적 상세·결제와 같은 계산, app/payment.php)·결제 상태.
+// 결제 기능이 준비되지 않았으면(키·DB 칸) 이 칸은 안 보인다. 실패해도 견적 화면은 그대로
+$payInfo = null; $payLatest = null;
+if (payment_configured() && payment_schema_ready()) {
+    try {
+        $payInfo   = payment_load_estimate($id);
+        $payLatest = payment_latest_for_estimate($id);
+    } catch (\Throwable $e) {
+        $payInfo = null;
+    }
+}
+$isAdmin = ($staffUser['role'] ?? '') === 'admin';
 
 render_staff_header("견적 #{$id} 상세", 'estimates');
 ?>
@@ -255,6 +269,33 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         </div>
     </div>
 
+    <?php if ($payInfo): $pa = $payInfo['amount']; $praw = $payLatest['raw'] ?? []; ?>
+    <!-- 고객 결제 -->
+    <div class="info-box">
+        <div class="info-box-title">고객 결제<?= payment_config()['mode'] === 'test' ? ' (테스트)' : '' ?></div>
+        <div class="total-row"><span style="color:#888">회원 구분</span><span><?= in_array($payInfo['owner_role'], ['corporate','staff','admin'], true) ? '기업회원가' : '개인회원가' ?></span></div>
+        <div class="total-row"><span style="color:#888">상품 금액</span><span><?= number_format($pa['goods']) ?>원</span></div>
+        <div class="total-row"><span style="color:#888">부가세</span><span><?= number_format($pa['vat']) ?>원</span></div>
+        <div class="total-row grand"><span>결제 금액</span><span><?= $pa['ok'] ? number_format($pa['final']) . '원' : '가격 문의 품목 있음' ?></span></div>
+        <?php if ($payLatest): ?>
+        <div class="total-row" style="padding-top:8px;border-top:1px solid #e8eaed;margin-top:4px">
+            <span style="color:#888">결제 상태</span>
+            <span><?php
+                $ps = ($praw['status'] ?? '');
+                echo $h($payLatest['order_status'] === 'CANCELED' || $payLatest['payment_status'] === 'CANCELED' ? '취소'
+                    : ($payLatest['payment_status'] === 'DONE' ? '결제 완료'
+                    : ($ps === 'VIRTUAL_ACCOUNT_ISSUED' ? '입금 대기' : '결제 진행 전')));
+            ?></span>
+        </div>
+        <?php if (payment_method_label($praw) !== ''): ?><div class="total-row"><span style="color:#888">결제 수단</span><span><?= $h(payment_method_label($praw)) ?></span></div><?php endif; ?>
+        <div class="total-row"><span style="color:#888">결제 번호</span><span style="font-size:11px;font-family:monospace"><?= $h($payLatest['payment_id']) ?></span></div>
+        <?php if ($isAdmin && $payLatest['order_status'] !== 'CANCELED' && ($payLatest['payment_status'] === 'DONE' || $ps === 'VIRTUAL_ACCOUNT_ISSUED')): ?>
+        <button class="btn btn-secondary" style="width:100%;height:36px;margin-top:8px" onclick="cancelPayment('<?= $h($payLatest['payment_id']) ?>')">결제 취소</button>
+        <?php endif; ?>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <!-- 액션 버튼 -->
     <div class="info-box" style="padding:14px">
         <?php if ($isEditable): ?>
@@ -352,6 +393,20 @@ async function changeStatus(action) {
     } else {
         alert('오류: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
     }
+}
+
+// 관리자 결제 취소(전액) — 사유 필수, 기록은 서버 로그(app/logs/payment.log)
+async function cancelPayment(paymentId) {
+    const reason = prompt('결제 취소 사유를 입력하세요. (고객에게 전액 환불됩니다)');
+    if (reason === null) return;
+    if (!reason.trim()) { alert('취소 사유를 입력하세요.'); return; }
+    const res = await fetch('/api/staff/payment-cancel.php', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ paymentId, reason: reason.trim() }),
+    });
+    const data = await res.json().catch(() => null);
+    if (data && data.ok) { showToast('결제를 취소했습니다.'); setTimeout(() => location.reload(), 800); }
+    else { alert('오류: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.')); }
 }
 
 // 합계 재계산
