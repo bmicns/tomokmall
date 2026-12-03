@@ -1711,9 +1711,6 @@ body:has(.product-table.pt-has-desc) :is(main, .header-inner, .footer-inner) { m
 .fav-view{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 12px;border:1px solid var(--color-primary);border-radius:4px;background:#fff;color:var(--color-primary);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 .fav-view:hover{background:#EEF4FC}
 .btn-to-quick{display:inline-block;margin-top:16px;padding:10px 20px;background:var(--color-primary);color:#fff;font-size:13px;font-weight:500;text-decoration:none}
-.ord-reorder-btn{padding:6px 14px;background:none;border:1px solid var(--color-primary);color:var(--color-primary);font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font);flex-shrink:0;transition:background .15s,color .15s}
-.ord-reorder-btn:hover{background:var(--color-primary);color:#fff}
-.ord-reorder-btn:disabled{opacity:.5;cursor:not-allowed}
 .site-toolbar{display:flex;justify-content:flex-end;margin-bottom:16px}
 .site-add-btn{padding:8px 18px;background:var(--color-primary);color:#fff;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font)}
 .site-list{display:flex;flex-direction:column;gap:8px}

@@ -364,24 +364,6 @@ async function unlinkOrder(siteId, estimateId) {
     } catch { alert('네트워크 오류가 발생했습니다.'); }
 }
 
-// ── 재주문 ────────────────────────────────────────────────
-async function reorder(estimateId) {
-    const btn = event.target;
-    const orig = btn.textContent;
-    btn.disabled = true; btn.textContent = '처리 중...';
-    try {
-        const r = await fetch('/api/estimate/reorder.php', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({estimate_id: estimateId})
-        });
-        // 오류도 200 + ok:false 로 온다(닷홈 4xx 본문 교체 회피). 본문이 JSON 이 아니면 일반 문구
-        const d = await r.json().catch(() => null);
-        if (d && d.ok) { location.href = '/estimate-quick.php'; }
-        else { alert((d && d.error) || '재주문에 실패했습니다.'); btn.disabled = false; btn.textContent = orig; }
-    } catch { alert('네트워크 오류가 발생했습니다.'); btn.disabled = false; btn.textContent = orig; }
-}
-
 // ── 공통 유틸 ─────────────────────────────────────────────
 function showMsg(el,type,msg){ el.className='info-msg '+type; el.textContent=msg; el.style.display='block'; }
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

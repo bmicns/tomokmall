@@ -158,9 +158,6 @@ render_header('마이페이지');
             </div>
             <div class="ord-amount"><?= $total>0 ? number_format($total).'원' : '담당자 문의' ?></div>
             <div><span class="<?= $badge ?>"><?= $label ?></span></div>
-            <?php if ($isCorp): ?>
-            <button class="ord-reorder-btn" onclick="reorder(<?= (int)$o['id'] ?>)">재주문</button>
-            <?php endif; ?>
         </div>
         <?php endforeach; ?>
         </div>
@@ -220,14 +217,11 @@ render_header('마이페이지');
     <!-- ③ 자주찾는 품목 -->
     <div id="tab-favorites" class="mp-tab-content" style="<?= $activeTab!=='favorites'?'display:none':'' ?>">
         <h1 class="mp-ptitle">자주찾는 품목</h1>
-        <?php // 관심상품(제목은 위 '자주찾는 품목' 하나만 — 11-30): 로그인 회원 공통(개인·기업). 즉시견적은 기업회원 전용 기능이라 링크만 기업회원에게 노출 ?>
+        <?php // 관심상품(제목은 위 '자주찾는 품목' 하나만 — 11-30): 로그인 회원 공통(개인·기업). '즉시견적 바로가기' 버튼은 12-03 제거 ?>
         <div class="fav-head">
             <span class="fav-total">총 <strong id="fav-total">0</strong>개</span>
         </div>
         <div id="fav-list-wrap"><div class="mp-empty">불러오는 중...</div></div>
-        <?php if ($isCorp): ?>
-        <a href="/estimate-quick.php" class="btn-to-quick">즉시견적 바로가기 →</a>
-        <?php endif; ?>
     </div>
 
     <?php if ($canWithdraw): ?>
