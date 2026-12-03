@@ -52,59 +52,94 @@ $canPay  = $payOn && ($status === 'SENT' || $direct) && !$paid && !$vbankWait &&
 $isTest  = payment_config()['mode'] === 'test';
 $won     = static fn(int $v): string => number_format($v) . '원';
 
-render_header('견적 상세');
+// 견적 정보 표 값 — 견적일 = 발송일(sent_at, 없으면 요청일), 유효기간 = 견적일부터 7일(견적서 안내와 같음)
+$sentTs  = !empty($est['sent_at']) ? strtotime((string) $est['sent_at']) : false;
+$baseTs  = $sentTs ?: strtotime((string) ($est['created_at'] ?? ''));
+$reqAt   = (string) ($est['requested_delivery_at'] ?? '');
+if ($reqAt !== '') {
+    $reqTs   = strtotime($reqAt);
+    $reqShow = $reqTs ? date(date('H:i', $reqTs) === '00:00' ? 'Y-m-d' : 'Y-m-d H:i', $reqTs) : $reqAt;
+} else {
+    $reqShow = (string) ($est['requested_date'] ?? '') ?: '미정';
+}
+$showStatus = !$paid && !in_array($status, ['SENT', 'APPROVED'], true);   // 접수됨·기간 만료·취소는 표에 진행 상태로
+
+render_header($paid ? '주문상세' : '견적서');
 ?>
 <style>
+/* 견적 상세·결제 / 결제 완료 — 디자인 시안 '견적 상세·결제(After)'·'견적 상세·결제 완료(After)'(12-03 마스터님 확정) */
 .me-wrap{max-width:960px;margin:0 auto;padding:32px 24px 80px}
-.me-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
-.me-title{font-size:22px;font-weight:700}
-.me-badge{font-size:14px;color:var(--color-text-secondary)}
-.me-back{margin-left:auto;font-size:13px;color:var(--color-text-secondary)}
-.me-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
-.me-table th,.me-table td{border-bottom:1px solid var(--color-border);padding:10px 8px;text-align:left;vertical-align:top}
-.me-table th{background:#f7f8fa;font-weight:600;font-size:12px}
-.me-table td.num,.me-table th.num{text-align:right;white-space:nowrap}
-.me-off{display:block;font-size:11px;color:#6b7280}
-.me-sum{margin-top:16px;margin-left:auto;max-width:360px;font-size:14px}
-.me-sum div{display:flex;justify-content:space-between;padding:4px 0}
-.me-sum .grand{border-top:1px solid var(--color-border);margin-top:6px;padding-top:10px;font-weight:700;font-size:16px;color:var(--color-primary)}
-.me-note{font-size:12px;color:var(--color-text-secondary);margin-top:10px}
-.me-pay{margin-top:28px;border:1px solid var(--color-border);background:#fff;padding:20px}
-.me-pay h2{font-size:16px;font-weight:700;margin:0 0 14px}
-.me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
-.me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
+.me-back{display:inline-block;margin-bottom:16px;font-size:13px;color:var(--color-text-secondary);text-decoration:none}
+.me-back:hover{color:var(--color-text-primary)}
+.me-title{font-size:22px;font-weight:700;margin-bottom:24px}
+.me-h3{font-size:16px;font-weight:700;margin:0 0 12px}
+.me-cnt,.me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary)}
+.me-test{margin-left:6px}
+.me-info{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary);margin-bottom:32px}
+.me-info th{width:130px;background:#F5F5F5;padding:12px 16px;text-align:left;font-weight:600;border-bottom:1px solid var(--color-border)}
+.me-info td{padding:12px 16px;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.me-table{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary);margin-bottom:32px}
+.me-table th{background:#F5F5F5;font-weight:600;font-size:13px;padding:11px 12px;border-bottom:1px solid var(--color-border);text-align:left}
+.me-table td{padding:14px 12px;border-bottom:1px solid var(--color-border);vertical-align:top}
+.me-table .num{text-align:right;white-space:nowrap}
+.me-table .ctr{text-align:center;white-space:nowrap}
+.me-off{display:block;font-size:12px;color:#6b7280}
+.me-info tr:hover td,.me-table tr:hover td{background:transparent}   /* 전역 표 줄 강조(styles.css) 없음 — 시안 */
+.me-spec-m{display:none}
+.me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.me-methods label{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;box-sizing:border-box;border:1px solid var(--color-border);font-size:14px;cursor:pointer;background:#fff}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
-.me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.me-methods input{margin:0;accent-color:var(--color-primary)}
+.me-note{font-size:13px;color:var(--color-text-secondary);margin:10px 0 0;line-height:1.6}
+.me-box{border-top:1px solid var(--color-text-primary);padding-top:16px;margin-top:32px}
+.me-box .me-h3{margin-bottom:8px}
+.me-row{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#555}
+.me-row b{font-weight:500;color:var(--color-text-primary)}
+.me-fin{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--color-border);margin-top:12px;padding-top:20px;font-size:15px;font-weight:700}
+.me-fin span:last-child{font-size:24px;color:var(--color-primary)}
+.me-paybtn{display:block;width:100%;height:56px;margin-top:20px;border:0;background:var(--color-primary);color:#fff;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer}
 .me-paybtn:disabled{cursor:default}   /* 누른 뒤에도 모양·글자 그대로(중복 클릭만 막음, 12-03) */
-.me-msg{margin:10px 0 0;font-size:13px;color:#c62828}
+.me-msg{margin:10px 0 0;font-size:13px;color:#c62828;line-height:1.5;text-align:center}
 .me-msg:empty{display:none}
-.me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
-.me-info div{display:flex;gap:12px;padding:4px 0;font-size:14px}
-.me-info dt,.me-info .k{width:96px;flex-shrink:0;color:var(--color-text-secondary)}
 @media (max-width:640px){
   .me-wrap{padding:20px 16px 60px}
-  .me-table .spec{display:none}
-  .me-table th,.me-table td{padding:8px 4px;font-size:12px}
+  .me-info th{width:96px;padding:10px 12px}
+  .me-info td{padding:10px 12px}
+  .me-table .spec,.me-table .unit{display:none}
+  .me-spec-m{display:block;font-size:12px;color:var(--color-text-secondary);margin-top:2px}
+  .me-table th,.me-table td{padding:10px 6px;font-size:13px}
   .me-table td:first-child{word-break:break-all}
-  .me-sum{max-width:none}
   .me-methods{grid-template-columns:1fr}
+  .me-fin span:last-child{font-size:20px}
 }
 </style>
 
 <div class="me-wrap">
-    <div class="me-top">
-        <div class="me-title">견적 #<?= (int) $id ?></div>
-        <span class="me-badge"><?= e($sLabels[$status] ?? $status) ?></span>
-        <a class="me-back" href="/my-estimates.php">← 견적 목록</a>
-    </div>
+    <a class="me-back" href="/my-estimates.php">← 견적 목록</a>
+    <div class="me-title"><?= $paid ? '주문상세' : '견적서' ?></div>
 
-    <table class="me-table">
-        <thead><tr><th>상품명</th><th class="spec">규격</th><th class="num">수량</th><th class="num">단가</th><th class="num">금액</th></tr></thead>
+    <div class="me-h3">견적 정보</div>
+    <table class="me-info">
         <tbody>
-        <?php foreach ($data['items'] as $it): ?>
+            <tr><th scope="row">주문 번호</th><td>#<?= (int) $id ?></td></tr>
+            <?php if ($showStatus): ?><tr><th scope="row">진행 상태</th><td><?= e($sLabels[$status] ?? $status) ?></td></tr><?php endif; ?>
+            <?php if ($baseTs): ?><tr><th scope="row"><?= $sentTs ? '견적일' : '요청일' ?></th><td><?= e(date('Y-m-d', $baseTs)) ?></td></tr><?php endif; ?>
+            <?php if ($sentTs && !$paid && $status === 'SENT'): ?><tr><th scope="row">유효기간</th><td><?= e(date('Y-m-d', strtotime('+7 days', $sentTs))) ?>까지 (발행일부터 7일)</td></tr><?php endif; ?>
+            <tr><th scope="row">납품지</th><td><?= e(trim((string) ($est['site_address'] ?? '')) ?: '-') ?></td></tr>
+            <tr><th scope="row">희망 납품일</th><td><?= e($reqShow) ?></td></tr>
+        </tbody>
+    </table>
+
+    <div class="me-h3">견적 품목 <span class="me-cnt"><?= count($data['items']) ?>건</span></div>
+    <table class="me-table">
+        <thead><tr><th>상품명</th><th class="spec">규격</th><th class="ctr unit">단위</th><th class="num">수량</th><th class="num">단가</th><th class="num">금액</th></tr></thead>
+        <tbody>
+        <?php foreach ($data['items'] as $it): $rawSpec = trim((string) ($it['spec'] ?? '')); $sp = parse_spec_field($rawSpec); $unit = unit_display_label($sp['unit']);
+            if ($sp['spec'] === '' && $rawSpec !== '' && !str_contains($rawSpec, ':')) { $sp['spec'] = $rawSpec; }   // '규격:' 머리 없는 옛 표기는 원문 그대로 ?>
             <tr>
-                <td><?= e((string) ($it['name'] ?? '')) ?><?php if ((int) ($it['is_active'] ?? 1) !== 1): ?><span class="me-off">지금은 없는 상품입니다</span><?php endif; ?></td>
-                <td class="spec"><?= e((string) ($it['spec'] ?? '')) ?></td>
+                <td><?= e((string) ($it['name'] ?? '')) ?><?php if ($sp['spec'] !== ''): ?><span class="me-spec-m"><?= e($sp['spec']) ?></span><?php endif; ?><?php if ((int) ($it['is_active'] ?? 1) !== 1): ?><span class="me-off">지금은 없는 상품입니다</span><?php endif; ?></td>
+                <td class="spec"><?= e($sp['spec'] !== '' ? $sp['spec'] : '-') ?></td>
+                <td class="ctr unit"><?= e($unit !== '' ? $unit : '-') ?></td>
                 <td class="num"><?= number_format((int) $it['quantity']) ?></td>
                 <td class="num"><?= (int) $it['pay_unit'] > 0 ? $won((int) $it['pay_unit']) : '가격 문의' ?></td>
                 <td class="num"><?= (int) $it['pay_subtotal'] > 0 ? $won((int) $it['pay_subtotal']) : '-' ?></td>
@@ -113,55 +148,59 @@ render_header('견적 상세');
         </tbody>
     </table>
 
-    <div class="me-sum">
-        <div><span>상품 금액</span><span><?= $won($amount['goods']) ?></span></div>
+    <?php if ($payOn && $paid): ?>
+    <div class="me-h3">결제 정보</div>
+    <table class="me-info" style="margin-bottom:0">
+        <tbody>
+            <tr><th scope="row">결제 상태</th><td>결제 완료</td></tr>
+            <tr><th scope="row">결제 수단</th><td><?= e(payment_method_label($raw)) ?></td></tr>
+            <?php if (!empty($latest['paid_at'])): ?><tr><th scope="row">결제 일시</th><td><?= e(substr((string) $latest['paid_at'], 0, 16)) ?></td></tr><?php endif; ?>
+        </tbody>
+    </table>
+    <?php elseif ($payOn && $vbankWait): $va = $raw['virtualAccount'] ?? []; ?>
+    <div class="me-h3">결제 정보</div>
+    <table class="me-info" style="margin-bottom:0">
+        <tbody>
+            <tr><th scope="row">결제 상태</th><td>입금 대기</td></tr>
+            <tr><th scope="row">입금 은행</th><td><?= e(payment_bank_label((string) ($va['bank'] ?? ''))) ?></td></tr>
+            <tr><th scope="row">계좌번호</th><td><?= e((string) ($va['accountNumber'] ?? '')) ?></td></tr>
+            <?php if (!empty($va['remitteeName'])): ?><tr><th scope="row">예금주</th><td><?= e((string) $va['remitteeName']) ?></td></tr><?php endif; ?>
+            <tr><th scope="row">입금 금액</th><td><?= $won((int) $latest['amount']) ?></td></tr>
+            <?php if (!empty($va['expiredAt'])): ?><tr><th scope="row">입금 기한</th><td><?= e(date('Y-m-d H:i', strtotime((string) $va['expiredAt']) ?: time())) ?> 까지</td></tr><?php endif; ?>
+        </tbody>
+    </table>
+    <p class="me-note">입금이 확인되면 결제 완료로 바뀝니다. 입금 기한이 지나면 다시 결제할 수 있습니다.</p>
+    <?php elseif ($canPay): ?>
+    <div class="me-h3">결제 수단<?php if ($isTest): ?><span class="me-test">(테스트 결제)</span><?php endif; ?></div>
+    <div class="me-methods" role="radiogroup" aria-label="결제 수단">
+        <?php $first = true; foreach (PAYMENT_METHODS as $k => $label): ?>
+        <label><input type="radio" name="pay-method" value="<?= e($k) ?>"<?= $first ? ' checked' : '' ?>> <?= e($label) ?></label>
+        <?php $first = false; endforeach; ?>
+    </div>
+    <?php elseif ($payOn && ($status === 'SENT' || $direct) && !$amount['ok']): ?>
+    <p class="me-note">가격 문의 품목이 있어 온라인 결제를 할 수 없습니다. 담당자에게 문의해 주세요.</p>
+    <?php elseif ($payOn && $latest && $latest['order_status'] === 'CANCELED'): ?>
+    <p class="me-note">결제가 취소되었습니다.</p>
+    <?php endif; ?>
+
+    <section class="me-box" aria-labelledby="me-sum-h">
+        <div class="me-h3" id="me-sum-h"><?= $confirmed ? '결제 금액' : '예상 금액' ?></div>
+        <div class="me-row"><span>상품 금액</span><b><?= $won($amount['goods']) ?></b></div>
         <?php if ($confirmed): ?>
         <?php if (!(payment_review_user($user) && (int) $amount['shipping'] === 0)): // 심사용 계정은 운반비 0원 줄 숨김(12-03) ?>
-        <div><span>운반비</span><span><?= $won($amount['shipping']) ?></span></div>
+        <div class="me-row"><span>운반비</span><b><?= $won($amount['shipping']) ?></b></div>
         <?php endif; ?>
-        <?php if ($amount['discount'] > 0): ?><div><span>할인</span><span>-<?= $won($amount['discount']) ?></span></div><?php endif; ?>
-        <div><span>부가세</span><span><?= $won($amount['vat']) ?></span></div>
-        <div class="grand"><span>최종 결제 금액</span><span><?= $won($amount['final']) ?></span></div>
+        <?php if ($amount['discount'] > 0): ?><div class="me-row"><span>할인</span><b>-<?= $won($amount['discount']) ?></b></div><?php endif; ?>
+        <div class="me-row"><span>부가세 (10%)</span><b><?= $won($amount['vat']) ?></b></div>
+        <div class="me-fin"><span><?= $paid ? '결제 금액' : '최종 결제 금액' ?></span><span><?= $won($paid ? (int) $latest['amount'] : $amount['final']) ?></span></div>
         <?php else: ?>
         <p class="me-note">운반비와 최종 금액은 담당자 확인 후 안내해 드립니다.</p>
         <?php endif; ?>
-    </div>
-
-    <?php if ($payOn && ($status === 'SENT' || $direct || $latest)): ?>
-    <section class="me-pay" aria-labelledby="me-pay-h">
-        <h2 id="me-pay-h">결제<?php if ($isTest): ?><span class="me-test">(테스트 결제)</span><?php endif; ?></h2>
-        <?php if ($paid): ?>
-            <dl class="me-info">
-                <div><dt>결제 상태</dt><dd>결제 완료</dd></div>
-                <div><dt>결제 수단</dt><dd><?= e(payment_method_label($raw)) ?></dd></div>
-                <div><dt>결제 금액</dt><dd><?= $won((int) $latest['amount']) ?></dd></div>
-                <?php if (!empty($latest['paid_at'])): ?><div><dt>결제 일시</dt><dd><?= e(substr((string) $latest['paid_at'], 0, 16)) ?></dd></div><?php endif; ?>
-            </dl>
-        <?php elseif ($vbankWait): $va = $raw['virtualAccount'] ?? []; ?>
-            <dl class="me-info">
-                <div><dt>결제 상태</dt><dd>입금 대기</dd></div>
-                <div><dt>입금 은행</dt><dd><?= e(payment_bank_label((string) ($va['bank'] ?? ''))) ?></dd></div>
-                <div><dt>계좌번호</dt><dd><?= e((string) ($va['accountNumber'] ?? '')) ?></dd></div>
-                <?php if (!empty($va['remitteeName'])): ?><div><dt>예금주</dt><dd><?= e((string) $va['remitteeName']) ?></dd></div><?php endif; ?>
-                <div><dt>입금 금액</dt><dd><?= $won((int) $latest['amount']) ?></dd></div>
-                <?php if (!empty($va['expiredAt'])): ?><div><dt>입금 기한</dt><dd><?= e(date('Y-m-d H:i', strtotime((string) $va['expiredAt']) ?: time())) ?> 까지</dd></div><?php endif; ?>
-            </dl>
-            <p class="me-note">입금이 확인되면 결제 완료로 바뀝니다. 입금 기한이 지나면 다시 결제할 수 있습니다.</p>
-        <?php elseif ($canPay): ?>
-            <div class="me-methods" role="radiogroup" aria-label="결제 수단">
-                <?php $first = true; foreach (PAYMENT_METHODS as $k => $label): ?>
-                <label><input type="radio" name="pay-method" value="<?= e($k) ?>"<?= $first ? ' checked' : '' ?>> <?= e($label) ?></label>
-                <?php $first = false; endforeach; ?>
-            </div>
-            <button type="button" class="me-paybtn" id="me-paybtn">결제하기</button>
-            <p class="me-msg" id="me-msg" role="alert"></p>
-        <?php elseif (($status === 'SENT' || $direct) && !$amount['ok']): ?>
-            <p class="me-note">가격 문의 품목이 있어 온라인 결제를 할 수 없습니다. 담당자에게 문의해 주세요.</p>
-        <?php elseif ($latest && $latest['order_status'] === 'CANCELED'): ?>
-            <p class="me-note">결제가 취소되었습니다.</p>
+        <?php if ($canPay): ?>
+        <button type="button" class="me-paybtn" id="me-paybtn">결제하기</button>
+        <p class="me-msg" id="me-msg" role="alert"></p>
         <?php endif; ?>
     </section>
-    <?php endif; ?>
 </div>
 
 <?php if ($canPay): ?>

@@ -209,25 +209,80 @@ render_header('견적 요청');
 .btn-submit:hover{background:#333}
 .btn-submit:disabled{opacity:.4;cursor:not-allowed}
 
-/* 결과 */
-.result-box{padding:32px;border:1px solid #aed581;background:#f9fbe7;font-size:15px;text-align:center;line-height:1.8}
-.result-box a{color:var(--color-primary);margin-top:12px;display:inline-block}
+/* 결과 — 접수 완료 화면(디자인 시안 '견적 요청 접수 완료(After)', 12-03 마스터님 확정): 가운데 완료 안내 + 접수 내용 표 + 버튼 두 개 */
+.est-done{border-top:2px solid var(--color-text-primary);padding:48px 0 40px;text-align:center}
+.est-done h2{margin:16px 0 8px;font-size:24px;font-weight:700}
+.est-done p{margin:0;font-size:15px;color:#555;line-height:1.7}
+.est-done-h{font-size:16px;font-weight:700;margin:0 0 12px}
+.est-done-sum{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary)}
+.est-done-sum th{width:160px;background:#F5F5F5;padding:14px 18px;text-align:left;font-weight:600;border-bottom:1px solid var(--color-border);vertical-align:top}
+.est-done-sum td{padding:14px 18px;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.est-done-sum td.it{padding:6px 18px}
+.est-done-sum tr:hover td{background:transparent}   /* 전역 표 줄 강조(styles.css) 없음 — 시안 */
+.est-done-items{width:100%;border-collapse:collapse;font-size:14px}
+.est-done-items td{padding:8px 0;border-bottom:1px solid #EEEEEE}
+.est-done-items tr:last-child td{border-bottom:none}
+.est-done-items .nm{width:280px;padding-right:12px}
+.est-done-items .spec{color:#555}
+.est-done-items .qty{text-align:right;width:80px;white-space:nowrap}
+.est-done-amt{font-weight:700;color:var(--color-primary);font-size:15px}
+.est-done-vat{color:#555;font-size:13px;margin-left:6px}
+.est-done-note{margin-left:12px;color:#999;font-size:12px}
+.est-done-btns{display:flex;justify-content:center;gap:10px;margin-top:36px}
+.est-done-btns a{display:inline-flex;align-items:center;justify-content:center;min-width:200px;height:52px;font-size:15px;font-weight:600;text-decoration:none;box-sizing:border-box}
+.est-done-btns .b1{background:var(--color-primary);color:#fff;border:1px solid var(--color-primary)}
+.est-done-btns .b1:hover{opacity:.9;color:#fff}
+.est-done-btns .b2{background:#fff;color:var(--color-text-primary);border:1px solid #CCCCCC}
+.est-done-btns .b2:hover{border-color:var(--color-text-primary)}
+@media (max-width:600px){
+  .est-done{padding:36px 0 32px}
+  .est-done h2{font-size:20px}
+  .est-done-sum th{width:96px;padding:12px}
+  .est-done-sum td{padding:12px}
+  .est-done-sum td.it{padding:4px 12px}
+  .est-done-items tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm qty" "spec qty";padding:8px 0;border-bottom:1px solid #EEEEEE}
+  .est-done-items tr:last-child{border-bottom:none}
+  .est-done-items td{border:0;padding:0;width:auto}
+  .est-done-items .nm{grid-area:nm;width:auto;padding-right:0}
+  .est-done-items .spec{grid-area:spec;font-size:13px}
+  .est-done-items .qty{grid-area:qty;align-self:center;width:auto;padding-left:12px}
+  .est-done-note{display:block;margin:6px 0 0}
+  .est-done-btns a{flex:1;min-width:0}
+}
 .error-box{padding:12px 16px;border:1px solid #ef9a9a;background:#fff5f5;font-size:13px;color:#c62828;margin-top:12px}
 </style>
 
 <div class="est-wrap">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div id="est-head" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
         <div class="est-title">견적 요청</div>
         <button class="btn-print no-print" onclick="doPrint()">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             인쇄하기
         </button>
     </div>
-    <p class="est-sub">담당자가 확인 후 연락드립니다.</p>
+    <p class="est-sub" id="est-sub">담당자가 확인 후 연락드립니다.</p>
 
-    <div id="result-box" class="result-box" style="display:none">
-        견적 요청이 접수되었습니다.<span id="result-no"></span><br>담당자가 확인 후 영업일 기준 1~2일 내에 연락드립니다.<br>
-        <?php if ($user): ?><a href="/my-estimates.php">내 견적 보기</a> · <?php endif; ?><a href="/index.php">← 메인으로 돌아가기</a>
+    <div id="result-box" style="display:none">
+        <div class="est-done" role="status">
+            <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--color-primary)"><circle cx="12" cy="12" r="10"/><polyline points="7.5 12.5 10.5 15.5 16.5 9"/></svg>
+            <h2>견적 요청이 완료되었습니다.</h2>
+            <p>담당자가 확인 후 영업일 기준 1~2일 내에 연락드립니다.</p>
+        </div>
+        <div class="est-done-h">접수 내용</div>
+        <table class="est-done-sum">
+            <tbody>
+                <tr id="rd-no-row"><th scope="row">주문 번호</th><td id="rd-no"></td></tr>
+                <tr><th scope="row">접수일시</th><td id="rd-at"></td></tr>
+                <tr><th scope="row" id="rd-items-h">요청 품목</th><td class="it"><table class="est-done-items"><tbody id="rd-items"></tbody></table></td></tr>
+                <tr><th scope="row">예상 금액</th><td id="rd-amt"></td></tr>
+                <tr><th scope="row">희망 납품일</th><td id="rd-date"></td></tr>
+                <tr><th scope="row">납품지</th><td id="rd-addr"></td></tr>
+            </tbody>
+        </table>
+        <div class="est-done-btns">
+            <a class="b1" href="/my-estimates.php">견적 내역 보기</a>
+            <a class="b2" href="/">쇼핑 계속하기</a>
+        </div>
     </div>
 
     <form id="est-form" onsubmit="submitEst(event)">
@@ -265,7 +320,7 @@ render_header('견적 요청');
             <tbody id="items-body">
             <?php foreach ($cartItems as $item): ?>
             <?php $sp = parse_spec_field($item['spec'] ?? ''); ?>
-            <tr data-pid="<?= (int)$item['product_id'] ?>" data-price="<?= (int)$item['unit_price'] ?>" data-spec="<?= e($sp['spec']) ?>" data-synced="<?= (int)$item['quantity'] ?>">
+            <tr data-pid="<?= (int)$item['product_id'] ?>" data-price="<?= (int)$item['unit_price'] ?>" data-spec="<?= e($sp['spec']) ?>" data-unit="<?= e(unit_display_label($sp['unit'])) ?>" data-spec-show="<?= e($sp['spec'] !== '' ? $sp['spec'] : (str_contains((string) ($item['spec'] ?? ''), ':') ? '' : trim((string) ($item['spec'] ?? '')))) ?>" data-synced="<?= (int)$item['quantity'] ?>">
                 <td><?= e($item['name']) ?></td>
                 <td style="font-size:12px;color:#555"><?= e($sp['spec']) ?></td>
                 <td>
@@ -646,16 +701,41 @@ async function submitEst(e) {
         if (d.ok && DIRECT_PAY && d.estimate_id) {
             payNow(parseInt(d.estimate_id, 10), btn);
         } else if (d.ok) {
-            if (d.estimate_id) { document.getElementById('result-no').textContent = ' (접수 번호 ' + parseInt(d.estimate_id, 10) + ')'; }
+            showDone(d.estimate_id ? parseInt(d.estimate_id, 10) : 0, body);
             document.getElementById('est-form').style.display = 'none';
+            document.getElementById('est-sub').style.display = 'none';
+            document.getElementById('est-head').style.marginBottom = '16px';
             document.getElementById('result-box').style.display = 'block';
-            document.getElementById('result-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             failSubmit(d.error || '오류가 발생했습니다.');
         }
     } catch {
         failSubmit('네트워크 오류가 발생했습니다.');
     }
+}
+
+// 접수 완료 화면 채우기 — 신청한 품목·금액·납품 정보(화면 값 그대로, 표시 전용)
+function showDone(estimateId, body) {
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+    document.getElementById('rd-no-row').style.display = estimateId > 0 ? '' : 'none';
+    document.getElementById('rd-no').textContent = '#' + estimateId;
+    document.getElementById('rd-at').textContent = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const rows = itemRows();
+    document.getElementById('rd-items-h').textContent = `요청 품목 (${rows.length}건)`;
+    document.getElementById('rd-items').innerHTML = rows.map(row => {
+        const name = row.querySelector('td:first-child')?.textContent.trim() || '';
+        return `<tr><td class="nm">${esc(name)}</td><td class="spec">${esc(row.dataset.specShow || '')}</td><td class="qty">${rowQty(row).toLocaleString('ko-KR')}${esc(row.dataset.unit || '개')}</td></tr>`;
+    }).join('');
+    const finalText = (document.getElementById('final-display')?.textContent || '').trim();
+    const note = '<span class="est-done-note">운반비와 최종 금액은 담당자 확인 후 견적서로 안내드립니다.</span>';
+    document.getElementById('rd-amt').innerHTML = /\d/.test(finalText)
+        ? `<span class="est-done-amt">${esc(finalText)}</span><span class="est-done-vat">(VAT 포함)</span>${note}`
+        : `${esc(finalText || '담당자 문의')}${note}`;
+    const when = body.requested_delivery_at;   // 'YYYY-MM-DDTHH:MM:00' 또는 null
+    document.getElementById('rd-date').textContent = when ? when.slice(0, 16).replace('T', ' ') : '미정';
+    document.getElementById('rd-addr').textContent = body.site_address || '-';
 }
 
 // 심사용 계정 바로 결제 — 견적 접수 뒤 결제창(견적 상세와 같은 API). 창을 닫거나 실패하면 견적 상세로 가서 다시 결제
