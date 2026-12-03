@@ -198,13 +198,13 @@ render_header('견적 요청');
 .btn-submit-wrap{margin-top:28px}
 .me-pay{margin-top:28px;border:1px solid var(--color-border);background:#fff;padding:20px}
 .me-pay h2{font-size:16px;font-weight:700;margin:0 0 14px}
-.me-methods{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.me-methods label{display:flex;align-items:center;gap:6px;border:1px solid var(--color-border);padding:10px 14px;font-size:14px;cursor:pointer}
+.me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
-.me-paybtn{width:100%;max-width:360px;height:48px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .me-paybtn:disabled{background:#9aa0a6;cursor:default}
 .me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
-@media (max-width:640px){.me-paybtn{max-width:none}}
+@media (max-width:640px){.me-methods{grid-template-columns:1fr}}
 .btn-submit{width:100%;height:56px;background:#111;color:#fff;border:none;font-size:16px;font-family:var(--font);font-weight:700;cursor:pointer;letter-spacing:-0.3px}
 .btn-submit:hover{background:#333}
 .btn-submit:disabled{opacity:.4;cursor:not-allowed}

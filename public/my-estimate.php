@@ -71,12 +71,13 @@ render_header('견적 상세');
 .me-note{font-size:12px;color:var(--color-text-secondary);margin-top:10px}
 .me-pay{margin-top:28px;border:1px solid var(--color-border);background:#fff;padding:20px}
 .me-pay h2{font-size:16px;font-weight:700;margin:0 0 14px}
-.me-methods{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.me-methods label{display:flex;align-items:center;gap:6px;border:1px solid var(--color-border);padding:10px 14px;font-size:14px;cursor:pointer}
+.me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
-.me-paybtn{width:100%;max-width:360px;height:48px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .me-paybtn:disabled{background:#9aa0a6;cursor:default}
-.me-msg{margin-top:10px;font-size:13px;color:#c62828;min-height:18px}
+.me-msg{margin:10px 0 0;font-size:13px;color:#c62828}
+.me-msg:empty{display:none}
 .me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
 .me-info div{display:flex;gap:12px;padding:4px 0;font-size:14px}
 .me-info dt,.me-info .k{width:96px;flex-shrink:0;color:var(--color-text-secondary)}
@@ -86,7 +87,7 @@ render_header('견적 상세');
   .me-table th,.me-table td{padding:8px 4px;font-size:12px}
   .me-table td:first-child{word-break:break-all}
   .me-sum{max-width:none}
-  .me-paybtn{max-width:none}
+  .me-methods{grid-template-columns:1fr}
 }
 </style>
 
@@ -115,7 +116,9 @@ render_header('견적 상세');
     <div class="me-sum">
         <div><span>상품 금액</span><span><?= $won($amount['goods']) ?></span></div>
         <?php if ($confirmed): ?>
+        <?php if (!(payment_review_user($user) && (int) $amount['shipping'] === 0)): // 심사용 계정은 운반비 0원 줄 숨김(12-03) ?>
         <div><span>운반비</span><span><?= $won($amount['shipping']) ?></span></div>
+        <?php endif; ?>
         <?php if ($amount['discount'] > 0): ?><div><span>할인</span><span>-<?= $won($amount['discount']) ?></span></div><?php endif; ?>
         <div><span>부가세</span><span><?= $won($amount['vat']) ?></span></div>
         <div class="grand"><span>최종 결제 금액</span><span><?= $won($amount['final']) ?></span></div>
