@@ -126,7 +126,7 @@ render_admin_header('주문관리', 'orders');
         <?php if ($orders): ?>
         <?php foreach ($orders as $o): ?>
             <tr>
-                <td style="font-family:monospace;font-size:12px;color:#888">#<?= str_pad($o['id'], 5, '0', STR_PAD_LEFT) ?></td>
+                <td style="font-family:monospace;font-size:12px;color:#888">#<?= str_pad((string)$o['id'], 5, '0', STR_PAD_LEFT) ?></td>
                 <td style="font-weight:600"><?= $h($o['customer_name']) ?></td>
                 <td style="font-size:12px"><?= $h($o['phone']) ?></td>
                 <td style="text-align:center">

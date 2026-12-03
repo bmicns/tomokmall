@@ -52,6 +52,10 @@ render_admin_header('견적 관리', 'estimates');
 .filter-bar button{height:36px;padding:0 16px;background:#f0f2f5;border:1px solid #e8eaed;border-radius:6px;font-size:13px;cursor:pointer;font-weight:600}
 .filter-bar button:hover{background:#e4e6ea}
 .count-info{font-size:13px;color:#888;margin-left:auto}
+/* 행 전체를 눌러 견적 상세로(12-03 — 맨 오른쪽 '보기' 칸 대신). 키보드는 고객명 링크로 */
+.row-link{cursor:pointer}
+.row-link a.row-main{color:inherit;text-decoration:none}
+.row-link a.row-main:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
 </style>
 
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
@@ -86,15 +90,15 @@ render_admin_header('견적 관리', 'estimates');
         <thead>
             <tr>
                 <th>#</th><th>고객명</th><th>회사</th><th>연락처</th><th>담당직원</th>
-                <th>상태</th><th>접수일</th><th>관리</th>
+                <th>상태</th><th>접수일</th>
             </tr>
         </thead>
         <tbody>
         <?php if ($estimates): ?>
         <?php foreach ($estimates as $e): ?>
-            <tr>
+            <tr class="row-link" data-href="/staff/estimate-detail.php?id=<?= (int)$e['id'] ?>">
                 <td style="color:#888;font-size:12px">#<?= (int)$e['id'] ?></td>
-                <td style="font-weight:600"><?= $h($e['customer_name']) ?></td>
+                <td style="font-weight:600"><a class="row-main" href="/staff/estimate-detail.php?id=<?= (int)$e['id'] ?>"><?= $h($e['customer_name']) ?: '(이름 없음)' ?></a></td>
                 <td><?= $h($e['company_name']) ?></td>
                 <td><?= $h($e['phone']) ?></td>
                 <td style="font-size:12px;color:#888"><?= $h($e['staff_name'] ?? '미배정') ?></td>
@@ -104,13 +108,10 @@ render_admin_header('견적 관리', 'estimates');
                     </span>
                 </td>
                 <td style="font-size:12px;color:#888;white-space:nowrap"><?= substr($h($e['created_at']),0,10) ?></td>
-                <td>
-                    <a href="/staff/estimate-detail.php?id=<?= (int)$e['id'] ?>" class="btn-sm btn-sm-edit">보기</a>
-                </td>
             </tr>
         <?php endforeach; ?>
         <?php else: ?>
-            <tr><td colspan="8" style="text-align:center;padding:32px;color:#aaa">견적 요청이 없습니다.</td></tr>
+            <tr><td colspan="7" style="text-align:center;padding:32px;color:#aaa">견적 요청이 없습니다.</td></tr>
         <?php endif; ?>
         </tbody>
     </table>
@@ -127,4 +128,14 @@ render_admin_header('견적 관리', 'estimates');
 </div>
 <?php endif; ?>
 
+<script>
+// 행 아무 곳이나 누르면 견적 상세로. 글자를 드래그해 고르는 중이거나 링크·Ctrl/⌘ 클릭은 브라우저 기본 동작
+document.querySelectorAll('.row-link').forEach(function (tr) {
+    tr.addEventListener('click', function (ev) {
+        if (ev.target.closest('a') || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+        if (String(window.getSelection && window.getSelection()) !== '') return;
+        location.href = tr.dataset.href;
+    });
+});
+</script>
 <?php render_admin_footer(); ?>
