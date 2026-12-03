@@ -75,7 +75,7 @@ render_header('견적 상세');
 .me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
 .me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
-.me-paybtn:disabled{background:#9aa0a6;cursor:default}
+.me-paybtn:disabled{cursor:default}   /* 누른 뒤에도 모양·글자 그대로(중복 클릭만 막음, 12-03) */
 .me-msg{margin:10px 0 0;font-size:13px;color:#c62828}
 .me-msg:empty{display:none}
 .me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
@@ -153,7 +153,7 @@ render_header('견적 상세');
                 <label><input type="radio" name="pay-method" value="<?= e($k) ?>"<?= $first ? ' checked' : '' ?>> <?= e($label) ?></label>
                 <?php $first = false; endforeach; ?>
             </div>
-            <button type="button" class="me-paybtn" id="me-paybtn"><?= $won($amount['final']) ?> 결제하기</button>
+            <button type="button" class="me-paybtn" id="me-paybtn">결제하기</button>
             <p class="me-msg" id="me-msg" role="alert"></p>
         <?php elseif (($status === 'SENT' || $direct) && !$amount['ok']): ?>
             <p class="me-note">가격 문의 품목이 있어 온라인 결제를 할 수 없습니다. 담당자에게 문의해 주세요.</p>
@@ -181,7 +181,7 @@ render_header('견적 상세');
     var sel = document.querySelector('input[name="pay-method"]:checked');
     if (!sel) { done('결제 수단을 선택해 주세요.'); return; }
     if (!window.PortOne) { done('결제창을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
-    btn.disabled = true; btn.textContent = '결제창을 여는 중…'; msg.textContent = '';
+    btn.disabled = true; msg.textContent = '';
     post('/api/payment/prepare.php', { estimate_id: estimateId, method: sel.value })
       .then(function (prep) {
         if (!prep || !prep.ok) { throw new Error((prep && prep.error) || ''); }
@@ -189,7 +189,6 @@ render_header('견적 상세');
           if (!res || res.code !== undefined) {   // 고객이 창을 닫거나 실패
             throw new Error((res && res.message) ? '결제가 완료되지 않았습니다. (' + res.message + ')' : '결제가 완료되지 않았습니다.');
           }
-          btn.textContent = '결제 확인 중…';
           return post('/api/payment/complete.php', { paymentId: res.paymentId || prep.request.paymentId });
         });
       })

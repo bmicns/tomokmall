@@ -202,7 +202,7 @@ render_header('견적 요청');
 .me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
 .me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
-.me-paybtn:disabled{background:#9aa0a6;cursor:default}
+.me-paybtn:disabled{cursor:default}   /* 누른 뒤에도 모양·글자 그대로(중복 클릭만 막음, 12-03) */
 .me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
 @media (max-width:640px){.me-methods{grid-template-columns:1fr}}
 .btn-submit{width:100%;height:56px;background:#111;color:#fff;border:none;font-size:16px;font-family:var(--font);font-weight:700;cursor:pointer;letter-spacing:-0.3px}
@@ -605,7 +605,7 @@ async function submitEst(e) {
     };
 
     btn.disabled = true;
-    btn.textContent = '수량 확인 중...';
+    if (!DIRECT_PAY) btn.textContent = '수량 확인 중...';
 
     // 화면 수량 = 저장 수량 보장 (서버도 items 와 세션 품목을 다시 대조한다)
     const synced = await ensureQtySynced();
@@ -634,7 +634,7 @@ async function submitEst(e) {
         sid: ''
     };
 
-    btn.textContent = '접수 중...';
+    if (!DIRECT_PAY) btn.textContent = '접수 중...';
 
     try {
         const r = await fetch('/quote.php', {
@@ -663,14 +663,12 @@ async function payNow(estimateId, btn) {
     const post = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
     const sel = document.querySelector('input[name="pay-method"]:checked');
     const detail = '/my-estimate.php?id=' + estimateId;
-    btn.textContent = '결제창을 여는 중…';
     try {
         if (!window.PortOne) throw new Error('');
         const prep = await post('/api/payment/prepare.php', { estimate_id: estimateId, method: sel ? sel.value : 'CARD' });
         if (!prep || !prep.ok) throw new Error('');
         const res = await PortOne.requestPayment(prep.request);
         if (!res || res.code !== undefined) throw new Error('');
-        btn.textContent = '결제 확인 중…';
         const fin = await post('/api/payment/complete.php', { paymentId: res.paymentId || prep.request.paymentId });
         location.href = detail + (fin && fin.ok ? '&paid=1' : '');
     } catch {
