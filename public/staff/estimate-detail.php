@@ -354,14 +354,15 @@ async function saveEstimate() {
     if (data && data.ok) {
         showToast('저장되었습니다.');
         recalcTotal();
-    } else {
-        alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+        return true;
     }
+    alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+    return false;
 }
 
 async function sendEstimate() {
     if (!confirm('견적서를 발송 처리하시겠습니까?\n발송 후에는 수정이 불가합니다.')) return;
-    await saveEstimate();
+    if (!(await saveEstimate())) return;   // 저장이 안 되면 발송하지 않음(수정 단가·운임·할인이 빠진 채 발송 방지)
     const res = await fetch('/api/staff/estimates.php', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
@@ -421,7 +422,7 @@ function recalcTotal() {
         const price   = adjInp && adjInp.value !== '' ? parseInt(adjInp.value)||0 : parseInt(reqText)||0;
         subtotal += price * qty;
         const lnEl = row.querySelector('.line-total');
-        if (lnEl) lnEl.textContent = price.toLocaleString() + '원';
+        if (lnEl) lnEl.textContent = (price * qty).toLocaleString() + '원';
     });
     const sf = parseInt(document.getElementById('shipping-fee')?.value) || 0;
     const da = parseInt(document.getElementById('discount-amt')?.value) || 0;

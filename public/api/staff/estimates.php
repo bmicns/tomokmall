@@ -70,8 +70,9 @@ if ($method === 'POST') {
     if ($action === 'save') {
         db()->beginTransaction();
         try {
-            // 담당직원 자동 배정 + 상태 WORKING으로
-            $newStatus = $est['status'] === 'REQUESTED' ? 'WORKING' : $est['status'];
+            // 담당직원 자동 배정. 상태는 그대로 둔다 — 운영 estimates.status ENUM 에 'WORKING' 이 없어
+            // 바꾸면 저장 전체가 실패한다(2026-12-03 확인). ENUM 추가는 가격 칸이 있는 표의 기존 칸 변경이라 하지 않음(P0-4-2).
+            $newStatus = $est['status'];
             $staffMemo = substr(trim($body['staff_memo'] ?? ''), 0, 1000);
             $shippingFee = max(0, (int)($body['shipping_fee'] ?? 0));
             $discountAmt = max(0, (int)($body['discount_amt'] ?? 0));
