@@ -713,6 +713,19 @@ function payment_admin_cancel(string $paymentId, string $reason, array $admin): 
     return ['ok' => true];
 }
 
+/** 화면 표시용 은행 이름(포트원 은행 코드 → 한글, 모르는 코드는 그대로) */
+function payment_bank_label(string $code): string
+{
+    return [
+        'KOOKMIN' => 'KB국민은행', 'SHINHAN' => '신한은행', 'WOORI' => '우리은행', 'HANA' => '하나은행',
+        'NONGHYUP' => 'NH농협은행', 'LOCAL_NONGHYUP' => '지역농축협', 'INDUSTRIAL' => 'IBK기업은행',
+        'KAKAO' => '카카오뱅크', 'TOSS' => '토스뱅크', 'K_BANK' => '케이뱅크', 'SC_FIRST' => 'SC제일은행',
+        'CITI' => '한국씨티은행', 'POST' => '우체국', 'SAEMAUL' => '새마을금고', 'SHINHYUP' => '신협',
+        'SUHYUP' => 'Sh수협은행', 'BUSAN' => '부산은행', 'DAEGU' => 'iM뱅크', 'GWANGJU' => '광주은행',
+        'JEONBUK' => '전북은행', 'KYONGNAM' => '경남은행', 'JEJU' => '제주은행', 'KOREA_DEVELOPMENT' => 'KDB산업은행',
+    ][$code] ?? $code;
+}
+
 /** 화면 표시용 결제 수단 이름(raw.method 또는 준비 때 고른 수단) */
 function payment_method_label(array $raw): string
 {

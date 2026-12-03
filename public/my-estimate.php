@@ -136,7 +136,7 @@ render_header('견적 상세');
         <?php elseif ($vbankWait): $va = $raw['virtualAccount'] ?? []; ?>
             <dl class="me-info">
                 <div><dt>결제 상태</dt><dd>입금 대기</dd></div>
-                <div><dt>입금 은행</dt><dd><?= e((string) ($va['bank'] ?? '')) ?></dd></div>
+                <div><dt>입금 은행</dt><dd><?= e(payment_bank_label((string) ($va['bank'] ?? ''))) ?></dd></div>
                 <div><dt>계좌번호</dt><dd><?= e((string) ($va['accountNumber'] ?? '')) ?></dd></div>
                 <?php if (!empty($va['remitteeName'])): ?><div><dt>예금주</dt><dd><?= e((string) $va['remitteeName']) ?></dd></div><?php endif; ?>
                 <div><dt>입금 금액</dt><dd><?= $won((int) $latest['amount']) ?></dd></div>
