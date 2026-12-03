@@ -34,7 +34,8 @@ if (!$data || (int) ($data['estimate']['user_id'] ?? 0) !== (int) $user['id']) {
 $est    = $data['estimate'];
 $amount = $data['amount'];
 $status = (string) $est['status'];
-$confirmed = in_array($status, ['SENT', 'APPROVED'], true);   // 담당자가 운임·할인을 확정한 견적
+$direct    = payment_review_user($user) && $status === 'REQUESTED';   // 결제사 심사용 계정 — 발송 전 견적도 바로 결제(12-03)
+$confirmed = in_array($status, ['SENT', 'APPROVED'], true) || $direct;   // 담당자가 운임·할인을 확정한 견적
 $sLabels = ['REQUESTED' => '접수됨', 'WORKING' => '작성중', 'SENT' => '견적 도착', 'APPROVED' => '완료', 'EXPIRED' => '기간 만료', 'CANCELED' => '취소'];
 
 $payOn   = payment_visible($user);
@@ -47,7 +48,7 @@ try {
 $raw      = $latest['raw'] ?? [];
 $paid     = $latest && $latest['order_status'] !== 'CANCELED' && $latest['payment_status'] === 'DONE';
 $vbankWait = $latest && $latest['order_status'] === 'PENDING' && ($raw['status'] ?? '') === 'VIRTUAL_ACCOUNT_ISSUED';
-$canPay  = $payOn && $status === 'SENT' && !$paid && !$vbankWait && $amount['ok'];
+$canPay  = $payOn && ($status === 'SENT' || $direct) && !$paid && !$vbankWait && $amount['ok'];
 $isTest  = payment_config()['mode'] === 'test';
 $won     = static fn(int $v): string => number_format($v) . '원';
 
@@ -123,7 +124,7 @@ render_header('견적 상세');
         <?php endif; ?>
     </div>
 
-    <?php if ($payOn && ($status === 'SENT' || $latest)): ?>
+    <?php if ($payOn && ($status === 'SENT' || $direct || $latest)): ?>
     <section class="me-pay" aria-labelledby="me-pay-h">
         <h2 id="me-pay-h">결제<?php if ($isTest): ?><span class="me-test">(테스트 결제)</span><?php endif; ?></h2>
         <?php if ($paid): ?>
@@ -151,7 +152,7 @@ render_header('견적 상세');
             </div>
             <button type="button" class="me-paybtn" id="me-paybtn"><?= $won($amount['final']) ?> 결제하기</button>
             <p class="me-msg" id="me-msg" role="alert"></p>
-        <?php elseif ($status === 'SENT' && !$amount['ok']): ?>
+        <?php elseif (($status === 'SENT' || $direct) && !$amount['ok']): ?>
             <p class="me-note">가격 문의 품목이 있어 온라인 결제를 할 수 없습니다. 담당자에게 문의해 주세요.</p>
         <?php elseif ($latest && $latest['order_status'] === 'CANCELED'): ?>
             <p class="me-note">결제가 취소되었습니다.</p>
