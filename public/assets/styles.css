@@ -1655,7 +1655,7 @@ body:has(.product-table.pt-has-desc) :is(main, .header-inner, .footer-inner) { m
 .wd-home-btn{margin-top:12px;background:var(--color-primary);color:#fff}
 .wd-home-btn:hover{color:#fff}
 .ord-list{display:flex;flex-direction:column;gap:8px}
-.ord-card{border:1px solid var(--color-border);padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ord-card{border:1px solid var(--color-border);padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:inherit;text-decoration:none}
 .ord-id{font-size:11px;color:#aaa;font-family:monospace;width:64px;flex-shrink:0}
 .ord-info{flex:1;min-width:0}
 .ord-date{font-size:13px;font-weight:600}

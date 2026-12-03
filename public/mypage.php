@@ -150,7 +150,8 @@ render_header('마이페이지');
             $label = $sLabels[$o['status']] ?? $o['status'];
             $total = (int)$o['total_amount'];
         ?>
-        <div class="ord-card">
+        <?php // 카드 전체 = 견적 상세(결제) 링크 — '요청된 견적' 목록(my-estimates.php)과 같은 방식, 호버 테두리 없음(12-03) ?>
+        <a class="ord-card" href="/my-estimate.php?id=<?= (int)$o['id'] ?>">
             <div class="ord-id">#<?= str_pad((string)$o['id'],5,'0',STR_PAD_LEFT) ?></div>
             <div class="ord-info">
                 <div class="ord-date"><?= e(substr($o['created_at'],0,10)) ?> 접수</div>
@@ -158,7 +159,7 @@ render_header('마이페이지');
             </div>
             <div class="ord-amount"><?= $total>0 ? number_format($total).'원' : '담당자 문의' ?></div>
             <div><span class="<?= $badge ?>"><?= $label ?></span></div>
-        </div>
+        </a>
         <?php endforeach; ?>
         </div>
         <?php else: ?>
