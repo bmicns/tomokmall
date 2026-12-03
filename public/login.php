@@ -8,10 +8,10 @@ require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 
 if (is_logged_in()) {
-    redirect($_GET['redirect'] ?? '/estimate-quick.php');
+    redirect($_GET['redirect'] ?? '/');
 }
 
-$redirect = e($_GET['redirect'] ?? '/estimate-quick.php');
+$redirect = e($_GET['redirect'] ?? '/');
 ?>
 <!DOCTYPE html>
 <html lang="ko">

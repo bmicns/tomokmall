@@ -295,7 +295,7 @@ async function openSiteDetail(siteId, siteName) {
         if (!d.orders.length) {
             ordWrap.innerHTML = '<div class="mp-empty">연결된 견적이 없습니다.</div>';
         } else {
-            const sLabels = {REQUESTED:'접수됨',WORKING:'작성중',SENT:'발송됨',APPROVED:'완료',CANCELED:'취소',DELIVERED:'납품완료'};
+            const sLabels = {REQUESTED:'접수됨',WORKING:'작성중',SENT:'견적 도착',APPROVED:'완료',CANCELED:'취소',DELIVERED:'납품완료'};
             ordWrap.innerHTML = '<div class="ord-list">' + d.orders.map(function(o) {
                 const total = parseInt(o.total_amount);
                 return '<div class="ord-card">'
@@ -362,24 +362,6 @@ async function unlinkOrder(siteId, estimateId) {
         if (d && d.ok) openSiteDetail(siteId, document.getElementById('site-detail-name').textContent);
         else alert((d && d.error) || '해제에 실패했습니다.');
     } catch { alert('네트워크 오류가 발생했습니다.'); }
-}
-
-// ── 재주문 ────────────────────────────────────────────────
-async function reorder(estimateId) {
-    const btn = event.target;
-    const orig = btn.textContent;
-    btn.disabled = true; btn.textContent = '처리 중...';
-    try {
-        const r = await fetch('/api/estimate/reorder.php', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({estimate_id: estimateId})
-        });
-        // 오류도 200 + ok:false 로 온다(닷홈 4xx 본문 교체 회피). 본문이 JSON 이 아니면 일반 문구
-        const d = await r.json().catch(() => null);
-        if (d && d.ok) { location.href = '/estimate-quick.php'; }
-        else { alert((d && d.error) || '재주문에 실패했습니다.'); btn.disabled = false; btn.textContent = orig; }
-    } catch { alert('네트워크 오류가 발생했습니다.'); btn.disabled = false; btn.textContent = orig; }
 }
 
 // ── 공통 유틸 ─────────────────────────────────────────────

@@ -8,7 +8,7 @@ declare(strict_types=1);
  * 금지: UI 렌더링, 데이터 변경(INSERT/UPDATE/DELETE), 세션 쓰기
  *
  * 제공 함수:
- *  corp_home_category_tree()  — 대분류(GNB 5개)·하위 카테고리 트리 (estimate-quick.php 와 같은 규칙)
+ *  corp_home_category_tree()  — 대분류(GNB 5개)·하위 카테고리 트리
  *  corp_home_regulars()       — 단골품목(favorite_products) + 매입횟수·최근 매입일 (본인 데이터만)
  *  corp_home_history()        — 이전 견적서 목록 (본인 데이터만)
  *  corp_home_unit_price()     — 기업회원 견적 단가 (quick-items.php 와 같은 규칙)
@@ -17,7 +17,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/cart.php';   // display_unit_price — 단골품목 화면 표시 가격(판매가·기업회원가)
 
-/** GNB 대분류 id (layout.php GNB·estimate-quick.php 와 동일) */
+/** GNB 대분류 id (layout.php GNB 와 동일) */
 const CORP_HOME_ROOT_IDS = CATALOG_ROOT_IDS;   // 재질 대분류 6개(app/bootstrap.php, 2026-11-16 '기타' 추가)
 
 /** 매입으로 보는 견적 상태: 완료(APPROVED)·납품완료(DELIVERED) */

@@ -177,7 +177,17 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
             </div>
             <div>
                 <div style="font-size:11px;color:#888;margin-bottom:3px">희망 납품일</div>
-                <div style="font-size:13px;font-weight:600"><?= $h($estimate['requested_date'] ?? '-') ?></div>
+                <div style="font-size:13px;font-weight:600"><?php
+                    // 희망 납품일: 견적 요청 화면은 requested_delivery_at(일시)에 저장(app/estimate.php). requested_date 는 옛 칸(읽기만)
+                    $reqAt = (string) ($estimate['requested_delivery_at'] ?? '');
+                    if ($reqAt !== '') {
+                        $reqTs   = strtotime($reqAt);
+                        $reqShow = $reqTs ? date(date('H:i', $reqTs) === '00:00' ? 'Y-m-d' : 'Y-m-d H:i', $reqTs) : $reqAt;
+                    } else {
+                        $reqShow = (string) ($estimate['requested_date'] ?? '') ?: '미정';
+                    }
+                    echo $h($reqShow);
+                ?></div>
             </div>
             <?php if ($estimate['memo']): ?>
             <div style="grid-column:span 2">

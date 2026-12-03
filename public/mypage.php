@@ -15,7 +15,7 @@ $uid    = (int) $user['id'];
 $pdo    = db();
 $isCorp = in_array($user['role'], ['corporate', 'staff', 'admin'], true);
 
-$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
+$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
 $sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','CANCELED'=>'badge-off','DELIVERED'=>'badge-done'];
 
 // 이전주문 목록
@@ -150,7 +150,8 @@ render_header('마이페이지');
             $label = $sLabels[$o['status']] ?? $o['status'];
             $total = (int)$o['total_amount'];
         ?>
-        <div class="ord-card">
+        <?php // 카드 전체 = 견적 상세(결제) 링크 — '요청된 견적' 목록(my-estimates.php)과 같은 방식, 호버 테두리 없음(12-03) ?>
+        <a class="ord-card" href="/my-estimate.php?id=<?= (int)$o['id'] ?>">
             <div class="ord-id">#<?= str_pad((string)$o['id'],5,'0',STR_PAD_LEFT) ?></div>
             <div class="ord-info">
                 <div class="ord-date"><?= e(substr($o['created_at'],0,10)) ?> 접수</div>
@@ -158,10 +159,7 @@ render_header('마이페이지');
             </div>
             <div class="ord-amount"><?= $total>0 ? number_format($total).'원' : '담당자 문의' ?></div>
             <div><span class="<?= $badge ?>"><?= $label ?></span></div>
-            <?php if ($isCorp): ?>
-            <button class="ord-reorder-btn" onclick="reorder(<?= (int)$o['id'] ?>)">재주문</button>
-            <?php endif; ?>
-        </div>
+        </a>
         <?php endforeach; ?>
         </div>
         <?php else: ?>
@@ -220,14 +218,11 @@ render_header('마이페이지');
     <!-- ③ 자주찾는 품목 -->
     <div id="tab-favorites" class="mp-tab-content" style="<?= $activeTab!=='favorites'?'display:none':'' ?>">
         <h1 class="mp-ptitle">자주찾는 품목</h1>
-        <?php // 관심상품(제목은 위 '자주찾는 품목' 하나만 — 11-30): 로그인 회원 공통(개인·기업). 즉시견적은 기업회원 전용 기능이라 링크만 기업회원에게 노출 ?>
+        <?php // 관심상품(제목은 위 '자주찾는 품목' 하나만 — 11-30): 로그인 회원 공통(개인·기업). '즉시견적 바로가기' 버튼은 12-03 제거 ?>
         <div class="fav-head">
             <span class="fav-total">총 <strong id="fav-total">0</strong>개</span>
         </div>
         <div id="fav-list-wrap"><div class="mp-empty">불러오는 중...</div></div>
-        <?php if ($isCorp): ?>
-        <a href="/estimate-quick.php" class="btn-to-quick">즉시견적 바로가기 →</a>
-        <?php endif; ?>
     </div>
 
     <?php if ($canWithdraw): ?>

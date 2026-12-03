@@ -8,7 +8,7 @@ require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 
 if (is_logged_in()) {
-    redirect('/estimate-quick.php');
+    redirect('/');
 }
 ?>
 <!DOCTYPE html>

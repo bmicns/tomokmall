@@ -235,11 +235,9 @@ ok('마이페이지: 카테고리 탭 4개(아이콘·role=tab) + 자주찾는 �
     substr_count($html, 'role="tab"') === 4 && strpos($html, 'mp-tab-favorites active') !== false
     && substr_count($html, 'class="mp-tab-ico"') === 4 && strpos($html, 'id="fav-total"') !== false);
 [, , $html] = http('GET', "{$base}/mypage.php?tab=favorites", null, $jCorp);
-ok('기업회원 마이페이지: 목록 + 즉시견적 링크 유지', strpos($html, 'id="fav-list-wrap"') !== false && strpos($html, 'btn-to-quick') !== false);
-[, , $html] = http('GET', "{$base}/estimate-quick.php", null, $jCust);
-ok('즉시견적 화면은 여전히 기업회원 전용(개인회원에게 단골품목 영역 없음)', strpos($html, 'id="fav-list"') === false);
-[, , $html] = http('GET', "{$base}/estimate-quick.php", null, $jCorp);
-ok('기업회원 즉시견적 단골품목 영역 유지', strpos($html, 'id="fav-list"') !== false);
+ok('기업회원 마이페이지: 목록 있음 + 즉시견적 바로가기 버튼 없음(12-03 제거)', strpos($html, 'id="fav-list-wrap"') !== false && strpos($html, 'btn-to-quick') === false);
+[$st] = http('GET', "{$base}/estimate-quick.php", null, $jCorp);
+ok('예전 즉시견적 화면 제거(12-03) — 404', $st === 404);
 [$st, $d] = http('POST', "{$base}/api/estimate/quick-items.php", ['action' => 'list'], $jCust);
 ok('즉시견적 API 권한 그대로(개인회원 403)', $st === 403);
 

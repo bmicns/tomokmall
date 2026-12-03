@@ -35,7 +35,7 @@ $est    = $data['estimate'];
 $amount = $data['amount'];
 $status = (string) $est['status'];
 $confirmed = in_array($status, ['SENT', 'APPROVED'], true);   // 담당자가 운임·할인을 확정한 견적
-$sLabels = ['REQUESTED' => '접수됨', 'WORKING' => '작성중', 'SENT' => '발송됨', 'APPROVED' => '완료', 'EXPIRED' => '기간 만료', 'CANCELED' => '취소'];
+$sLabels = ['REQUESTED' => '접수됨', 'WORKING' => '작성중', 'SENT' => '견적 도착', 'APPROVED' => '완료', 'EXPIRED' => '기간 만료', 'CANCELED' => '취소'];
 
 $payOn   = payment_visible($user);
 $latest  = null;

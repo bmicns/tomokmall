@@ -13,7 +13,7 @@ $user = current_user();
 $uid  = (int) $user['id'];
 $pdo  = db();
 
-$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','CANCELED'=>'취소'];
+$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','CANCELED'=>'취소'];
 $sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','CANCELED'=>'badge-off'];
 
 // 내 견적 목록 (품목 수 포함)
@@ -50,7 +50,6 @@ render_header('요청된 견적');
 .my-sub{font-size:13px;color:var(--color-text-secondary);margin-bottom:28px}
 .est-list{display:flex;flex-direction:column;gap:10px;}
 .est-card{border:1px solid var(--color-border);background:#fff;padding:16px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:inherit;text-decoration:none;}
-.est-card:hover{border-color:var(--color-primary);}
 .est-card-id{font-size:11px;color:#aaa;font-family:monospace;flex-shrink:0;width:70px;}
 .est-card-info{flex:1;min-width:0;}
 .est-card-date{font-size:13px;font-weight:600;color:var(--color-text-primary);}
@@ -100,7 +99,7 @@ render_header('요청된 견적');
     <?php else: ?>
     <div class="empty-box">
         아직 접수된 견적이 없습니다.<br>
-        <a href="/estimate-quick.php" class="btn-new">즉시견적 신청하기</a>
+        <a href="/" class="btn-new">상품 보러 가기</a>
     </div>
     <?php endif; ?>
 </div>

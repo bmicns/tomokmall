@@ -10,7 +10,7 @@ require_once __DIR__ . '/../app/cart.php';
 require_once __DIR__ . '/../app/quote_draft.php';   // AI 상담에서 들은 배송 지역(시·도) 미리 선택 — 2026-11-23 A8
 require __DIR__ . '/../app/layout.php';
 
-// 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 주소로 바로 들어와도 로그인 화면으로(estimate-quick.php 와 같은 방식)
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 주소로 바로 들어와도 로그인 화면으로(예전 즉시견적 화면과 같은 방식)
 if (!current_user()) {
     redirect('/login.php?redirect=' . urlencode('/estimate.php'));
 }
