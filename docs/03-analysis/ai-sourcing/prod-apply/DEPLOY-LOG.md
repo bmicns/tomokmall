@@ -122,3 +122,4 @@ SELECT reviewer, reviewed_at, COUNT(*) AS n FROM rag_documents WHERE author = '�
 | 2026-12-03 | 코드 | 결제 전액 취소 → 결제로 완료된 견적도 취소 — 원격 관리 `G261203-DUKTM`(app/payment.php) | main `4303e4b` | files diff 같음. 테스트 결제: 카드 1,271원 결제·취소(견적 #2), 가상계좌 1,355원 발급(견적 #1, 입금 대기) | 적용 |
 | 2026-12-03 | 코드 | 이니시스 심사: 결제 칸 일반·기업회원 공개(FEATURE_PAYMENT='all'), 심사용 계정(.env PAYMENT_EXTRA_USER_IDS — 마스터님 추가)은 접수됨 견적 바로 결제 — 원격 관리 `G261203-UYK5C`(app/features.php·app/payment.php·public/my-estimate.php) | main `d39b68c` | files diff 3개 같음, HTTP / 200 | 적용 |
 | 2026-12-03 | 주문·견적 번호 표기 #00001 → #1(마이페이지 이전주문·현장 연결, 요청된 견적, 견적 상세, 관리자 주문관리·대시보드) | main `fe33cae`(사용자 승인 12-03) — 원격 관리 파일 배포 승인 G261203-LT5ZQ(작업 #3060, 6개 교체). 배포 후 서버 = 커밋 6개 same, HTTP / 200 | 성공 |
+| 2026-12-03 | 코드 | 이니시스 심사: 심사용 계정은 견적 요청 화면에서 '담당자에게 신청하기' 대신 결제 칸(접수 → 바로 결제창) — 원격 관리 `G261203-2DT79`(public/estimate.php) | main `bf02e00` | files diff 같음, HTTP / 200·estimate.php 302(로그인) | 적용 |
