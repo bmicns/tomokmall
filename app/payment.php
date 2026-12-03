@@ -261,27 +261,40 @@ function payment_webhook_verify(string $secret, string $id, string $timestamp, s
 function portone_api(string $method, string $path, ?array $json = null): array
 {
     $cfg = payment_config();
-    $ch  = curl_init($cfg['api_base'] . $path);
     $headers = ['Authorization: PortOne ' . $cfg['api_secret'], 'Accept: application/json'];
     $opts = [
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_TIMEOUT        => 15,
+        // 운영(닷홈)에서 주소 찾기(DNS)가 간혹 5초 넘게 멈춤(12-03 결제창 열기 실패가 번갈아 남) — IPv4 주소만 찾게 해 지연을 줄임
+        CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
     ];
     if ($json !== null) {
         $headers[] = 'Content-Type: application/json';
         $opts[CURLOPT_POSTFIELDS] = json_encode($json, JSON_UNESCAPED_UNICODE);
     }
     $opts[CURLOPT_HTTPHEADER] = $headers;
-    curl_setopt_array($ch, $opts);
-    $raw    = curl_exec($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    $err    = curl_errno($ch);
-    curl_close($ch);
+
+    // 연결 전 실패(요청이 포트원에 가지 않음)는 한 번 다시 시도한다. 요청이 간 뒤의 실패는 다시 보내지 않음(취소 등 중복 방지)
+    for ($try = 1; ; $try++) {
+        $ch = curl_init($cfg['api_base'] . $path);
+        curl_setopt_array($ch, $opts);
+        $raw    = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $err    = curl_errno($ch);
+        $sent   = (int) curl_getinfo($ch, CURLINFO_REQUEST_SIZE) > 0;
+        $dns    = round((float) curl_getinfo($ch, CURLINFO_NAMELOOKUP_TIME), 2);
+        curl_close($ch);
+        if ($err !== 0 && $status === 0 && !$sent && $try < 2) {
+            payment_log('api_retry', ['path' => preg_replace('~/payments/[^/]+~', '/payments/*', $path), 'curl' => $err, 'dns' => $dns]);
+            continue;
+        }
+        break;
+    }
     $body = is_string($raw) ? (json_decode($raw, true) ?: []) : [];
     if ($err !== 0 || $status < 200 || $status >= 300) {
-        payment_log('api_error', ['path' => preg_replace('~/payments/[^/]+~', '/payments/*', $path), 'status' => $status, 'curl' => $err, 'type' => (string) ($body['type'] ?? '')]);
+        payment_log('api_error', ['path' => preg_replace('~/payments/[^/]+~', '/payments/*', $path), 'status' => $status, 'curl' => $err, 'type' => (string) ($body['type'] ?? ''), 'dns' => $dns, 'try' => $try]);
         return ['ok' => false, 'status' => $status, 'body' => $body];
     }
     return ['ok' => true, 'status' => $status, 'body' => $body];
