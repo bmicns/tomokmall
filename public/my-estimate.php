@@ -92,7 +92,7 @@ render_header('견적 상세');
 
 <div class="me-wrap">
     <div class="me-top">
-        <div class="me-title">견적 #<?= str_pad((string) $id, 5, '0', STR_PAD_LEFT) ?></div>
+        <div class="me-title">견적 #<?= (int) $id ?></div>
         <span class="me-badge"><?= e($sLabels[$status] ?? $status) ?></span>
         <a class="me-back" href="/my-estimates.php">← 견적 목록</a>
     </div>

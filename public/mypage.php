@@ -152,7 +152,7 @@ render_header('마이페이지');
         ?>
         <?php // 카드 전체 = 견적 상세(결제) 링크 — '요청된 견적' 목록(my-estimates.php)과 같은 방식, 호버 테두리 없음(12-03) ?>
         <a class="ord-card" href="/my-estimate.php?id=<?= (int)$o['id'] ?>">
-            <div class="ord-id">#<?= str_pad((string)$o['id'],5,'0',STR_PAD_LEFT) ?></div>
+            <div class="ord-id">#<?= (int)$o['id'] ?></div>
             <div class="ord-info">
                 <div class="ord-date"><?= e(substr($o['created_at'],0,10)) ?> 접수</div>
                 <div class="ord-meta">품목 <?= (int)$o['item_cnt'] ?>종</div>

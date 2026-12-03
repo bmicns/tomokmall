@@ -299,7 +299,7 @@ async function openSiteDetail(siteId, siteName) {
             ordWrap.innerHTML = '<div class="ord-list">' + d.orders.map(function(o) {
                 const total = parseInt(o.total_amount);
                 return '<div class="ord-card">'
-                    + '<div class="ord-id">#' + String(o.id).padStart(5,'0') + '</div>'
+                    + '<div class="ord-id">#' + String(o.id) + '</div>'
                     + '<div class="ord-info"><div class="ord-date">' + esc(o.created_at.substr(0,10)) + ' 접수</div>'
                     + '<div class="ord-meta">품목 ' + o.item_cnt + '종</div></div>'
                     + '<div class="ord-amount">' + (total > 0 ? total.toLocaleString() + '원' : '담당자 문의') + '</div>'
@@ -319,7 +319,7 @@ function renderLinkableOrders(siteId) {
         const div = document.createElement('div');
         div.className = 'site-link-item';
         div.dataset.estId = o.id;
-        div.innerHTML = '<div class="site-link-info">#' + String(o.id).padStart(5,'0')
+        div.innerHTML = '<div class="site-link-info">#' + String(o.id)
             + ' · ' + esc(o.created_at.substr(0,10)) + ' · 품목 ' + o.item_cnt + '종</div>'
             + '<button class="site-link-btn" onclick="linkOrder(' + siteId + ',' + o.id + ',this)">연결</button>';
         wrap.appendChild(div);

@@ -86,7 +86,7 @@ render_header('요청된 견적');
         $cnt   = (int)$e['item_cnt'];
     ?>
     <a class="est-card" href="/my-estimate.php?id=<?= (int) $e['id'] ?>">
-        <div class="est-card-id">#<?= str_pad((string)$e['id'], 5, '0', STR_PAD_LEFT) ?></div>
+        <div class="est-card-id">#<?= (int)$e['id'] ?></div>
         <div class="est-card-info">
             <div class="est-card-date"><?= e($date) ?> 접수</div>
             <div class="est-card-meta">품목 <?= $cnt ?>종</div>
