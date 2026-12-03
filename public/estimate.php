@@ -9,11 +9,15 @@ require __DIR__ . '/../app/estimate.php';
 require_once __DIR__ . '/../app/cart.php';
 require_once __DIR__ . '/../app/quote_draft.php';   // AI 상담에서 들은 배송 지역(시·도) 미리 선택 — 2026-11-23 A8
 require __DIR__ . '/../app/layout.php';
+require_once __DIR__ . '/../app/payment.php';
 
 // 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 주소로 바로 들어와도 로그인 화면으로(예전 즉시견적 화면과 같은 방식)
 if (!current_user()) {
     redirect('/login.php?redirect=' . urlencode('/estimate.php'));
 }
+
+// 결제사 심사용 계정은 '담당자에게 신청하기' 대신 이 화면에서 바로 결제(접수 → 결제창, 2026-12-03 마스터님 요청)
+$directPay = payment_review_user(current_user()) && payment_visible(current_user());
 
 $cart      = cart_session_read();
 $cartItems = cart_fetch_items($cart);
@@ -192,6 +196,15 @@ render_header('견적 요청');
 
 /* 신청 버튼 */
 .btn-submit-wrap{margin-top:28px}
+.me-pay{margin-top:28px;border:1px solid var(--color-border);background:#fff;padding:20px}
+.me-pay h2{font-size:16px;font-weight:700;margin:0 0 14px}
+.me-methods{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.me-methods label{display:flex;align-items:center;gap:6px;border:1px solid var(--color-border);padding:10px 14px;font-size:14px;cursor:pointer}
+.me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
+.me-paybtn{width:100%;max-width:360px;height:48px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.me-paybtn:disabled{background:#9aa0a6;cursor:default}
+.me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
+@media (max-width:640px){.me-paybtn{max-width:none}}
 .btn-submit{width:100%;height:56px;background:#111;color:#fff;border:none;font-size:16px;font-family:var(--font);font-weight:700;cursor:pointer;letter-spacing:-0.3px}
 .btn-submit:hover{background:#333}
 .btn-submit:disabled{opacity:.4;cursor:not-allowed}
@@ -340,13 +353,28 @@ render_header('견적 요청');
             </label>
         </div>
 
+        <?php if ($directPay): ?>
+        <section class="me-pay" aria-labelledby="me-pay-h">
+            <h2 id="me-pay-h">결제<?php if (payment_config()['mode'] === 'test'): ?><span class="me-test">(테스트 결제)</span><?php endif; ?></h2>
+            <div class="me-methods" role="radiogroup" aria-label="결제 수단">
+                <?php $first = true; foreach (PAYMENT_METHODS as $k => $label): ?>
+                <label><input type="radio" name="pay-method" value="<?= e($k) ?>"<?= $first ? ' checked' : '' ?>> <?= e($label) ?></label>
+                <?php $first = false; endforeach; ?>
+            </div>
+            <button type="submit" class="me-paybtn" id="btn-submit">결제하기</button>
+        </section>
+        <?php else: ?>
         <div class="btn-submit-wrap">
             <button type="submit" class="btn-submit" id="btn-submit">담당자에게 신청하기</button>
         </div>
+        <?php endif; ?>
     </form>
 </div>
 
+<?php if ($directPay): ?><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><?php endif; ?>
 <script>
+var DIRECT_PAY = <?= $directPay ? 'true' : 'false' ?>;
+var SUBMIT_LABEL = DIRECT_PAY ? '결제하기' : '담당자에게 신청하기';
 var IS_QUICK = <?= $isQuick ? 'true' : 'false' ?>;
 // 수량 저장 API — 화면 수량을 세션에 반영해야 실제 신청 수량과 일치한다(quote.php 는 세션 품목 기준 저장)
 var QTY_API = IS_QUICK ? '/api/estimate/quick-items.php' : '/api/cart.php';
@@ -573,7 +601,7 @@ async function submitEst(e) {
         errBox.style.display = 'block';
         errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         btn.disabled = false;
-        btn.textContent = '담당자에게 신청하기';
+        btn.textContent = SUBMIT_LABEL;
     };
 
     btn.disabled = true;
@@ -615,7 +643,9 @@ async function submitEst(e) {
             body: JSON.stringify(body)
         });
         const d = await r.json();
-        if (d.ok) {
+        if (d.ok && DIRECT_PAY && d.estimate_id) {
+            payNow(parseInt(d.estimate_id, 10), btn);
+        } else if (d.ok) {
             if (d.estimate_id) { document.getElementById('result-no').textContent = ' (접수 번호 ' + parseInt(d.estimate_id, 10) + ')'; }
             document.getElementById('est-form').style.display = 'none';
             document.getElementById('result-box').style.display = 'block';
@@ -625,6 +655,26 @@ async function submitEst(e) {
         }
     } catch {
         failSubmit('네트워크 오류가 발생했습니다.');
+    }
+}
+
+// 심사용 계정 바로 결제 — 견적 접수 뒤 결제창(견적 상세와 같은 API). 창을 닫거나 실패하면 견적 상세로 가서 다시 결제
+async function payNow(estimateId, btn) {
+    const post = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+    const sel = document.querySelector('input[name="pay-method"]:checked');
+    const detail = '/my-estimate.php?id=' + estimateId;
+    btn.textContent = '결제창을 여는 중…';
+    try {
+        if (!window.PortOne) throw new Error('');
+        const prep = await post('/api/payment/prepare.php', { estimate_id: estimateId, method: sel ? sel.value : 'CARD' });
+        if (!prep || !prep.ok) throw new Error('');
+        const res = await PortOne.requestPayment(prep.request);
+        if (!res || res.code !== undefined) throw new Error('');
+        btn.textContent = '결제 확인 중…';
+        const fin = await post('/api/payment/complete.php', { paymentId: res.paymentId || prep.request.paymentId });
+        location.href = detail + (fin && fin.ok ? '&paid=1' : '');
+    } catch {
+        location.href = detail;   // 견적은 접수됨 — 견적 상세의 결제 칸에서 다시 결제
     }
 }
 
