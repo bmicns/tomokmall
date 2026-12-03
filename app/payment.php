@@ -302,7 +302,8 @@ function portone_api(string $method, string $path, ?array $json = null): array
 
 function portone_get_payment(string $paymentId): ?array
 {
-    $r = portone_api('GET', '/payments/' . rawurlencode($paymentId));
+    // 하위 상점(토목몰)의 결제는 storeId 를 붙여야 찾는다 — 없으면 결제가 있어도 404(12-03 테스트 결제로 확인)
+    $r = portone_api('GET', '/payments/' . rawurlencode($paymentId) . '?storeId=' . rawurlencode(payment_config()['store_id']));
     return $r['ok'] ? $r['body'] : null;
 }
 
@@ -646,7 +647,7 @@ function payment_sync(string $paymentId, string $source, ?int $ownerId = null): 
 
     if ($cancel !== null) {
         payment_log('mismatch_cancel', ['payment' => $paymentId, 'reason' => $cancel, 'source' => $source]);
-        portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => '결제 정보 불일치 자동 취소']);
+        portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => '결제 정보 불일치 자동 취소', 'storeId' => payment_config()['store_id']]);
         // 취소 결과는 다시 조회해 반영(재귀 1회 — 취소 뒤에는 CANCELLED 라 더 취소하지 않음)
         $again = portone_get_payment($paymentId);
         if ($again !== null && ($again['status'] ?? '') === 'CANCELLED') {
@@ -672,7 +673,7 @@ function payment_cancel_orphan(string $paymentId, string $source): void
         payment_log('orphan_vbank_paid', ['payment' => $paymentId, 'source' => $source]);   // 환불 계좌 필요 — 포트원 콘솔에서 확인
         return;
     }
-    $r = portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => '이전 결제 시도 자동 취소']);
+    $r = portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => '이전 결제 시도 자동 취소', 'storeId' => payment_config()['store_id']]);
     payment_log('orphan_cancel', ['payment' => $paymentId, 'source' => $source, 'ok' => $r['ok']]);
 }
 
@@ -698,7 +699,7 @@ function payment_admin_cancel(string $paymentId, string $reason, array $admin): 
     if (!in_array($remote['status'] ?? '', ['PAID', 'VIRTUAL_ACCOUNT_ISSUED'], true)) {
         return ['ok' => false, 'error' => '취소할 수 있는 결제 상태가 아닙니다.'];
     }
-    $r = portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => $reason]);
+    $r = portone_api('POST', '/payments/' . rawurlencode($paymentId) . '/cancel', ['reason' => $reason, 'storeId' => payment_config()['store_id']]);
     payment_log('admin_cancel', ['payment' => $paymentId, 'admin' => (int) $admin['id'], 'ok' => $r['ok']]);
     if (!$r['ok']) {
         return ['ok' => false, 'error' => '결제사에서 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.'];
