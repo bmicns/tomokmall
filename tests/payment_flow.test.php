@@ -192,6 +192,7 @@ echo "■ 관리자 취소\n";
 eq('사유 없음', payment_admin_cancel($p5, '', ['id' => 1])['ok'], false);
 ok('취소 성공', payment_admin_cancel($p5, '[TEST] 고객 요청', ['id' => 1])['ok']);
 eq('취소 반영', [pay_row($p5)['status'], pay_row($p5)['order_status']], ['CANCELED', 'CANCELED']);
+eq('견적도 취소', db()->query('SELECT status FROM estimates WHERE id = ' . (int) $e3)->fetchColumn(), 'CANCELED');
 
 echo "■ 지난 번호로 늦게 결제됨(웹훅) → 자동 취소\n";
 $e4 = $newEst($cust);

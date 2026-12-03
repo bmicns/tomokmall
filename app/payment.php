@@ -637,6 +637,11 @@ function payment_sync(string $paymentId, string $source, ?int $ownerId = null): 
                         ->execute(['id' => (int) $row['estimate_id']]);
                 }
             }
+            // 전액 취소 → 견적도 취소(결제로 완료된 견적만, 12-03 마스터님 요청). 이미 취소가 반영된 결제를 다시 맞출 때도 적용
+            if ($rs === 'CANCELLED' && !empty($row['estimate_id'])) {
+                $pdo->prepare("UPDATE estimates SET status = 'CANCELED' WHERE id = :id AND status = 'APPROVED'")
+                    ->execute(['id' => (int) $row['estimate_id']]);
+            }
         }
         $pdo->commit();
     } catch (\Throwable $e) {
