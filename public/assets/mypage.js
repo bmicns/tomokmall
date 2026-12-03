@@ -295,7 +295,7 @@ async function openSiteDetail(siteId, siteName) {
         if (!d.orders.length) {
             ordWrap.innerHTML = '<div class="mp-empty">연결된 견적이 없습니다.</div>';
         } else {
-            const sLabels = {REQUESTED:'접수됨',WORKING:'작성중',SENT:'발송됨',APPROVED:'완료',CANCELED:'취소',DELIVERED:'납품완료'};
+            const sLabels = {REQUESTED:'접수됨',WORKING:'작성중',SENT:'견적 도착',APPROVED:'완료',CANCELED:'취소',DELIVERED:'납품완료'};
             ordWrap.innerHTML = '<div class="ord-list">' + d.orders.map(function(o) {
                 const total = parseInt(o.total_amount);
                 return '<div class="ord-card">'

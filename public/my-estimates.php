@@ -13,7 +13,7 @@ $user = current_user();
 $uid  = (int) $user['id'];
 $pdo  = db();
 
-$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','CANCELED'=>'취소'];
+$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','CANCELED'=>'취소'];
 $sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','CANCELED'=>'badge-off'];
 
 // 내 견적 목록 (품목 수 포함)

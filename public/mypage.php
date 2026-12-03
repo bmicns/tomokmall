@@ -15,7 +15,7 @@ $uid    = (int) $user['id'];
 $pdo    = db();
 $isCorp = in_array($user['role'], ['corporate', 'staff', 'admin'], true);
 
-$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
+$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
 $sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','CANCELED'=>'badge-off','DELIVERED'=>'badge-done'];
 
 // 이전주문 목록
