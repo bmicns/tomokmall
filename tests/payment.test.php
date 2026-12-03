@@ -112,6 +112,13 @@ ok('스위치 all: 기업회원 보임', payment_feature_allows(['role' => 'corp
 ok('비로그인 안 보임', !payment_feature_allows(null, 'all'));
 ok('스위치 off', !payment_feature_allows(['role' => 'admin'], 'off'));
 payment_feature_allows(null, 'staff');
+putenv('PAYMENT_EXTRA_USER_IDS=77, 88');
+ok('심사용 계정(staff 단계) 보임', payment_feature_allows(['id' => 77, 'role' => 'customer']));
+ok('심사용 아닌 고객 안 보임', !payment_feature_allows(['id' => 78, 'role' => 'customer']));
+ok('심사용 계정도 off 면 안 보임', !payment_feature_allows(['id' => 88, 'role' => 'corporate'], 'off'));
+payment_feature_allows(null, 'staff');
+putenv('PAYMENT_EXTRA_USER_IDS');
+ok('목록 비면 고객 안 보임', !payment_feature_allows(['id' => 77, 'role' => 'customer']));
 ok('결제 번호 64자 이내·형식', (bool) preg_match('/^tm\d{6}-123-[0-9a-f]{8}$/', payment_new_id(123)));
 eq('주문 이름', payment_order_name([['name' => 'U형측구 300'], ['name' => 'x'], ['name' => 'y']], 1), 'U형측구 300 외 2건');
 

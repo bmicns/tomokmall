@@ -95,6 +95,9 @@ function payment_feature_allows(?array $user, ?string $setMode = null): bool
     if ($setMode !== null) { $override = $setMode; }
     $mode = $override ?? FEATURE_PAYMENT;
     if ($user === null) { return false; }
+    // 결제사 심사용 회원 계정(테스트 단계에서도 결제를 보여 줌) — 운영 /app/.env PAYMENT_EXTRA_USER_IDS=12,34 (12-03)
+    $extra = array_filter(array_map('intval', explode(',', (string) getenv('PAYMENT_EXTRA_USER_IDS'))));
+    if ($mode !== 'off' && in_array((int) ($user['id'] ?? 0), $extra, true)) { return true; }
     return match ($mode) {
         'all'   => true,
         'staff' => in_array((string) ($user['role'] ?? ''), ['staff', 'admin'], true),
