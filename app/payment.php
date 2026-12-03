@@ -461,7 +461,8 @@ function payment_prepare(int $estimateId, array $user, string $method): array
             return ['ok' => false, 'code' => 'not_found', 'error' => '견적을 찾을 수 없습니다.'];
         }
         $est = $data['estimate'];
-        if ((string) $est['status'] !== 'SENT') {
+        $direct = payment_review_user($user) && (string) $est['status'] === 'REQUESTED';   // 심사용 계정은 발송 전 견적도 바로 결제
+        if ((string) $est['status'] !== 'SENT' && !$direct) {
             $pdo->rollBack();
             return ['ok' => false, 'code' => 'status', 'error' => '담당자가 확정한 견적만 결제할 수 있습니다.'];
         }
@@ -632,8 +633,8 @@ function payment_sync(string $paymentId, string $source, ?int $ownerId = null): 
                     $pdo->prepare('UPDATE orders SET status = :st WHERE id = :id')
                         ->execute(['st' => $map['order'], 'id' => (int) $row['order_id']]);
                 }
-                if ($rs === 'PAID' && !empty($row['estimate_id'])) {   // 결제 완료 → 견적 완료(SENT 일 때만)
-                    $pdo->prepare("UPDATE estimates SET status = 'APPROVED' WHERE id = :id AND status = 'SENT'")
+                if ($rs === 'PAID' && !empty($row['estimate_id'])) {   // 결제 완료 → 견적 완료(SENT, 심사용 계정의 바로 결제는 REQUESTED)
+                    $pdo->prepare("UPDATE estimates SET status = 'APPROVED' WHERE id = :id AND status IN ('SENT', 'REQUESTED')")
                         ->execute(['id' => (int) $row['estimate_id']]);
                 }
             }
