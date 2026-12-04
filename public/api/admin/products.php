@@ -356,7 +356,7 @@ try {
                         foreach (KTOMOK_BULK_IMAGE_COLUMNS as $k => $col) {
                             $img = $row['_img'][$k] ?? null;
                             if ($img === null) { continue; }
-                            $hit = $found[$img[1]] ??= (syc_bulk_image_resolve($img, KTOMOK_WEBROOT) ?? false);
+                            $hit = syc_bulk_image_store($img, KTOMOK_WEBROOT, $found) ?? false;
                             if ($hit === false) { $count['images_missing']++; } else { $imgs[$col] = $hit; $count['images']++; }
                         }
                         [$res, $pid] = ktomok_bulk_save_row($pdo, $row, $r['present'], $imgs);

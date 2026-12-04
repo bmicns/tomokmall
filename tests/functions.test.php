@@ -1440,6 +1440,16 @@ file_put_contents($imgRoot . '/u/fake.jpg', 'not image');
 eq('이미지 경로 찾기: 있는 이미지만 경로, 없는 파일·이미지 아님 → null, 외부 주소는 그대로', [
     syc_bulk_image_resolve(['local', '/u/ok.png'], $imgRoot), syc_bulk_image_resolve(['local', '/u/none.png'], $imgRoot),
     syc_bulk_image_resolve(['local', '/u/fake.jpg'], $imgRoot), syc_bulk_image_resolve(['ext', 'https://a.b/c.jpg'], $imgRoot)], ['/u/ok.png', null, null, 'https://a.b/c.jpg']);
+$caseFound = [];
+eq('시공사례 이미지 칸(S38): 여러 경로 | 로 나눔·빈칸·잘못된 경로·7개 초과 / 찾은 것만 이어 저장 / 저장 글자 → 목록', [
+    syc_bulk_image_cell('image_case_url', '/u/ok.png | https://a.b/c.jpg')[0], syc_bulk_image_cell('image_case_url', ' ')[0],
+    syc_bulk_image_cell('image_case_url', '/u/ok.png|u/x.jpg')[1] !== null, syc_bulk_image_cell('image_case_url', implode('|', array_fill(0, 7, '/u/ok.png')))[1] !== null,
+    syc_bulk_image_cell('image_spec_url', '/u/ok.png')[0],
+    syc_bulk_image_store(['list', [['local', '/u/ok.png'], ['local', '/u/none.png'], ['ext', 'https://a.b/c.jpg']]], $imgRoot, $caseFound),
+    syc_bulk_image_store(['list', [['local', '/u/none.png']]], $imgRoot, $caseFound), syc_bulk_image_store(['local', '/u/ok.png'], $imgRoot, $caseFound),
+    product_case_images(' /a.jpg| |/b.jpg'), product_case_images(null)],
+    [['list', [['local', '/u/ok.png'], ['ext', 'https://a.b/c.jpg']]], null, true, true, ['local', '/u/ok.png'],
+     '/u/ok.png|https://a.b/c.jpg', null, '/u/ok.png', ['/a.jpg', '/b.jpg'], []]);
 array_map('unlink', glob($imgRoot . '/u/*')); rmdir($imgRoot . '/u'); rmdir($imgRoot);
 // ── 사이트 반영·전환(app/syc_publish.php, B 방식 2026-11-12) ──
 require_once __DIR__ . '/../app/syc_publish.php';

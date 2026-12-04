@@ -60,11 +60,14 @@ function syc_bulk_columns(): array
 }
 
 /** 엑셀에서 읽기만 하는 칸(저장 칸이 아님): 분류코드·분류명(참고)·이미지 경로 3칸(저장 칸은 업체 표마다 다름 — 아래 대응표) */
-const SYC_BULK_META_KEYS = ['category_slug', 'category_name', 'image_thumb_url', 'image_detail_url', 'image_spec_url'];
+const SYC_BULK_META_KEYS = ['category_slug', 'category_name', 'image_thumb_url', 'image_detail_url', 'image_spec_url', 'image_case_url'];
 
-/** 엑셀 이미지 경로 3칸 → syc_products 칸(케이토목 products 는 app/ktomok_bulk.php KTOMOK_BULK_IMAGE_COLUMNS) */
-const SYC_BULK_IMAGE_COLUMNS = ['image_thumb_url' => 'image_thumb_file', 'image_detail_url' => 'image_file', 'image_spec_url' => 'image_spec_file'];
-const SYC_BULK_IMAGE_LABELS  = ['image_thumb_url' => '썸네일 이미지', 'image_detail_url' => '상세 이미지', 'image_spec_url' => '규격 이미지'];
+/** 엑셀 이미지 경로 칸 → syc_products 칸(케이토목 products 는 app/ktomok_bulk.php KTOMOK_BULK_IMAGE_COLUMNS) */
+const SYC_BULK_IMAGE_COLUMNS = ['image_thumb_url' => 'image_thumb_file', 'image_detail_url' => 'image_file', 'image_spec_url' => 'image_spec_file', 'image_case_url' => 'image_case_file'];
+const SYC_BULK_IMAGE_LABELS  = ['image_thumb_url' => '썸네일 이미지', 'image_detail_url' => '상세 이미지', 'image_spec_url' => '규격 이미지', 'image_case_url' => '시공사례 이미지'];
+/** 시공사례 이미지 칸(사용자 결정 2026-12-04, S38): 한 칸에 경로 여러 개를 '|' 로 이어 적는다(상세 화면 '시공사례' 탭에 순서대로) */
+const SYC_BULK_IMAGE_MULTI_KEY = 'image_case_url';
+const SYC_BULK_IMAGE_MULTI_MAX = 6;
 
 /**
  * 이미지 경로 칸 값 검사(파일은 아직 안 봄): 빈칸 → [null, null], 외부 주소 → [['ext', 주소], null],
@@ -80,6 +83,43 @@ function syc_bulk_image_path(mixed $raw): array
         return [null, "이미지 경로가 올바르지 않습니다('{$v}' — /로 시작하는 서버 경로(jpg·png·webp·gif) 또는 http(s) 주소)"];
     }
     return [['local', $v], null];
+}
+
+/**
+ * 이미지 경로 칸 한 칸 검사: 시공사례 칸은 '|' 로 나눈 여러 경로 → [['list', [[종류, 경로], …]], null], 그 밖은 syc_bulk_image_path 그대로. 순수 함수
+ */
+function syc_bulk_image_cell(string $key, mixed $raw): array
+{
+    if ($key !== SYC_BULK_IMAGE_MULTI_KEY) { return syc_bulk_image_path($raw); }
+    $parts = array_values(array_filter(array_map('trim', explode('|', (string) ($raw ?? ''))), static fn($v) => $v !== ''));
+    if (!$parts) { return [null, null]; }
+    if (count($parts) > SYC_BULK_IMAGE_MULTI_MAX) { return [null, '시공사례 이미지는 ' . SYC_BULK_IMAGE_MULTI_MAX . '개까지 적을 수 있습니다']; }
+    $list = [];
+    foreach ($parts as $v) {
+        [$img, $e] = syc_bulk_image_path($v);
+        if ($e !== null) { return [null, $e]; }
+        $list[] = $img;
+    }
+    return [['list', $list], null];
+}
+
+/** 검사한 이미지 칸 값 → 낱개 경로 목록(시공사례 칸은 여러 개) @return list<array{0:string,1:string}> */
+function syc_bulk_image_items(array $img): array
+{
+    return $img[0] === 'list' ? $img[1] : [$img];
+}
+
+/**
+ * 검사한 이미지 칸 값 → 저장할 글자(시공사례 칸은 찾은 경로만 '|' 로 이음). 하나도 못 찾으면 null. $found = 경로별 확인 결과(같은 파일을 여러 번 보지 않게)
+ */
+function syc_bulk_image_store(array $img, string $webroot, array &$found): ?string
+{
+    $hit = [];
+    foreach (syc_bulk_image_items($img) as $one) {
+        $v = $found[$one[1]] ??= (syc_bulk_image_resolve($one, $webroot) ?? false);
+        if ($v !== false) { $hit[] = $v; }
+    }
+    return $hit ? implode('|', $hit) : null;
 }
 
 /**
@@ -103,12 +143,13 @@ function syc_bulk_image_warnings(array $rows, string $webroot): array
     $out = []; $n = 0; $seen = [];
     foreach ($rows as $r) {
         foreach (SYC_BULK_IMAGE_LABELS as $k => $label) {
-            $img = $r['_img'][$k] ?? null;
-            if ($img === null || $img[0] !== 'local') { continue; }
-            $hit = $seen[$img[1]] ??= syc_bulk_image_resolve($img, $webroot) !== null;
-            if ($hit) { continue; }
-            $n++;
-            if (count($out) < 20) { $out[] = "{$r['name']} {$label}: {$img[1]} — 서버에 파일이 없거나 이미지가 아닙니다(빈칸으로 둠)"; }
+            foreach (($r['_img'][$k] ?? null) === null ? [] : syc_bulk_image_items($r['_img'][$k]) as $img) {
+                if ($img[0] !== 'local') { continue; }
+                $hit = $seen[$img[1]] ??= syc_bulk_image_resolve($img, $webroot) !== null;
+                if ($hit) { continue; }
+                $n++;
+                if (count($out) < 20) { $out[] = "{$r['name']} {$label}: {$img[1]} — 서버에 파일이 없거나 이미지가 아닙니다(빈칸으로 둠)"; }
+            }
         }
     }
     return ['warnings' => $out, 'count' => $n];
@@ -208,7 +249,7 @@ function syc_bulk_parse_row(array $raw, array $map, array $catIds, string $sourc
     $row['spec_dims_src'] = $row['spec'];
     $row['_img'] = [];
     foreach (array_keys(SYC_BULK_IMAGE_COLUMNS) as $k) {
-        [$v, $e] = syc_bulk_image_path($cells[$k] ?? '');
+        [$v, $e] = syc_bulk_image_cell($k, $cells[$k] ?? '');
         if ($e !== null) { $err[] = "[{$k}] {$e}"; }
         $row['_img'][$k] = $v;        // ['local'|'ext', 경로] 또는 null(빈칸) — 서버 파일 확인은 등록 때
     }
@@ -391,7 +432,9 @@ function syc_bulk_store_image(ZipArchive $zip, string $path, string $dir, string
 function syc_bulk_save_row(PDO $pdo, array $row, array $imgs, array $present): string
 {
     static $sqls = [];
-    $imgCols = array_values(SYC_BULK_IMAGE_COLUMNS);
+    static $hasCase = null;   // 시공사례 칸(database/20261204_product_case_image_phpmyadmin.sql)이 아직 없는 DB 에서도 등록이 되게
+    $hasCase ??= (bool) $pdo->query("SHOW COLUMNS FROM syc_products LIKE 'image_case_file'")->fetch();
+    $imgCols = array_values(array_diff(SYC_BULK_IMAGE_COLUMNS, $hasCase ? [] : ['image_case_file']));
     $cols = array_merge(['category_id'], array_keys(syc_bulk_columns()), ['spec_dims_src'], $imgCols);
     $sig = implode(',', $present);
     if (!isset($sqls[$sig])) {
@@ -554,6 +597,7 @@ const SYC_BULK_HEADER_ALIASES = [
     'image_thumb_url'  => ['썸네일', '사진', '이미지', '대표이미지', '썸네일이미지', '이미지주소', '사진주소', '이미지url'],
     'image_detail_url' => ['상세이미지', '상세사진'],
     'image_spec_url'   => ['규격이미지', '도면', '도면이미지'],
+    'image_case_url'   => ['시공사례', '시공사례이미지', '시공사진'],
     'category_slug'    => ['분류코드', '카테고리코드'],
     'category_name'    => ['카테고리', '분류', '분류명', '소분류', '품목', '카테고리명'],
     'category_group'   => ['중분류'],
@@ -598,7 +642,7 @@ function syc_bulk_samples_fit(string $key, array $values, array $catIds): bool
     $bad = 0;
     foreach ($vals as $v) {
         $ok = match (true) {
-            isset(SYC_BULK_IMAGE_COLUMNS[$key]) => syc_bulk_image_path($v)[1] === null,
+            isset(SYC_BULK_IMAGE_COLUMNS[$key]) => syc_bulk_image_cell($key, $v)[1] === null,
             $key === 'source_url'               => (bool) preg_match('#^https?://#i', $v),
             $key === 'category_slug'            => isset($catIds[$v]),
             isset(syc_bulk_columns()[$key])     => syc_bulk_cell($key, $v)[1] === null,
