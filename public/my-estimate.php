@@ -70,36 +70,36 @@ render_header($paid ? '주문상세' : '견적서');
 ?>
 <style>
 /* 견적 상세·결제 / 결제 완료 — 디자인 시안 '견적 상세·결제(After)'·'견적 상세·결제 완료(After)'(12-03 마스터님 확정) */
-.me-wrap{max-width:960px;margin:0 auto;padding:32px 24px 80px}
-.me-back{display:inline-block;margin-bottom:16px;font-size:13px;color:var(--color-text-secondary);text-decoration:none}
+.me-wrap{max-width:960px;margin:0 auto;padding:24px 24px 64px}
+.me-back{display:inline-block;margin-bottom:12px;font-size:12.5px;color:var(--color-text-secondary);text-decoration:none}
 .me-back:hover{color:var(--color-text-primary)}
-.me-title{font-size:22px;font-weight:700;margin-bottom:24px}
-.me-h3{font-size:16px;font-weight:700;margin:0 0 12px}
-.me-cnt,.me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary)}
+.me-title{font-size:20px;font-weight:700;margin-bottom:18px}
+.me-h3{font-size:15px;font-weight:700;margin:0 0 8px}
+.me-cnt,.me-test{font-size:12.5px;font-weight:400;color:var(--color-text-secondary)}
 .me-test{margin-left:6px}
-.me-info{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary);margin-bottom:32px}
-.me-info th{width:130px;background:#F5F5F5;padding:12px 16px;text-align:left;font-weight:600;border-bottom:1px solid var(--color-border)}
-.me-info td{padding:12px 16px;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
-.me-table{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary);margin-bottom:32px}
-.me-table th{background:#F5F5F5;font-weight:600;font-size:13px;padding:11px 12px;border-bottom:1px solid var(--color-border);text-align:left}
-.me-table td{padding:14px 12px;border-bottom:1px solid var(--color-border);vertical-align:top}
+.me-info{width:100%;border-collapse:collapse;border-top:1px solid var(--color-text-primary);margin-bottom:24px}
+.me-info th{width:110px;background:#F5F5F5;padding:8px 14px;text-align:left;font-size:12.5px;font-weight:600;border-bottom:1px solid var(--color-border)}
+.me-info td{padding:8px 14px;font-size:13.5px;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.me-table{width:100%;border-collapse:collapse;border-top:1px solid var(--color-text-primary);margin-bottom:24px}
+.me-table th{background:#F5F5F5;font-weight:600;font-size:12.5px;padding:8px 12px;border-bottom:1px solid var(--color-border);text-align:left}
+.me-table td{padding:10px 12px;font-size:13.5px;border-bottom:1px solid var(--color-border);vertical-align:top}
 .me-table .num{text-align:right;white-space:nowrap}
 .me-table .ctr{text-align:center;white-space:nowrap}
 .me-off{display:block;font-size:12px;color:#6b7280}
 .me-info tr:hover td,.me-table tr:hover td{background:transparent}   /* 전역 표 줄 강조(styles.css) 없음 — 시안 */
 .me-spec-m{display:none}
 .me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.me-methods label{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;box-sizing:border-box;border:1px solid var(--color-border);font-size:14px;cursor:pointer;background:#fff}
+.me-methods label{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;box-sizing:border-box;border:1px solid var(--color-border);font-size:13.5px;cursor:pointer;background:#fff}
 .me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
 .me-methods input{margin:0;accent-color:var(--color-primary)}
 .me-note{font-size:13px;color:var(--color-text-secondary);margin:10px 0 0;line-height:1.6}
-.me-box{border-top:1px solid var(--color-text-primary);padding-top:16px;margin-top:32px}
+.me-box{border-top:1px solid var(--color-text-primary);padding-top:14px;margin-top:24px}
 .me-box .me-h3{margin-bottom:8px}
-.me-row{display:flex;justify-content:space-between;font-size:14px;padding:6px 0;color:#555}
+.me-row{display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0;color:#555}
 .me-row b{font-weight:500;color:var(--color-text-primary)}
-.me-fin{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--color-border);margin-top:12px;padding-top:20px;font-size:15px;font-weight:700}
-.me-fin span:last-child{font-size:24px;color:var(--color-primary)}
-.me-paybtn{display:block;width:100%;height:56px;margin-top:20px;border:0;background:var(--color-primary);color:#fff;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer}
+.me-fin{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--color-border);margin-top:10px;padding-top:14px;font-size:14px;font-weight:700}
+.me-fin span:last-child{font-size:20px;color:var(--color-primary)}
+.me-paybtn{display:block;width:100%;height:48px;margin-top:14px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer}
 .me-paybtn:disabled{cursor:default}   /* 누른 뒤에도 모양·글자 그대로(중복 클릭만 막음, 12-03) */
 .me-msg{margin:10px 0 0;font-size:13px;color:#c62828;line-height:1.5;text-align:center}
 .me-msg:empty{display:none}
