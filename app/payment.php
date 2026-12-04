@@ -634,7 +634,7 @@ function payment_sync(string $paymentId, string $source, ?int $ownerId = null): 
                         ->execute(['st' => $map['order'], 'id' => (int) $row['order_id']]);
                 }
                 if ($rs === 'PAID' && !empty($row['estimate_id'])) {   // 결제 완료 → 견적 완료(SENT, 심사용 계정의 바로 결제는 REQUESTED)
-                    $pdo->prepare("UPDATE estimates SET status = 'APPROVED' WHERE id = :id AND status IN ('SENT', 'REQUESTED')")
+                    $pdo->prepare("UPDATE estimates SET status = 'APPROVED' WHERE id = :id AND status IN ('SENT', 'REQUESTED', 'EXPIRED')")
                         ->execute(['id' => (int) $row['estimate_id']]);
                 }
             }

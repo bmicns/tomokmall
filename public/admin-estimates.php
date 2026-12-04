@@ -5,6 +5,8 @@ require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/admin_layout.php';
 
 require_admin();
+require_once __DIR__ . '/../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 $page  = max(1, (int)($_GET['page'] ?? 1));
 $limit = 30;
@@ -12,7 +14,7 @@ $offset = ($page - 1) * $limit;
 $status = $_GET['status'] ?? '';
 $q      = trim($_GET['q'] ?? '');
 
-$statusOpts = ['REQUESTED','WORKING','SENT','APPROVED','CANCELED'];
+$statusOpts = ['REQUESTED','WORKING','SENT','APPROVED','EXPIRED','CANCELED'];
 
 $where  = [];
 $params = [];
@@ -71,6 +73,7 @@ render_admin_header('견적 관리', 'estimates');
         <option value="WORKING"<?= $status==='WORKING'?' selected':'' ?>>작성중</option>
         <option value="SENT"<?= $status==='SENT'?' selected':'' ?>>발송됨</option>
         <option value="APPROVED"<?= $status==='APPROVED'?' selected':'' ?>>완료</option>
+        <option value="EXPIRED"<?= $status==='EXPIRED'?' selected':'' ?>>기간 만료</option>
         <option value="CANCELED"<?= $status==='CANCELED'?' selected':'' ?>>취소</option>
     </select>
     <input type="text" name="q" value="<?= $h($q) ?>" placeholder="담당자·회사·연락처 검색">
@@ -84,8 +87,8 @@ render_admin_header('견적 관리', 'estimates');
 <div class="card">
     <table class="adm-table">
         <?php
-        $sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','CANCELED'=>'취소'];
-        $sBadges = ['REQUESTED'=>'badge-pending','WORKING'=>'badge-off','SENT'=>'badge-done','APPROVED'=>'badge-on','CANCELED'=>'badge-off'];
+        $sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'발송됨','APPROVED'=>'완료','EXPIRED'=>'기간 만료','CANCELED'=>'취소'];
+        $sBadges = ['REQUESTED'=>'badge-pending','WORKING'=>'badge-off','SENT'=>'badge-done','APPROVED'=>'badge-on','EXPIRED'=>'badge-off','CANCELED'=>'badge-off'];
         ?>
         <thead>
             <tr>

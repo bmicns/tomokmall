@@ -10,6 +10,8 @@ require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
 require __DIR__ . '/../app/payment.php';
+require_once __DIR__ . '/../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 $id = (int) ($_GET['id'] ?? 0);
 if (!is_logged_in()) {

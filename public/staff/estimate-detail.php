@@ -6,6 +6,8 @@ require __DIR__ . '/../../app/staff_layout.php';
 require __DIR__ . '/../../app/payment.php';
 
 $staffUser = require_staff();
+require_once __DIR__ . '/../../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 $id = (int)($_GET['id'] ?? 0);
 if (!$id) { header('Location: /staff/index.php'); exit; }
@@ -41,7 +43,7 @@ $total = $subtotal + ($estimate['shipping_fee'] ?? 0) - ($estimate['discount_amt
 $h = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES);
 $statusLabels = [
     'REQUESTED' => '접수됨', 'WORKING' => '작성중',
-    'SENT' => '발송됨', 'APPROVED' => '완료', 'CANCELED' => '취소',
+    'SENT' => '발송됨', 'APPROVED' => '완료', 'EXPIRED' => '기간 만료', 'CANCELED' => '취소',
 ];
 $isEditable = in_array($estimate['status'], ['REQUESTED', 'WORKING'], true);
 

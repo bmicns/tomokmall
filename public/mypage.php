@@ -5,6 +5,8 @@ require __DIR__ . '/../app/auth.php';
 require __DIR__ . '/../app/layout.php';
 require_once __DIR__ . '/../app/cart.php';   // estimate_display_totals — 이전주문 금액(회원 할인가)
 require_once __DIR__ . '/../app/privacy.php'; // 탈퇴 사유 목록(PRIVACY_WITHDRAW_REASONS)
+require_once __DIR__ . '/../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 if (!is_logged_in()) {
     redirect('/login.php?redirect=' . urlencode('/mypage.php'));
@@ -15,8 +17,8 @@ $uid    = (int) $user['id'];
 $pdo    = db();
 $isCorp = in_array($user['role'], ['corporate', 'staff', 'admin'], true);
 
-$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
-$sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','CANCELED'=>'badge-off','DELIVERED'=>'badge-done'];
+$sLabels = ['REQUESTED'=>'접수됨','WORKING'=>'작성중','SENT'=>'견적 도착','APPROVED'=>'완료','EXPIRED'=>'기간 만료','CANCELED'=>'취소','DELIVERED'=>'납품완료'];
+$sBadges = ['REQUESTED'=>'badge-req','WORKING'=>'badge-wip','SENT'=>'badge-sent','APPROVED'=>'badge-done','EXPIRED'=>'badge-off','CANCELED'=>'badge-off','DELIVERED'=>'badge-done'];
 
 // 이전주문 목록
 $orders = [];
