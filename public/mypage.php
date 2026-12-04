@@ -239,13 +239,28 @@ render_header('마이페이지');
         </div>
         <?php if ($wdActiveCount > 0): ?>
         <div class="wd-blocked" role="alert">
-            <div class="wd-blocked-head"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg>지금은 탈퇴할 수 없습니다</div>
-            <div class="wd-blocked-body">
-                <b>진행 중인 견적이 <?= (int) $wdActiveCount ?>건 있습니다.</b><br>
-                납품이 끝난 뒤 다시 시도하시거나 고객센터로 문의해 주세요.
-                <div><a href="/my-estimates.php" class="wd-blocked-link">견적 보기</a></div>
+            <div class="wd-blocked-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h.01M12 10h3M9 14h.01M12 14h3M9 18h.01M12 18h3"/></svg></div>
+            <h2 class="wd-blocked-title">진행 중인 견적을 확인해 주세요</h2>
+            <p class="wd-blocked-desc">현재 진행 중인 견적이 <b><?= (int) $wdActiveCount ?>건</b> 있습니다.</p>
+            <p class="wd-blocked-desc">진행 중인 견적이 취소되거나 거래가 완료되면 회원 탈퇴가 가능합니다.</p>
+            <a href="/my-estimates.php" class="wd-blocked-link">진행 중인 견적 보기<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+            <div class="wd-help">
+                <div class="wd-help-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#004EA1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19c0 1.5-2 2.5-5 2.5"/></svg>회원 탈퇴에 도움이 필요하신가요?</div>
+                <p class="wd-help-desc">견적 취소 또는 회원 탈퇴와 관련하여 궁금한 사항은 카카오톡 채널을 통해 문의해 주세요.</p>
+                <button type="button" class="wd-help-btn" onclick="wdKakao(this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4c-4.7 0-8.5 3-8.5 6.8 0 2.3 1.4 4.3 3.6 5.5L6.5 20l4.1-2.3c.5.1.9.1 1.4.1 4.7 0 8.5-3 8.5-6.9S16.7 4 12 4z"/></svg>카카오톡 채널 1:1 상담하기</button>
+                <p class="wd-help-hours">상담 가능 시간 평일 09:00 ~ 18:00</p>
             </div>
         </div>
+        <script>
+        // 카카오톡 채널 1:1 상담 — 상담 시간 판단·시간 외 안내 창은 consult-request.js(로그인 계정에 로드), 없으면 채팅 창만 연다
+        function wdKakao(btn) {
+            if (typeof consultInHours === 'function' && typeof consultOffOpen === 'function') {
+                if (consultInHours()) consultOpenKakao(); else consultOffOpen(btn);
+            } else {
+                window.open('https://pf.kakao.com/_uxexmvX/chat', '_blank', 'noopener');
+            }
+        }
+        </script>
         <?php else: ?>
         <div id="wd-form">
             <h2 class="wd-h2">탈퇴 정보 입력</h2>
