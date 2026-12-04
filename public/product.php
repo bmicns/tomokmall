@@ -62,14 +62,18 @@ if ($favUserId > 0) {
 // category_gallery 는 database/ 스키마·마이그레이션에 없는 테이블이라 로컬 DB 등에는 없을 수 있다.
 // 조회 실패(테이블 없음) 시 상세 전체가 500 이 되지 않도록 상품 목록(products.php)과 같이 '준비 중' 표시로 폴백.
 $galleryImgs = [];
+// 상품에 적어 둔 시공사례 이미지(products.image_case_url — 2026-12-04, S38)가 먼저, 그 뒤에 중분류 시공사례
+foreach (product_case_images($p['image_case_url'] ?? null) as $caseUrl) {
+    $galleryImgs[] = ['image_url' => $caseUrl, 'caption' => $p['name'] . ' 시공사례'];
+}
+$caseOwn = count($galleryImgs);
 if ($p['mid_id'] && db()) {
     try {
         $gst = db()->prepare("SELECT image_url, caption FROM category_gallery WHERE category_id = ? ORDER BY sort_order LIMIT 6");
         $gst->execute([(int)$p['mid_id']]);
-        $galleryImgs = $gst->fetchAll();
+        $galleryImgs = array_slice(array_merge($galleryImgs, $gst->fetchAll()), 0, max(6, $caseOwn));
     } catch (\Throwable $e) {
         error_log('product.php category_gallery 조회 실패: ' . $e->getMessage());
-        $galleryImgs = [];
     }
 }
 
@@ -517,7 +521,7 @@ render_header($p['name']);
             <div class="gallery-layout">
                 <div class="gallery-thumbs">
                     <?php foreach ($galleryImgs as $i => $gi): ?>
-                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" onclick="setGallery('<?= e($gi['image_url']) ?>',this)">
+                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-src="<?= e($gi['image_url']) ?>" onclick="setGallery(this.dataset.src,this)">
                         <img src="<?= e($gi['image_url']) ?>" alt="<?= e($gi['caption']) ?>">
                     </div>
                     <?php endforeach; ?>

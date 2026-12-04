@@ -404,3 +404,9 @@ function syc_mega_tabs_html(): ?string
     }
     return $h . '</div></div></div></div>';
 }
+
+/** 저장된 시공사례 이미지 글자('|' 로 이은 경로) → 경로 목록. 상세 화면 '시공사례' 탭(사용자 결정 2026-12-04, S38). 순수 함수 @return list<string> */
+function product_case_images(?string $v): array
+{
+    return array_values(array_filter(array_map('trim', explode('|', (string) $v)), static fn($s) => $s !== ''));
+}

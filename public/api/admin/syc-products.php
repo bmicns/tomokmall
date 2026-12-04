@@ -338,8 +338,8 @@ try {
                     foreach (SYC_BULK_IMAGE_COLUMNS as $k => $col) {
                         $img = $row['_img'][$k] ?? null;
                         if ($img === null) { continue; }
-                        $imgs[$col] = $found[$img[1]] ??= (syc_bulk_image_resolve($img, SYC_WEBROOT) ?? false);
-                        if ($imgs[$col] === false) { $imgs[$col] = null; $count['images_missing']++; } else { $count['images']++; }
+                        $imgs[$col] = syc_bulk_image_store($img, SYC_WEBROOT, $found);
+                        if ($imgs[$col] === null) { $count['images_missing']++; } else { $count['images']++; }
                     }
                     $row['external_id'] = syc_bulk_resolve_external_id($pdo, $row);   // 같은 업체 안 같은 상품(출처ID → 제품명+규격+옵션)
                     $count[syc_bulk_save_row($pdo, $row, $imgs, $r['present'])]++;
