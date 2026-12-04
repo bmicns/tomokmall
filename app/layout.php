@@ -88,7 +88,8 @@ function render_header(string $title, string $mode = 'normal'): void
                 foreach (($midsByRoot[$rootId] ?? []) as $mid) {
                     $mids[] = ['mid' => $mid, 'subs' => $subsByMid[$mid['id']] ?? []];
                 }
-                if (!$mids) { continue; }   // 보이는 하위 분류가 없는 대분류(예: 상용콘크리트 전환 뒤 석재)는 탭을 만들지 않음
+                // 보이는 하위 분류가 없는 대분류는 탭을 만들지 않음 — 단, 석재는 품목이 비어 있어도 메뉴에 둠(마스터님 12-04)
+                if (!$mids && mb_strpos((string) $root['name'], '석재') === false) { continue; }
                 $megaMenu[] = ['root' => $root, 'mids' => $mids];
             }
         } catch (\Throwable $e) {}
