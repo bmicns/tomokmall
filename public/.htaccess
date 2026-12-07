@@ -16,3 +16,11 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
+
+# 올린 사진(/uploads/)은 브라우저가 매번 서버에 바뀌었는지 물어본다(바뀌지 않았으면 304 로 내용 없이 응답 — 가벼움).
+# 같은 파일 이름으로 사진을 덮어써도 고객 화면에 바로 새 사진이 보이게(2026-12-07 마스터님 요청). 되돌리기: 아래 묶음을 지운다.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/uploads/#">
+        Header set Cache-Control "no-cache"
+    </If>
+</IfModule>
