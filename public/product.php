@@ -67,11 +67,12 @@ foreach (product_case_images($p['image_case_url'] ?? null) as $caseUrl) {
     $galleryImgs[] = ['image_url' => $caseUrl, 'caption' => $p['name'] . ' 시공사례'];
 }
 $caseOwn = count($galleryImgs);
-if ($p['mid_id'] && db()) {
+// 상품 시공사례가 있으면 중분류 시공사례는 붙이지 않는다(마스터님 2026-12-07 — 다른 제품 사진이 섞여 보이던 문제). 없을 때만 중분류 시공사례
+if ($caseOwn === 0 && $p['mid_id'] && db()) {
     try {
         $gst = db()->prepare("SELECT image_url, caption FROM category_gallery WHERE category_id = ? ORDER BY sort_order LIMIT 6");
         $gst->execute([(int)$p['mid_id']]);
-        $galleryImgs = array_slice(array_merge($galleryImgs, $gst->fetchAll()), 0, max(6, $caseOwn));
+        $galleryImgs = $gst->fetchAll();
     } catch (\Throwable $e) {
         error_log('product.php category_gallery 조회 실패: ' . $e->getMessage());
     }
@@ -173,7 +174,6 @@ render_header($p['name']);
 .pd-qty-stepper .pd-qty-input, .pd-qty-stepper .pd-qty-input:focus{width:64px;padding:0 4px;border:none;border-left:1px solid var(--color-border);border-right:1px solid var(--color-border);border-radius:0;background:#fff;font-size:15px;font-weight:600;color:var(--color-text-primary);text-align:center;-moz-appearance:textfield;appearance:textfield}
 .pd-qty-input::-webkit-outer-spin-button, .pd-qty-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pd-qty-unit{font-size:13px;color:var(--color-text-secondary)}
-.pd-brand-text{font-size:13px;color:var(--color-text-secondary);margin-bottom:16px}
 .pd-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .pd-bdg{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px}
 .pd-bdg-load{background:#EEF1F4;color:#5B6B7B}
@@ -217,8 +217,9 @@ render_header($p['name']);
 .gallery-thumb{width:auto;height:88px;border:1px solid var(--color-border);border-radius:0;overflow:hidden;cursor:pointer}
 .gallery-thumb img{width:100%;height:100%;object-fit:cover}
 .gallery-thumb.active,.gallery-thumb:hover{border-color:#004ea1}
-.gallery-main{flex:1;border-radius:8px;overflow:hidden;background:#f7f7f7;min-height:400px;display:flex;align-items:center;justify-content:center}
-.gallery-main img{max-width:100%;max-height:500px;object-fit:contain}
+/* 큰 사진 칸: 작은 원본도 세로를 칸 높이에 꽉 채움(가로는 비율대로, 넘치면 칸 폭에 맞춤 — 마스터님 2026-12-07) */
+.gallery-main{flex:1;border-radius:8px;overflow:hidden;background:#f7f7f7;height:500px;display:flex;align-items:center;justify-content:center}
+.gallery-main img{width:100%;height:100%;object-fit:contain}
 /* 상용콘크리트 상품: 주요·세부 치수(기존 표 머리 굵은 선·회색 구분선과 같은 모양) */
 .pd-dim{margin-top:28px}
 .pd-dim h2{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--color-text-primary)}
@@ -262,6 +263,7 @@ render_header($p['name']);
   .pd-price-val{font-size:24px}
   .pd-price-grade .pd-price-val{font-size:15px}
   .gallery-layout{grid-template-columns:1fr}
+  .gallery-main{height:420px}
   .gallery-thumbs{flex-direction:row;flex-wrap:wrap}
 }
 @media(max-width:640px){
@@ -286,7 +288,7 @@ render_header($p['name']);
   .pd-tab-btn{height:46px;font-size:14px}
   .pd-tab-panel,.pd-tab-panel2{padding:20px 0}
   .pd-others-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .gallery-main{min-height:220px}
+  .gallery-main{height:260px}
   .gallery-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .gallery-thumb{height:72px}
   /* 견적 수량: 라벨·스테퍼·단위가 한 줄에 들어가도록 폭만 줄임(높이 44px 유지) */
@@ -335,7 +337,6 @@ render_header($p['name']);
             <?php if (!empty($p['description'])): ?>
             <div class="pd-desc"><?= nl2br(e($p['description'])) ?></div>
             <?php endif; ?>
-            <?php if ($p['brand']): ?><div class="pd-brand-text"><?= e($p['brand']) ?></div><?php endif; ?>
             <?php
             // 상품명·설명에서 상태 배지 도출
             $pdBadges = [];
