@@ -722,7 +722,7 @@ function render_quick_chat(): void
     ?>
 <button type="button" class="qc-fab" id="qc-fab" aria-controls="qc-panel" aria-expanded="false">
     <?= sprintf($doc, 20) ?>
-    <span>AI 빠른 견적</span>
+    <span>AI 빠른 상담</span>
 </button>
 <section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
