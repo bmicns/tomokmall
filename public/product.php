@@ -421,58 +421,114 @@ render_header($p['name']);
             </div>
             <hr class="pd-divider">
             <?php if ($unitKg > 0): ?>
-            <?php $sidoList = array_keys(FREIGHT_SIDO_COORDS); ?>
+            <style>
+            /* 운반비 계산기(시안 FreightDetailAfter 12-07, 지역 = 시·군 + 검색 + 경유지) */
+            .pf-in{display:flex;align-items:center;gap:8px}
+            .pf-in label{width:38px;font-size:13px;color:#777777}
+            .pf-in input{width:90px;padding:6px 8px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;background:#F3F3F3}
+            .pf-u{font-size:13px;color:#777777}
+            .pf-dest{display:flex;align-items:center;gap:6px;margin-top:8px}
+            .pf-lb{flex-shrink:0;width:40px;font-size:13px;color:#777777}
+            .pf-dest select{flex:1 1 0;min-width:0;height:40px;padding:0 32px 0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23777777' stroke-width='1.5'/></svg>") no-repeat right 12px center}
+            .pf-dest select:focus,.pf-q:focus{outline:none;border-color:#004EA1}
+            .pf-q{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;background:#fff}
+            .pf-ic{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #DDDDDD;border-radius:6px;background:#fff;color:#555555;cursor:pointer;font-size:12px;font-family:inherit;padding:0}
+            .pf-qw{position:relative;flex:1 1 0;min-width:0;display:flex}
+            .pf-qw .pf-q{flex:1 1 0}
+            .pf-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:224px;overflow-y:auto;border:1px solid #DDDDDD;border-radius:6px;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08)}
+            .pf-sg li{border-bottom:1px solid #EEEEEE}
+            .pf-sg li:last-child{border-bottom:none}
+            .pf-sg button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;font-family:inherit;color:#222222;cursor:pointer}
+            .pf-sg button:hover{background:#F5F5F5}
+            .pf-sg .none{padding:8px 14px;font-size:13px;color:#777777}
+            .pf-via{display:flex;align-items:center;gap:6px;margin:10px 0 0 46px;font-size:13px;color:#222222;cursor:pointer}
+            .pf-via input{width:16px;height:16px;margin:0;accent-color:#004EA1}
+            .rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:2px 0 8px;padding:12px 0;border-top:1px solid #e2e8f4;border-bottom:1px solid #e2e8f4}
+            .rt-i{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:#222222}
+            .rt-b{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:#EEF4FB;border:1px solid #A9C4E4;color:#004EA1;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+            .rt-v{min-width:0;overflow-wrap:anywhere}
+            .pf-wait{font-size:13px;color:#777777}
+            .pf-calc{display:block;width:100%;height:44px;margin-top:12px;background:#004EA1;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+            .pf-calc:hover{background:#003A7A}
+            .pf-out{margin-top:10px;font-size:14px;color:#222222;line-height:1.6}
+            .pf-out strong{color:#004EA1;font-weight:700}
+            .pf-sub{font-size:12.5px;color:#777777}
+            .pf-cost{margin-top:6px;font-size:15px}
+            .pf-cost strong{color:#e12020;font-size:17px}
+            .pf-cost span{font-size:12px;color:#777777}
+            .pf-ask{color:#222222;font-size:17px;font-weight:700}
+            .pf-sur{margin-top:4px;font-size:13px;color:#222222;line-height:1.6}
+            .pf-sur b{font-weight:600}
+            .pf-note{margin:10px 0 0;padding:8px 0 0;border-top:1px solid #e2e8f4;list-style:none}
+            .pf-note li{position:relative;padding-left:0;font-size:12px;color:#777777;line-height:1.6}
+            .pf-note a{color:#004EA1;text-decoration:underline}
+            .pf-sg[hidden],.pf-dest[hidden]{display:none}
+            </style>
             <div class="pd-freight" data-pid="<?= (int) $p['id'] ?>" data-unitkg="<?= $unitKg ?>">
                 <div class="pd-freight-title">🚚 물량·운반비 계산기</div>
-                <div class="pd-freight-in">
-                    <label for="frQty">수량</label>
-                    <input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()">
-                    <span class="pd-freight-unit"><?= e($frUnit) ?></span>
-                </div>
-                <div class="pd-freight-dest">
-                    <select id="frDest" onchange="updateFreightWeight()" aria-label="현장(도착) 지역">
-                        <option value="">지역 선택</option>
-                        <?php foreach ($sidoList as $s): ?><option value="<?= e($s) ?>"><?= e($s) ?></option><?php endforeach; ?>
-                    </select>
-                    <button type="button" class="pd-freight-btn" onclick="calcFreight()">계산</button>
-                </div>
-                <div class="pd-freight-out" id="frOut">현장(도착) 지역을 선택하고 계산 버튼을 누르면 예상 운임을 계산합니다.</div>
-                <p class="pd-freight-note">단위중량 <?= number_format($unitKg) ?>kg 기준. 운임은 <strong>화물 시세(부가세 별도·지게차 상하차·편도)</strong>로 산출한 <strong>예상치(참고용)</strong>이며, 실제 운반비는 상·하차 방식·거리·차량 수급에 따라 <a href="/estimate.php">견적요청</a> 시 확정됩니다.</p>
+                <div class="pf-in"><label for="frQty">수량</label><input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()"><span class="pf-u"><?= e($frUnit) ?></span></div>
+                <div class="pf-dest"><span class="pf-lb">도착지</span><span id="frDestBox" style="display:contents"></span></div>
+                <label class="pf-via"><input type="checkbox" id="frViaOn">경유지 추가</label>
+                <div class="pf-dest" id="frViaRow" hidden><span class="pf-lb">경유지</span><span id="frViaBox" style="display:contents"></span></div>
+                <button type="button" class="pf-calc" onclick="calcFreight()">운임비 계산</button>
+                <div class="pf-out" id="frOut" aria-live="polite"></div>
+                <ul class="pf-note">
+                    <li>부가세 별도, 지게차 상하차·편도 기준입니다. (단위중량 <?= number_format($unitKg) ?>kg)</li>
+                    <li>경유지는 한 곳까지 추가할 수 있습니다.</li>
+                    <li>크레인·수작업 하차, 대형차 진입이 어려운 현장은 추가 운반비가 <br>발생할 수 있습니다.</li>
+                    <li>저상(로베드) 차량이 필요한 화물은 운반비를 따로 안내해 드립니다.</li>
+                    <li>계산된 운반비는 예상 금액이며, 차량 수급에 따라 차이가 <br>발생할 수 있습니다. 실제 운반비는 <a href="/estimate.php">견적요청</a> 시 확정됩니다.</li>
+                </ul>
             </div>
+            <script src="/assets/freight-region.js?v=20261208"></script>
             <script>
             (function(){
               var box=document.querySelector('.pd-freight'); if(!box) return;
               var pid=box.dataset.pid, uk=parseFloat(box.dataset.unitkg||'0');
               var out=document.getElementById('frOut'), ctrl=null;
+              var DATA=<?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+              var CLS={sel:'',ic:'pf-ic',qw:'pf-qw',q:'pf-q',sg:'pf-sg'};
+              function changed(){ window.updateFreightWeight(); }
+              var dest=FreightRegion(document.getElementById('frDestBox'),{data:DATA,cls:CLS,name:'도착지',onChange:changed});
+              var via=FreightRegion(document.getElementById('frViaBox'),{data:DATA,cls:CLS,name:'경유지',onChange:changed});
+              var viaOn=document.getElementById('frViaOn'), viaRow=document.getElementById('frViaRow');
+              viaOn.onchange=function(){ viaRow.hidden=!viaOn.checked; changed(); };
+              function esc(t){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
               function frInput(){
                 var q=Math.max(1, parseInt((document.getElementById('frQty').value||'1'),10));
                 var tot=uk*q;
                 var totStr = tot>=1000 ? (Math.round(tot/100)/10).toLocaleString()+'톤('+Math.round(tot).toLocaleString()+'kg)' : Math.round(tot).toLocaleString()+'kg';
-                return {q:q, dest:document.getElementById('frDest').value, totStr:totStr};
+                return {q:q, dest:dest.get(), via:viaOn.checked?via.get():'', totStr:totStr};
               }
               // 수량·지역 변경: 총중량만 다시 표시(운임 조회 없음). 표시 중인 운임·진행 중인 조회는 지워 다른 조건의 운임이 남지 않게 함
               window.updateFreightWeight=function(){
                 var v=frInput();
                 if(ctrl){ ctrl.abort(); ctrl=null; }
-                out.innerHTML='총중량 <strong>'+v.totStr+'</strong> · '+(v.dest ? '계산 버튼을 누르면 예상 운임을 계산합니다.' : '현장 지역을 선택하고 계산 버튼을 누르면 예상 운임을 계산합니다.');
+                out.innerHTML='총중량 <strong>'+v.totStr+'</strong>';
               };
-              // '계산' 버튼을 눌렀을 때만 예상 운임 조회
+              // '운임비 계산' 버튼을 눌렀을 때만 예상 운임 조회
               window.calcFreight=function(){
-                var v=frInput(), q=v.q, dest=v.dest, totStr=v.totStr;
-                if(!dest){ out.innerHTML='총중량 <strong>'+totStr+'</strong> · 현장(도착) 지역을 먼저 선택해 주세요.'; document.getElementById('frDest').focus(); return; }
-                out.textContent='총중량 '+totStr+' · 운임 계산 중…';
+                var v=frInput();
+                if(!v.dest){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">도착지를 선택해 주세요.</div>'; return; }
+                if(viaOn.checked && !v.via){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">경유지를 선택해 주세요.</div>'; return; }
+                out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">운임 계산 중…</div>';
                 if(ctrl) ctrl.abort(); ctrl=new AbortController();
-                fetch('/api/freight.php?product_id='+encodeURIComponent(pid)+'&dest='+encodeURIComponent(dest)+'&qty='+q,{signal:ctrl.signal})
+                fetch('/api/freight.php?product_id='+encodeURIComponent(pid)+'&dest='+encodeURIComponent(v.dest)+(v.via?'&via='+encodeURIComponent(v.via):'')+'&qty='+v.q,{signal:ctrl.signal})
                   .then(function(r){return r.json();})
                   .then(function(d){
-                    if(!d.ok){ out.textContent=d.error||'운임을 계산할 수 없습니다.'; return; }
-                    var tr=d.trucks.map(function(t){return t.ton+'톤×'+t.count;}).join(' + ');
-                    var html='총중량 <strong>'+totStr+'</strong> · 차량 <strong>'+tr+'</strong> ('+d.origin+'→'+d.dest+' 약 '+Math.round(d.km)+'km)';
-                    html+='<div class="pd-freight-cost">예상 운임 <strong>'+d.freight.toLocaleString()+'원</strong> <span>(부가세 별도)</span></div>';
-                    if(d.over400) html+='<div class="pd-freight-warn">400km 초과 장거리는 별도 협의가 필요합니다.</div>';
-                    out.innerHTML=html;
+                    if(!d.ok){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-sur">'+esc(d.error||'운반비를 계산하지 못했습니다.')+'</div>'; return; }
+                    if(d.status==='negotiate'){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-cost">예상 운임 <span class="pf-ask">별도 문의</span></div><div class="pf-sur">'+esc(d.msg)+'</div>'; return; }
+                    var rt='<div class="rt"><div class="rt-i"><span class="rt-b">출발</span><span class="rt-v">경기</span></div>';
+                    if(d.via) rt+='<div class="rt-i"><span class="rt-b">경유</span><span class="rt-v">'+esc(d.via)+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">도착</span><span class="rt-v">'+esc(d.dest)+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">거리</span><span class="rt-v">약 '+Math.round(d.km).toLocaleString()+'km</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">중량</span><span class="rt-v">'+v.totStr+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">차량</span><span class="rt-v">'+esc(d.trucks)+'</span></div></div>';
+                    rt+='<div class="pf-cost">예상 운임 <strong>'+d.freight.toLocaleString()+'원</strong> <span>(부가세 별도)</span></div>';
+                    (d.lines||[]).concat(d.why||[]).forEach(function(t){ rt+='<div class="pf-sur">'+esc(t)+'</div>'; });
+                    out.innerHTML=rt;
                   })
-                  .catch(function(e){ if(e.name!=='AbortError') out.textContent='운임 계산 중 오류가 발생했습니다.'; });
+                  .catch(function(e){ if(e.name!=='AbortError') out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-sur">운반비를 계산하지 못했습니다. 잠시 후 다시 시도해 주세요.</div>'; });
               };
               updateFreightWeight();
             })();

@@ -84,19 +84,35 @@ render_header('견적 요청');
 .est-final-row span:last-child{font-size:20px;color:var(--color-primary)}
 /* 배송 지역·예상 운임 */
 .est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:12px 14px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
-.est-freight-grid{display:grid;grid-template-columns:auto 220px;align-items:center;column-gap:16px;row-gap:8px;font-size:14px;font-weight:700}
+.est-freight-grid{display:grid;grid-template-columns:auto 130px 150px 40px;align-items:center;column-gap:10px;row-gap:8px;font-size:14px;font-weight:700}
+/* 배송 지역 = 시·도 + 시·군·구 + 돋보기 검색 + 경유지(시안 FreightEstAfter 12-07, public/assets/freight-region.js) */
+.est-freight-grid .est-fr-val{grid-column:2 / 5}
+.est-fic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);background:#fff;color:#555;cursor:pointer;font-size:12px;font-weight:400;font-family:var(--font);padding:0}
+.est-fqw{grid-column:2 / 4;position:relative;display:flex}
+.est-fq{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid var(--color-border);font-size:14px;font-weight:400;font-family:var(--font);color:var(--color-text-primary);background:#fff}
+.est-fq:focus{outline:none;border-color:var(--color-primary)}
+.est-fsg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:224px;overflow-y:auto;border:1px solid var(--color-border);background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08);font-weight:400;text-align:left}
+.est-fsg[hidden]{display:none}
+.est-fsg li{border-bottom:1px solid #EEEEEE}
+.est-fsg li:last-child{border-bottom:none}
+.est-fsg button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-fsg button:hover{background:#F5F5F5}
+.est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
+.est-fvia input{width:16px;height:16px;margin:0;accent-color:var(--color-primary)}
+.est-slot{display:contents}
+.est-freight-grid [hidden],.est-freight-grid .est-slot[hidden]{display:none}
 .est-freight-grid label{font-weight:700;color:var(--color-text-primary)}
 .est-freight-grid select{height:40px;padding:0 10px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
 .est-freight-val.is-pending{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
-.est-freight-note{margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5}
+.est-freight-note{margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5;white-space:pre-line}
 .est-vat-row small{font-size:12px;font-weight:400}
 .est-final-row .est-amt-suffix{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
 .est-final-note{text-align:right;font-size:12px;color:var(--color-text-secondary);padding:6px 14px 0;line-height:1.6}
 @media (max-width:600px){
   .est-freight-row{align-items:stretch}
-  .est-freight-grid{grid-template-columns:auto minmax(0,1fr)}
+  .est-freight-grid{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) 44px}
   .est-freight-grid select{height:44px;font-size:14px}
   .est-freight-note,.est-final-note{text-align:left}
   .est-final-note{padding-bottom:24px}   /* 안내문 바로 아래 '신청 정보' 제목이 붙어 보이던 간격 */
@@ -342,13 +358,13 @@ render_header('견적 요청');
         </div>
         <div class="est-freight-row">
             <div class="est-freight-grid">
-                <label for="ship-region">배송 지역</label>
-                <select id="ship-region" onchange="refreshFreight(0)">
-                    <option value="">지역 선택</option>
-                    <?php foreach (array_keys(FREIGHT_SIDO_COORDS) as $sido): ?><option value="<?= e($sido) ?>"<?= $sido === $shipRegion ? ' selected' : '' ?>><?= e($sido) ?></option><?php endforeach; ?>
-                </select>
+                <label>배송 지역</label>
+                <span id="ship-region-box" class="est-slot"></span>
+                <label class="est-fvia"><input type="checkbox" id="ship-via-on">경유지 추가</label>
+                <span id="ship-via-label" hidden>경유지</span>
+                <span id="ship-via-box" class="est-slot" hidden></span>
                 <span>예상 운임비</span>
-                <span id="freight-display" class="est-freight-val is-pending" aria-live="polite">지역 선택 시 산출</span>
+                <span id="freight-display" class="est-freight-val est-fr-val is-pending" aria-live="polite">지역 선택 시 산출</span>
             </div>
             <p id="freight-note" class="est-freight-note">배송 지역 선택에 따라 운임비가 달라집니다.</p>
         </div>
@@ -426,6 +442,7 @@ render_header('견적 요청');
     </form>
 </div>
 
+<script src="/assets/freight-region.js?v=20261208"></script>
 <?php if ($directPay): ?><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><?php endif; ?>
 <script>
 var DIRECT_PAY = <?= $directPay ? 'true' : 'false' ?>;
@@ -515,29 +532,46 @@ function updateSubtotal(input) {
 var FR = { state: 'none' };
 var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 
+// 배송 지역·경유지 선택(public/assets/freight-region.js) — 지역을 고르면 바로 계산(시안 After2)
+const FR_DATA = <?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+const FR_CLS  = { sel: '', ic: 'est-fic', qw: 'est-fqw', q: 'est-fq', sg: 'est-fsg' };
+const frDest = document.getElementById('ship-region-box')
+    ? FreightRegion(document.getElementById('ship-region-box'), { data: FR_DATA, cls: FR_CLS, name: '배송 지역', value: <?= json_encode((string) ($shipRegion !== null ? (freight_region_key($shipRegion) ?? '') : ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
+    : null;
+const frVia = document.getElementById('ship-via-box')
+    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', onChange: () => refreshFreight(0) })
+    : null;
+const frViaOn = document.getElementById('ship-via-on');
+if (frViaOn) frViaOn.onchange = () => {
+    document.getElementById('ship-via-box').hidden = document.getElementById('ship-via-label').hidden = !frViaOn.checked;
+    refreshFreight(0);
+};
+
 function refreshFreight(delay) {
-    const sel  = document.getElementById('ship-region');
-    const dest = sel ? sel.value : '';
+    const dest = frDest ? frDest.get() : '';
+    const via  = frViaOn && frViaOn.checked && frVia ? frVia.get() : '';
     const rows = itemRows();
     const seq  = ++frSeq;
     if (frCtrl) frCtrl.abort();
     clearTimeout(frTimer);
     if (!rows.length) { FR = { state: 'empty' }; recalcTotal(); return frPromise = Promise.resolve(); }
     if (!dest)        { FR = { state: 'none' };  recalcTotal(); return frPromise = Promise.resolve(); }
-    FR = { state: 'loading', dest };
+    const destLabel = frDest.label(dest);
+    FR = { state: 'loading', dest: destLabel, needVia: !!(frViaOn && frViaOn.checked && !via) };
     recalcTotal();
     const q = rows.map(row => parseInt(row.dataset.pid) + ':' + rowQty(row)).join(',');
     frPromise = new Promise(resolve => {
         frTimer = setTimeout(() => {
             frCtrl = new AbortController();
-            fetch('/api/freight-cart.php?dest=' + encodeURIComponent(dest) + '&items=' + encodeURIComponent(q), { signal: frCtrl.signal })
+            fetch('/api/freight-cart.php?dest=' + encodeURIComponent(dest) + (via ? '&via=' + encodeURIComponent(via) : '') + '&items=' + encodeURIComponent(q), { signal: frCtrl.signal })
                 .then(r => r.json())
                 .then(d => {
                     if (seq !== frSeq) return;
+                    const nv = FR.needVia, dest = destLabel;
                     if (!d.ok)                            FR = { state: 'error', dest, msg: d.error || '' };
-                    else if (d.status === 'ok')           FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d };
+                    else if (d.status === 'ok')           FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d, needVia: nv };
                     else if (d.status === 'missing_weight') FR = { state: 'missing', dest, names: d.missing_names || [], count: d.missing || 0 };
-                    else                                  FR = { state: 'negotiate', dest };
+                    else                                  FR = { state: 'negotiate', dest, msg: d.msg || '' };
                 })
                 .catch(e => { if (e.name !== 'AbortError' && seq === frSeq) FR = { state: 'error', dest, msg: '' }; })
                 .finally(() => { if (seq === frSeq) { recalcTotal(); resolve(); } });
@@ -583,12 +617,17 @@ function amountTexts(unit) {
     }[FR.state];
     if (FR.state === 'ok') {
         const d  = FR.data;
-        t.freightNote = (d.origins || []).join('·') + '→' + d.dest + ' 약 ' + Math.round(d.km) + 'km · 총중량 ' + fmtKg(d.total_kg);
+        const n = [];
+        if (FR.needVia) n.push('경유지를 고르면 경유 운임이 더해집니다.');
+        n.push('경기 → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
+        n.push('차량 ' + d.trucks + (d.by_len ? ' (제품 길이에 맞는 차량)' : ''));
+        (d.lines || []).concat(d.why || []).forEach(x => n.push(x));
+        if (d.missing > 0) n.push('중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.');
+        t.freightNote = n.join('\n');
     } else if (FR.state === 'missing') {
-        const n = FR.names;
-        t.freightNote = '중량 정보가 없는 품목(' + (n[0] || '') + (n.length > 1 ? ' 외 ' + (n.length - 1) + '개' : '') + ')이 있어 전체 운임을 산출할 수 없습니다. 담당자 확인 후 안내드립니다.';
+        t.freightNote = '중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.';
     } else if (FR.state === 'negotiate') {
-        t.freightNote = '제주 등 육로 운임표로 산출할 수 없는 지역은 담당자와 별도 협의가 필요합니다.';
+        t.freightNote = FR.msg || '운반비를 따로 안내해 드립니다.';
     } else if (FR.state === 'error') {
         t.freightNote = (FR.msg || '운임을 계산하지 못했습니다.') + ' 담당자 확인 후 안내드립니다.';
     } else {
@@ -801,7 +840,7 @@ async function doPrint() {
 
 recalcTotal();
 // 상담에서 배송 지역을 미리 골라 두었으면 바로 예상 운임 계산
-if (document.getElementById('ship-region')?.value) refreshFreight(0);
+if (frDest && frDest.get()) refreshFreight(0);
 </script>
 
 <!-- 인쇄 전용 견적서 -->

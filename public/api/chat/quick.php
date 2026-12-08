@@ -117,7 +117,7 @@ function quick_chat_list_to_estimate(string $sid): array
     $merged = cart_merge_quick_list(cart_session_read(), $list);
     if ($merged['moved']) {
         $qr = $_SESSION['qc_region_' . $sid] ?? null;   // 이 대화에서 말한 배송 지역 → 견적 요청 화면이 미리 고르게(공통 칸)
-        if (is_string($qr) && isset(FREIGHT_SIDO_COORDS[$qr])) { $_SESSION['quote_region'] = $qr; }
+        if (is_string($qr) && freight_is_sido($qr)) { $_SESSION['quote_region'] = $qr; }
         cart_session_write($merged['cart']);
     } elseif (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
@@ -205,7 +205,7 @@ function quick_chat_load(string $sid, int $uid): ?array
         $_SESSION['qc_list_' . $sid] = $list;
     }
     $reg = (string) ($lastQuote['region'] ?? '');
-    if (!isset($_SESSION['qc_region_' . $sid]) && isset(FREIGHT_SIDO_COORDS[$reg])) { $_SESSION['qc_region_' . $sid] = $reg; }
+    if (!isset($_SESSION['qc_region_' . $sid]) && freight_is_sido($reg)) { $_SESSION['qc_region_' . $sid] = $reg; }
     session_write_close();
     foreach ($msgs as &$mm) {
         if ($mm['events']) {
@@ -322,7 +322,7 @@ if ($action === 'region') {
         if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
         unset($_SESSION[quote_region_key()]);   // 고른 지역을 다시 누르면 풀림
         session_write_close();
-    } elseif (isset(FREIGHT_SIDO_COORDS[$region])) {
+    } elseif (freight_is_sido($region)) {
         quote_region_set($region);
     } else {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '배송 지역을 목록에서 골라 주세요.'], JSON_UNESCAPED_UNICODE);

@@ -10,7 +10,7 @@ declare(strict_types=1);
  *   (제조사별 출하지=옵션 B는 케이토목에도 데이터가 없어 불가함을 확인.)
  *
  * 향후 특정 제품군 공장이 타 권역이면 FREIGHT_ORIGIN_BY_MID / _BY_ROOT 로 override.
- * 시도명은 freight.php 의 FREIGHT_SIDO_COORDS 키와 일치해야 함.
+ * 시도명은 freight.php 의 freight_sido_list()·FREIGHT_ORIGIN_REGION 과 일치해야 함.
  */
 
 const FREIGHT_DEFAULT_ORIGIN = '경기'; // 케이토목 출하 기준지(수원)
