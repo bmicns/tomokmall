@@ -98,7 +98,7 @@ $d = json_decode(tool_add_to_cart(['product_id' => $b, 'quantity' => 2, 'region'
 $q = sse_quote($d);
 ok('충청남도 → 충남, 세션에 기억', ($q['region'] ?? '') === '충남' && quote_region_get() === '충남');
 ok('카드 품목 2개', count($q['items']) === 2);
-$api = json_decode(http_get("{$base}/api/freight-cart.php?dest=" . rawurlencode('충남') . "&items={$a}:3,{$b}:2"), true);
+$api = json_decode(http_get("{$base}/api/freight-cart.php?dest=" . rawurlencode('충남 홍성') . "&items={$a}:3,{$b}:2"), true);
 if (($api['status'] ?? '') === 'ok') {
     ok('예상 운임 = 견적 요청 화면 운임 API', ($q['freight']['status'] ?? '') === 'ok' && $q['freight']['amount'] === (int) $api['freight'], [$q['freight'], $api['freight'] ?? null]);
     $s = estimate_amount_summary((int) $q['goods_total'], (int) $api['freight']);

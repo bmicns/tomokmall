@@ -35,13 +35,13 @@ function quote_region_get(): ?string
         session_start();
     }
     $r = $_SESSION[quote_region_key()] ?? null;
-    return is_string($r) && isset(FREIGHT_SIDO_COORDS[$r]) ? $r : null;
+    return is_string($r) && freight_is_sido($r) ? $r : null;
 }
 
 /** 상담 배송 지역 저장(시·도 키만) 후 세션 잠금 해제 — cart_session_write 와 같은 방식 */
 function quote_region_set(string $region): void
 {
-    if (!isset(FREIGHT_SIDO_COORDS[$region])) { return; }
+    if (!freight_is_sido($region)) { return; }
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
@@ -111,6 +111,9 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
     $notes = [QUOTE_DRAFT_NOTE];
     if ($fOk) {
         $notes[] = '예상 운임은 화물 시세 기준 참고 금액(지게차 상하차·편도)입니다.';
+        if ((int) ($freight['missing'] ?? 0) > 0) {   // 12-07 결정: 중량 없는 품목은 운임에서 빼고 안내만
+            $notes[] = FREIGHT_MISSING_WEIGHT_NOTE;
+        }
     }
     if ($hasInquiry) {
         $notes[] = "'가격 문의' 품목은 금액에 포함되지 않았으며 담당자가 따로 안내드립니다.";

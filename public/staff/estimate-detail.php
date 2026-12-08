@@ -89,6 +89,39 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fee-field label{font-size:12px;color:#666;flex-shrink:0;width:60px}
 .fee-field input{flex:1;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right;outline:none}
 .fee-field input:focus{border-color:#003580}
+/* 운반비 자동 계산 + 담당자 할증(12-08 결정: 기본 운반비는 T map 거리, 특수 지역·현장 할증은 담당자가 더함) */
+.fr-calc{margin:4px 0 12px;padding:10px;border:1px solid #e8eaed;border-radius:6px;background:#fafbfc;font-size:12px}
+.fr-calc-t{font-weight:600;color:#333;margin-bottom:6px}
+.fr-calc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;position:relative}
+.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 6px;background:#fff}
+.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right}
+.fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:11px;padding:0}
+.fr-qw{flex:1;position:relative;display:flex;min-width:0}
+.fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;padding:0 8px;font-size:12px}
+.fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:5px;background:#fff}
+.fr-sg[hidden]{display:none}
+.fr-sg button{display:block;width:100%;text-align:left;padding:6px 10px;border:none;background:none;font-size:12px;cursor:pointer}
+.fr-sg button:hover{background:#f5f5f5}
+.fr-btn{height:30px;padding:0 10px;border:1px solid #003580;border-radius:5px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
+.fr-btn.primary{background:#003580;color:#fff}
+.fr-out{color:#555;line-height:1.6;white-space:pre-line;margin-bottom:6px}
+.fr-base{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#333;margin:2px 0 6px}
+.fr-base[hidden]{display:none}
+.fr-base b{font-size:14px;color:#1a2035}
+.fr-warn{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;line-height:1.5}
+.fr-warn[hidden]{display:none}
+.fr-warn svg{flex-shrink:0;margin-top:2px}
+.fr-warn-t{color:#c2410c;font-size:12px}
+.fr-warn-s{color:#666;font-size:11px}
+.fr-sur-t{color:#666;margin:6px 0 6px}
+.fr-seg{display:inline-flex;gap:4px;margin-bottom:8px}
+.fr-seg button{border:none;background:none;border-radius:14px;padding:4px 10px;font-size:12px;color:#999;cursor:pointer}
+.fr-seg button[aria-pressed=true]{background:#eef0f3;color:#1a2035;font-weight:600}
+.fr-seg small{font-size:10px}
+.fr-sur-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.fr-sur-row input{flex:1;min-width:0;height:34px;border:1px solid #e0e0e0;border-radius:17px;padding:0 12px;font-size:13px;outline:none}
+.fr-sur-row input:focus{border-color:#003580}
+.fr-sur-row span{font-size:12px;color:#333;width:14px}
 </style>
 
 <!-- 상단 헤더 -->
@@ -257,6 +290,29 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
             <label>운임비</label>
             <input type="number" id="shipping-fee" value="<?= (int)($estimate['shipping_fee'] ?? 0) ?>" min="0">
         </div>
+        <?php
+        $frItems = [];
+        foreach ($items as $it) { $frItems[] = (int) $it['product_id'] . ':' . max(1, min(9999, (int) $it['quantity'])); }
+        $frGuess = freight_region_from_address((string) ($estimate['site_address'] ?? ''));
+        ?>
+        <div class="fr-calc" data-items="<?= $h(implode(',', $frItems)) ?>">
+            <div class="fr-calc-t">운반비 계산 (기본 운반비 + 할증)</div>
+            <div class="fr-calc-row"><span id="fr-dest-box" style="display:contents"></span></div>
+            <div class="fr-calc-row"><button type="button" class="fr-btn" onclick="frStaffCalc()">기본 운반비 계산</button></div>
+            <div class="fr-base" id="fr-base-row" hidden><span>기본 운반비</span><b id="fr-base-val"></b></div>
+            <div class="fr-warn" id="fr-warn" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <div><div class="fr-warn-t">대체 거리 기준으로 계산되었습니다.</div><div class="fr-warn-s">견적 확정 전 실제 운임비를 확인해 주세요.</div></div>
+            </div>
+            <div class="fr-out" id="fr-staff-out">현장 지역을 고르고 기본 운반비를 계산하세요.</div>
+            <div class="fr-sur-t">추가 할증</div>
+            <div class="fr-seg" role="group" aria-label="할증 방식">
+                <button type="button" id="fr-mode-pct" aria-pressed="false" onclick="frStaffMode('pct')">비율 <small>(%)</small></button>
+                <button type="button" id="fr-mode-amt" aria-pressed="true" onclick="frStaffMode('amt')">금액 <small>(원)</small></button>
+            </div>
+            <div class="fr-sur-row"><input type="number" id="fr-sur" min="0" value="0" inputmode="numeric" aria-label="추가 할증" oninput="frStaffSum()"><span id="fr-sur-unit">원</span></div>
+            <div class="fr-calc-row"><span id="fr-staff-sum" style="flex:1">-</span><button type="button" class="fr-btn primary" onclick="frStaffApply()">운임비에 넣기</button></div>
+        </div>
         <div class="fee-field">
             <label>할인금액</label>
             <input type="number" id="discount-amt" value="<?= (int)($estimate['discount_amt'] ?? 0) ?>" min="0">
@@ -327,6 +383,66 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 </div>
 </div><!-- /.est-layout -->
 
+<script src="/assets/freight-region.js?v=20261208"></script>
+<script>
+// 운반비 자동 계산(견적 요청 화면과 같은 계산, /api/freight-cart.php) + 담당자 할증 → 운임비 칸. 저장은 기존 '저장' 버튼
+(function () {
+    const box = document.getElementById('fr-dest-box');
+    if (!box) return;
+    let base = null;
+    const dest = FreightRegion(box, { data: <?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+        cls: { sel: '', ic: 'fr-ic', qw: 'fr-qw', q: 'fr-q', sg: 'fr-sg' }, name: '현장 지역',
+        value: <?= json_encode($frGuess ?? '', JSON_UNESCAPED_UNICODE) ?>, onChange: () => { base = null; frStaffSum(); } });
+    const out = document.getElementById('fr-staff-out');
+    window.frStaffCalc = async function () {
+        const k = dest.get();
+        if (!k) { out.textContent = '현장 지역을 골라 주세요.'; return; }
+        out.textContent = '계산 중…'; base = null; frStaffSum();
+        document.getElementById('fr-base-row').hidden = true; document.getElementById('fr-warn').hidden = true;
+        const items = document.querySelector('.fr-calc').dataset.items;
+        try {
+            const d = await (await fetch('/api/freight-cart.php?dest=' + encodeURIComponent(k) + '&items=' + encodeURIComponent(items))).json();
+            if (!d.ok) { out.textContent = d.error || '계산하지 못했습니다.'; return; }
+            if (d.status === 'ok') {
+                base = parseInt(d.freight) || 0;
+                document.getElementById('fr-base-val').textContent = base.toLocaleString() + '원';
+                document.getElementById('fr-base-row').hidden = false;
+                document.getElementById('fr-warn').hidden = d.source !== 'table';
+                out.textContent = '경기 → ' + d.dest + ' 약 ' + Math.round(d.km) + 'km\n' + d.trucks
+                    + (d.missing > 0 ? '\n중량 정보 없는 품목 ' + d.missing + '개는 빠짐' : '');
+            } else if (d.status === 'negotiate') { out.textContent = d.msg || '자동 계산 대상이 아닙니다.'; }
+            else { out.textContent = '중량 정보가 있는 품목이 없어 계산할 수 없습니다.'; }
+        } catch (e) { out.textContent = '계산하지 못했습니다.'; }
+        frStaffSum();
+    };
+    let mode = 'amt';
+    window.frStaffMode = function (m) {
+        mode = m;
+        document.getElementById('fr-mode-pct').setAttribute('aria-pressed', String(m === 'pct'));
+        document.getElementById('fr-mode-amt').setAttribute('aria-pressed', String(m === 'amt'));
+        const inp = document.getElementById('fr-sur');
+        inp.value = '0'; inp.max = m === 'pct' ? '100' : ''; inp.step = m === 'pct' ? '1' : '1000';
+        document.getElementById('fr-sur-unit').textContent = m === 'pct' ? '%' : '원';
+        frStaffSum();
+    };
+    window.frStaffSum = function () {
+        const el = document.getElementById('fr-staff-sum');
+        if (base === null) { el.textContent = '-'; return null; }
+        const v = Math.max(0, parseFloat(document.getElementById('fr-sur').value) || 0);
+        const add = mode === 'pct' ? Math.round(base * Math.min(v, 100) / 100) : Math.round(v);
+        const sum = base + add;
+        el.textContent = '합계 ' + sum.toLocaleString() + '원' + (add > 0 ? ' (할증 ' + add.toLocaleString() + '원 포함)' : '');
+        return sum;
+    };
+    window.frStaffApply = function () {
+        const sum = frStaffSum();
+        if (sum === null) { out.textContent = '먼저 기본 운반비를 계산하세요.'; return; }
+        const f = document.getElementById('shipping-fee');
+        f.value = String(sum);
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+})();
+</script>
 <script>
 const ESTIMATE_ID = <?= $id ?>;
 
