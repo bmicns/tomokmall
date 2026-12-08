@@ -30,3 +30,6 @@ public/uploads/*
 
 # AI 상담 실패 기록(운영 서버에서 생김)
 app/logs/
+
+# 운반비 T map 경로 결과 보관(24시간, app/freight.php) — 커밋 금지
+/app/cache/

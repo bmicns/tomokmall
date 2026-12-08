@@ -21,7 +21,11 @@ const MEGA_MENU_GROUPS = [
 const MEGA_MENU_GROUP_REST = '그 밖의 자재';
 
 // 고객상담 전화(푸터·빠른 견적 창 안내 공통 — 사이트에 공개된 회사 대표 번호)
-const SITE_CONTACT_PHONE = '010-8490-9271';
+const SITE_CONTACT_PHONE = '010-2826-6385';
+// 사업자 정보(사업자등록증과 같게 — 하단·견적서 미리보기 공통, 2026-12-02 이니시스 심사 대비)
+const SITE_COMPANY_NAME    = '주식회사 비엠아이씨앤에스';
+const SITE_COMPANY_ADDRESS = '서울특별시 금천구 디지털로10길 78, 8층 813호(가산동, 가산테라타워)';
+const SITE_BIZ_NO          = '2638703481';   // 사업자등록번호(숫자만) — 공정위 사업자정보확인 링크에도 씀
 const SITE_CONTACT_EMAIL = 'bmicns@gmail.com';   // 하단·개인정보 처리방침(보호책임자 연락처)에 같이 씀
 
 /**
@@ -88,7 +92,8 @@ function render_header(string $title, string $mode = 'normal'): void
                 foreach (($midsByRoot[$rootId] ?? []) as $mid) {
                     $mids[] = ['mid' => $mid, 'subs' => $subsByMid[$mid['id']] ?? []];
                 }
-                if (!$mids) { continue; }   // 보이는 하위 분류가 없는 대분류(예: 상용콘크리트 전환 뒤 석재)는 탭을 만들지 않음
+                // 보이는 하위 분류가 없는 대분류는 탭을 만들지 않음 — 단, 석재는 품목이 비어 있어도 메뉴에 둠(마스터님 12-04)
+                if (!$mids && mb_strpos((string) $root['name'], '석재') === false) { continue; }
                 $megaMenu[] = ['root' => $root, 'mids' => $mids];
             }
         } catch (\Throwable $e) {}
@@ -376,6 +381,18 @@ function render_header(string $title, string $mode = 'normal'): void
 </div>
 
 <script>
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정): 견적 요청 화면(/estimate.php)으로 가는 링크·버튼은 이동하지 않고 로그인 창을 띄운다
+// (AI 상담 견적 카드·견적 요청하기 버튼, AI 빠른 상담 창 안내 링크 공통 — 상품 상세·머리 '견적보기'와 같은 방식)
+window.TM_GUEST = <?= current_user() ? 'false' : 'true' ?>;
+document.addEventListener('click', function (e) {
+  if (!window.TM_GUEST) return;
+  var a = e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a) return;
+  var u; try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+  if (u.origin !== location.origin || u.pathname !== '/estimate.php') return;
+  e.preventDefault();
+  openAuthModal('login');
+}, true);
 function openAuthModal(type) {
   ['login','register','admin'].forEach(function(t){ document.getElementById('modal-'+t).classList.remove('open'); });
   document.getElementById('modal-'+type).classList.add('open');
@@ -533,10 +550,11 @@ function render_footer(): void
 <footer class="site-footer">
     <div class="footer-inner">
         <div class="footer-company">
-            <strong>BMI C&amp;S Co., Ltd.</strong>
-            <p>대표이사 김동의 &nbsp; 주소 서울시 강남구 강남대로 354 (역삼동, 혜천빌딩 1126-5호)</p>
+            <p>상호 <?= e(SITE_COMPANY_NAME) ?> &nbsp; 대표이사 김동의</p>
+            <p>주소 <?= e(SITE_COMPANY_ADDRESS) ?></p>
             <p>전화 <?= e(SITE_CONTACT_PHONE) ?> &nbsp; 이메일 <?= e(SITE_CONTACT_EMAIL) ?></p>
-            <p>사업자등록번호 263-87-03481 &nbsp; 통신판매신고번호 2025-경기광명-0189</p>
+            <p>사업자등록번호 263-87-03481 <a class="footer-bizcheck" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=<?= e(SITE_BIZ_NO) ?>" target="_blank" rel="noopener">사업자정보확인</a> &nbsp; 통신판매업신고번호 2026-서울금천-2493</p>
+            <p>호스팅 제공자 애니시큐어 주식회사(닷홈)</p>
             <p>영업시간 평일 09:00 ~ 18:00</p>
             <p class="footer-legal"><a href="/terms.php">이용약관</a><span class="footer-legal-sep" aria-hidden="true">|</span><a href="/privacy.php">개인정보 처리방침</a></p>
             <p>Copyright &copy; 2026 BMI C&amp;S Co., Ltd. All rights reserved.</p>
@@ -693,28 +711,26 @@ function render_quick_chat(): void
     }
     // 캐시버스팅: 운영은 app/ 과 웹루트(/html)가 떨어져 있어 __DIR__ 기준 경로로는 파일을 못 찾는다(빈 버전 → 옛 JS 캐시, 2026-11-24) — 웹루트 기준
     $root  = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__ . '/../public';
-    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css');
+    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css') . '-' . (string) @filemtime($root . '/assets/qty-tip.js');
     ?>
 <link rel="stylesheet" href="/assets/quick-chat.css?v=<?= e($v) ?>">
 <?php
     $photo   = ai_quick_photo_enabled();
     $doc     = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-    $clock   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4.2l2.8 1.8"/></svg>';
     $xIcon   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    $regions = array_keys(FREIGHT_SIDO_COORDS);   // 배송 지역 17개 시·도(견적 요청 화면과 같은 목록·순서)
+    $regions = freight_sido_list();   // 배송 지역 17개 시·도(견적 요청 화면과 같은 목록·순서)
     ?>
 <button type="button" class="qc-fab" id="qc-fab" aria-controls="qc-panel" aria-expanded="false">
     <?= sprintf($doc, 20) ?>
-    <span>AI 빠른 견적</span>
+    <span>AI 빠른 상담</span>
 </button>
 <section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
-        <button type="button" class="qc-ib" id="qc-prev-btn" aria-label="이전 대화 보기" title="이전 대화"><?= sprintf($clock, 18) ?></button>
-        <button type="button" class="qc-ib" id="qc-help-btn" aria-label="도움말" title="도움말"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.8h.01"/></svg></button>
-        <button type="button" class="qc-ib" id="qc-new" aria-label="새 대화 시작" title="새 대화"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2v3.5l4-3.5h2"/><path d="M18.5 15v6M15.5 18h6"/></svg></button>
-        <button type="button" class="qc-ib" id="qc-close" aria-label="창 닫기" title="닫기"><?= sprintf($xIcon, 18) ?></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2v3.5l4-3.5h2"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>새 대화</span></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-help-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.8h.01"/></svg><span>도움말</span></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-close"><?= sprintf($xIcon, 18) ?><span>닫기</span></button>
     </header>
     <div class="qc-tabs" role="tablist" aria-label="보기 전환">
         <button type="button" class="qc-tab" id="qc-tab-chat" role="tab" aria-controls="qc-view-chat" aria-selected="true">대화</button>
@@ -756,7 +772,7 @@ function render_quick_chat(): void
                 </ol>
             </div>
 <?php if ($photo): ?>
-            <div class="qc-sheet-part" data-sheet="photo" data-title="견적서 사진 올리기" hidden>
+            <div class="qc-sheet-part" data-sheet="photo" data-title="비교견적 해보기" hidden>
                 <ul class="qc-guide">
                     <li>견적서·자재 목록 사진을 올리면 AI가 품목을 찾아 견적 목록에 바로 담아 드려요.</li>
                     <li>사진에서 품목·규격·수량만 읽고, 이름·연락처 같은 개인정보는 사용하지 않아요.</li>
@@ -782,6 +798,7 @@ function render_quick_chat(): void
 <link rel="stylesheet" href="/assets/consult-request.css?v=<?= e($cv) ?>">
 <script src="/assets/consult-request.js?v=<?= e($cv) ?>"></script>
 <?php endif; ?>
+<script src="/assets/qty-tip.js?v=<?= e($v) ?>"></script>
 <script src="/assets/quick-chat.js?v=<?= e($v) ?>"></script>
     <?php
 }

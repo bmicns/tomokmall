@@ -8,6 +8,7 @@ declare(strict_types=1);
 error_reporting(E_ALL & ~E_WARNING & ~E_DEPRECATED & ~E_NOTICE);
 $_SERVER['HTTPS'] = $_SERVER['HTTPS'] ?? '';
 
+define('FREIGHT_TMAP_OFF', true);   // 운반비: T map 을 부르지 않고 대체용 거리 표로만(네트워크·키 없이 같은 결과)
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/../app/ai_tools.php';
 require __DIR__ . '/../app/product_filter_renderer.php';
@@ -157,31 +158,64 @@ eq('0kg → 0',          freight_unit_kg('0kg'), 0.0);
 // 변경 전 정규식은 쉼표 앞을 버려 2,640kg → 640kg 로 읽었다(회귀 방지용 기록)
 $oldKg = (function (string $w): float { return preg_match('/([0-9]+(?:\.[0-9]+)?)\s*kg/i', $w, $m) ? (float) $m[1] : 0.0; });
 ok('변경 전 2,640kg → 640 (버그 재현)', $oldKg('2,640kg') === 640.0);
-// 1련암거(2,640kg) 2본, 경기→경기: 변경 전 1,280kg=2.5톤 10만원 → 변경 후 5,280kg=8톤 15만원
-ok('변경 전 운임 2.5톤 100,000원', freight_estimate('경기', '경기', $oldKg('2,640kg') * 2)['total'] === 100000);
-ok('변경 후 운임 8톤 150,000원',   freight_estimate('경기', '경기', freight_unit_kg('2,640kg') * 2)['total'] === 150000);
+// 1련암거(2,640kg) 2본 = 5,280kg → 5톤축(11톤까지), 경기 화성→수원 대체용 표 거리
+ok('쉼표 중량 2,640kg×2 → 5톤축 배차', freight_quote('경기 화성', '경기 수원', null, freight_unit_kg('2,640kg') * 2)['trucks'] === '5톤축 1대');
 
-echo "[견적 합산 운임 freight_estimate_lines]\n";
+echo "[견적 합산 운임 freight_estimate_lines — 12-08 시·군·T map 방식(테스트는 대체용 거리 표)]\n";
+$kmSuwon = freight_table_km('경기 화성', '경기 수원');
+ok('대체용 표: 화성→수원 20~60km, 양방향 같음', $kmSuwon > 20 && $kmSuwon < 60 && $kmSuwon === freight_table_km('경기 수원', '경기 화성'));
+ok('대체용 표: 같은 지역 0, 모르는 지역 null', freight_table_km('경기 수원', '경기 수원') === 0 && freight_table_km('경기 수원', '없는 곳') === null);
 $r = freight_estimate_lines([
     ['unit_kg' => 600.0, 'qty' => 1, 'origin' => '경기'],
     ['unit_kg' => 300.0, 'qty' => 2, 'origin' => '경기'],
-], '경기');
-ok('총중량 1,200kg 1회 배차 = 2.5톤 100,000원(상품별 6만+6만 합산 아님)', $r['status'] === 'ok' && $r['freight'] === 100000 && $r['total_kg'] === 1200.0);
-$r = freight_estimate_lines([['unit_kg' => 120.0, 'qty' => 10, 'origin' => '경기']], '서울');
-ok('경기→서울 1,200kg = 2.5톤(≤60km) 100,000원', $r['status'] === 'ok' && $r['freight'] === 100000);
+], '경기 수원');
+ok('총중량 1,200kg 1회 배차 = 1.4톤(상품별 합산 아님)', $r['status'] === 'ok' && $r['trucks'] === '1.4톤 1대' && $r['total_kg'] === 1200.0 && $r['source'] === 'table');
+ok('시·도만 주면 시·도청 소재지(경기 → 경기 수원)', freight_estimate_lines([['unit_kg' => 600.0, 'qty' => 2, 'origin' => '경기']], '경기')['dest'] === '경기 수원');
 $r = freight_estimate_lines([
     ['unit_kg' => 600.0, 'qty' => 1, 'origin' => '경기'],
     ['unit_kg' => 0.0,   'qty' => 3, 'origin' => '경기'],
-], '경기');
-ok('중량 없는 품목 포함 → missing_weight, 금액 없음', $r['status'] === 'missing_weight' && $r['missing'] === 1 && !isset($r['freight']));
-ok('제주 → negotiate', freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기']], '제주')['status'] === 'negotiate');
+], '경기 수원');
+ok('중량 없는 품목은 빼고 계산(12-07) — missing 1, 금액 있음', $r['status'] === 'ok' && $r['missing'] === 1 && $r['freight'] > 0 && $r['total_kg'] === 600.0);
+ok('중량 있는 품목이 없으면 missing_weight', freight_estimate_lines([['unit_kg' => 0.0, 'qty' => 1, 'origin' => '경기']], '경기 수원')['status'] === 'missing_weight');
+$r = freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기']], '제주 서귀포시');
+ok('제주 → negotiate(배편 안내)', $r['status'] === 'negotiate' && $r['msg'] === '제주는 배편 운송이 필요해 운반비를 따로 안내해 드립니다.');
+ok('울릉 → negotiate', freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기']], '경북 울릉')['msg'] === '울릉은 배편 운송이 필요해 운반비를 따로 안내해 드립니다.');
 ok('미지 지역 → invalid', freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기']], '없는시도')['status'] === 'invalid');
-ok('품목 없음 → invalid', freight_estimate_lines([], '경기')['status'] === 'invalid');
-$r = freight_estimate_lines([
-    ['unit_kg' => 800.0, 'qty' => 1, 'origin' => '경기'],
-    ['unit_kg' => 800.0, 'qty' => 1, 'origin' => '서울'],
-], '서울');
-ok('출하지 2곳 → 출하지별 배차 합산(경기→서울 44km 1톤 7만 + 서울→서울 1톤 6만)', $r['status'] === 'ok' && $r['freight'] === 130000 && count($r['origins']) === 2);
+ok('품목 없음 → invalid', freight_estimate_lines([], '경기 수원')['status'] === 'invalid');
+
+echo "[운반비 freight_quote — 요율·경유·길이·장거리]\n";
+$q = freight_quote('경기 화성', '경기 수원', null, 800);
+$bi = freight_bracket_index((float) $kmSuwon);
+ok('800kg → 1톤, 요율표 값(만원×1만)', $q['trucks'] === '1톤 1대' && $q['total'] === FREIGHT_TRUCKS[0]['r'][$bi] * 10000);
+$q = freight_quote('경기 화성', '강원 속초', '강원 속초', 3000);
+$b2 = freight_bracket_index((float) freight_table_km('경기 화성', '강원 속초'));
+ok('같은 시·군 경유 = 기본 운임 + 경유비(3.5톤 2만)', $q['status'] === 'ok' && $q['total'] === FREIGHT_TRUCKS[3]['r'][$b2] * 10000 + 20000 && str_contains($q['lines'][0], '경유비 20,000원'));
+$q = freight_quote('경기 화성', '경남 거제', '부산 부산', 12000);
+$k1 = freight_table_km('경기 화성', '부산 부산'); $k2 = freight_table_km('부산 부산', '경남 거제');
+ok('다른 시·군 경유 = 구간별 운임 합계(18톤)', $q['status'] === 'ok' && $q['trucks'] === '18톤 1대'
+    && $q['total'] === (FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k1)] + FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k2)]) * 10000 && count($q['lines']) === 2);
+ok('경유지가 모르는 지역 → invalid', freight_quote('경기 화성', '경기 수원', '없는곳', 800)['status'] === 'invalid');
+ok('길이 6m 제품 1톤 무게 → 5톤(적재함 6.2m)', ($q = freight_quote('경기 화성', '경기 수원', null, 800, 6.0))['trucks'] === '5톤 1대' && $q['by_len'] === true);
+ok('길이 11m → negotiate(10m 넘는 제품)', freight_quote('경기 화성', '경기 수원', null, 800, 11.0)['status'] === 'negotiate');
+ok('400km 넘으면 negotiate(강원 고성 → 전남 진도 약 600km)', ($q = freight_quote('강원 고성', '전남 진도', null, 1000))['status'] === 'negotiate' && $q['msg'] === '400km가 넘는 장거리는 운반비를 따로 안내해 드립니다.');
+ok('구간: 400km 초과 null, 10km = 첫 구간', freight_bracket_index(401.0) === null && freight_bracket_index(10.0) === 0 && freight_bracket_index(10.1) === 1);
+ok('26,000kg → 25톤 1대 + 1톤 1대', ($p2 = freight_pick_trucks(26000)) !== null && freight_trucks_text($p2['list']) === '25톤 1대 + 1톤 1대');
+ok('5,280kg → 5톤축(최대 11톤)', freight_trucks_text(freight_pick_trucks(5280)['list']) === '5톤축 1대');
+echo "[길이 규칙 A·따로 안내 품목 — freight_line_length (12-08 제안서 19장)]\n";
+eq('PE이중벽관 6000mm → 6m', freight_line_length('PE이중벽관', 'PE이중벽관1종', 'PE이중벽관', '6000.0')['len_m'], 6.0);
+eq('파형강관 6.0(m 저장) → 6m', freight_line_length('파형강관', '파형강관(양면피복)', '파형강관', '6.0')['len_m'], 6.0);
+eq('분기구는 대상 아님', freight_line_length('PE이중벽관분기구', 'PE이중벽관분기구', 'PE이중벽관', '6000')['len_m'], 0.0);
+eq('과속방지턱(조립 길이)은 대상 아님', freight_line_length('과속방지턱', '과속방지턱', '기타', '7500')['len_m'], 0.0);
+eq('부직포(롤)는 대상 아님', freight_line_length('부직포', '부직포', '기타', '50')['len_m'], 0.0);
+eq('PHC파일 → 따로 안내', freight_line_length('PHC파일A종(고강도파일)', 'PHC파일A종(고강도파일)', '기타', '5000')['ask'], 'PHC파일');
+$r = freight_estimate_lines([['unit_kg' => 50.0, 'qty' => 10, 'origin' => '경기', 'len_m' => 6.0, 'ask' => null]], '충남 홍성');
+ok('500kg 이라도 6m 관이면 5톤 + 이유 한 줄', $r['status'] === 'ok' && $r['trucks'] === '5톤 1대' && $r['by_len'] && in_array('제품 길이(6m)에 맞는 차량으로 계산합니다.', $r['why'], true));
+$r = freight_estimate_lines([['unit_kg' => 50.0, 'qty' => 10, 'origin' => '경기', 'len_m' => 4.0, 'ask' => null]], '충남 홍성');
+ok('4m 관 → 2.5톤', $r['status'] === 'ok' && $r['trucks'] === '2.5톤 1대');
+$r = freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기'], ['unit_kg' => 3840.0, 'qty' => 2, 'origin' => '경기', 'len_m' => 0.0, 'ask' => 'PHC파일']], '충남 홍성');
+ok('PHC파일이 있으면 별도 문의', $r['status'] === 'negotiate' && $r['msg'] === 'PHC파일은 운반비를 따로 안내해 드립니다.');
+ok('지역 이름: 부산 부산 → 부산, 경기 수원 그대로', freight_region_label('부산 부산') === '부산' && freight_region_label('경기 수원') === '경기 수원');
+ok('지역 목록: 육로 163곳 + 배편 4곳', count(FREIGHT_REGIONS) === 163 && count(freight_region_options()) === 167);
 
 echo "[견적 금액 요약 estimate_amount_summary]\n";
 $s = estimate_amount_summary(404400, 30000);
@@ -215,17 +249,6 @@ ok('측구수로 → 측구수로관', (suggest_correction('측구수로')['to']
 ok('정확어(그레이팅) 교정 없음', suggest_correction('그레이팅') === null);
 ok('무의미어 교정 없음',   suggest_correction('알수없는긴말xyz') === null);
 ok('보강토블럭 → 보강토블록', (suggest_correction('보강토블럭')['to'] ?? '') === '보강토블록');
-
-echo "[운임 엔진 freight]\n";
-ok('동일시도 거리 25km',      freight_road_km('대전','대전') === 25.0);
-ok('경기→서울 근~중거리',    (function(){ $k=freight_road_km('경기','서울'); return $k>20 && $k<80; })());
-ok('미지 시도 null',          freight_road_km('경기','없는시도') === null);
-ok('800kg→1톤 1대',          (function(){ $t=freight_pick_trucks(800); return count($t)===1 && FREIGHT_TON_LABEL[$t[0]['col']]==1; })());
-ok('12000kg→25톤(11톤초과)', (function(){ $t=freight_pick_trucks(12000); return FREIGHT_TON_LABEL[$t[0]['col']]==25; })());
-ok('26000kg→25톤+1톤',       (function(){ $t=freight_pick_trucks(26000); return count($t)===2 && FREIGHT_TON_LABEL[$t[1]['col']]==1; })());
-ok('서울내 0.8t 운임=6만원',  (function(){ $r=freight_estimate('서울','서울',800); return $r['ok'] && $r['total']===60000; })());
-ok('경기→부산 19t=58만원',    (function(){ $r=freight_estimate('경기','부산',19000); return $r['ok'] && $r['total']===580000; })());
-ok('중량0 운임 실패',         freight_estimate('서울','부산',0)['ok'] === false);
 
 echo "[재고 필터 product_filter_sql instock]\n";
 $fp = [];
@@ -1440,6 +1463,16 @@ file_put_contents($imgRoot . '/u/fake.jpg', 'not image');
 eq('이미지 경로 찾기: 있는 이미지만 경로, 없는 파일·이미지 아님 → null, 외부 주소는 그대로', [
     syc_bulk_image_resolve(['local', '/u/ok.png'], $imgRoot), syc_bulk_image_resolve(['local', '/u/none.png'], $imgRoot),
     syc_bulk_image_resolve(['local', '/u/fake.jpg'], $imgRoot), syc_bulk_image_resolve(['ext', 'https://a.b/c.jpg'], $imgRoot)], ['/u/ok.png', null, null, 'https://a.b/c.jpg']);
+$caseFound = [];
+eq('시공사례 이미지 칸(S38): 여러 경로 | 로 나눔·빈칸·잘못된 경로·7개 초과 / 찾은 것만 이어 저장 / 저장 글자 → 목록', [
+    syc_bulk_image_cell('image_case_url', '/u/ok.png | https://a.b/c.jpg')[0], syc_bulk_image_cell('image_case_url', ' ')[0],
+    syc_bulk_image_cell('image_case_url', '/u/ok.png|u/x.jpg')[1] !== null, syc_bulk_image_cell('image_case_url', implode('|', array_fill(0, 7, '/u/ok.png')))[1] !== null,
+    syc_bulk_image_cell('image_spec_url', '/u/ok.png')[0],
+    syc_bulk_image_store(['list', [['local', '/u/ok.png'], ['local', '/u/none.png'], ['ext', 'https://a.b/c.jpg']]], $imgRoot, $caseFound),
+    syc_bulk_image_store(['list', [['local', '/u/none.png']]], $imgRoot, $caseFound), syc_bulk_image_store(['local', '/u/ok.png'], $imgRoot, $caseFound),
+    product_case_images(' /a.jpg| |/b.jpg'), product_case_images(null)],
+    [['list', [['local', '/u/ok.png'], ['ext', 'https://a.b/c.jpg']]], null, true, true, ['local', '/u/ok.png'],
+     '/u/ok.png|https://a.b/c.jpg', null, '/u/ok.png', ['/a.jpg', '/b.jpg'], []]);
 array_map('unlink', glob($imgRoot . '/u/*')); rmdir($imgRoot . '/u'); rmdir($imgRoot);
 // ── 사이트 반영·전환(app/syc_publish.php, B 방식 2026-11-12) ──
 require_once __DIR__ . '/../app/syc_publish.php';

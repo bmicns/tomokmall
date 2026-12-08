@@ -160,7 +160,7 @@ function syc_publish_apply(PDO $pdo, string $mode): array
                         ['spec_option', 'spec_dims_src', 'spec_detail', 'unit', 'weight_kg', 'description', 'price_b2c', 'price_b2b', 'cost_price', 'stock_qty',
                          'external_source', 'external_id', 'source_url', 'image_url', 'is_active']);
     // 썸네일·규격 이미지 칸(database/20261113_product_image_paths.sql) — 칸이 있을 때만
-    $imgExtra = array_values(array_intersect(['image_thumb_url', 'image_spec_url'], $pcols));
+    $imgExtra = array_values(array_intersect(['image_thumb_url', 'image_spec_url', 'image_case_url'], $pcols));
     $sycCols  = array_column($pdo->query('SHOW COLUMNS FROM syc_products')->fetchAll(), 'Field');
     $cols = array_merge($cols, $imgExtra);
     $upd = implode(', ', array_map(static fn($c) => "{$c} = n.{$c}", array_diff($cols, ['external_source', 'external_id'])));
@@ -179,7 +179,8 @@ function syc_publish_apply(PDO $pdo, string $mode): array
                    (int) $p['price_b2c'], (int) $p['price_b2b'], (int) $p['cost_price'], (int) $p['stock_qty'],
                    $p['external_source'], $p['external_id'], $p['source_url'], $p['image_file'] ?: $p['image_thumb_file'], $live ? (int) $p['is_active'] : 0);
         foreach ($imgExtra as $c) {
-            $vals[] = $c === 'image_thumb_url' ? ($p['image_thumb_file'] ?? null) : (in_array('image_spec_file', $sycCols, true) ? ($p['image_spec_file'] ?? null) : null);
+            $sc = ['image_thumb_url' => 'image_thumb_file', 'image_spec_url' => 'image_spec_file', 'image_case_url' => 'image_case_file'][$c];
+            $vals[] = in_array($sc, $sycCols, true) ? ($p[$sc] ?? null) : null;
         }
         $pins->execute($vals);
         $n++;
@@ -315,7 +316,7 @@ function syc_publish_std_apply(PDO $pdo, ?string $focusSource = null): array
     $cols = array_merge(['category_id', 'name', 'brand', 'spec', 'spec_code'], $dimCols,
                         ['spec_option', 'spec_dims_src', 'spec_detail', 'unit', 'weight_kg', 'description', 'price_b2c', 'price_b2b', 'cost_price', 'stock_qty',
                          'external_source', 'external_id', 'source_url', 'image_url', 'is_active']);
-    $imgExtra = array_values(array_intersect(['image_thumb_url', 'image_spec_url'], $pcols));
+    $imgExtra = array_values(array_intersect(['image_thumb_url', 'image_spec_url', 'image_case_url'], $pcols));
     $sycCols  = array_column($pdo->query('SHOW COLUMNS FROM syc_products')->fetchAll(), 'Field');
     $cols = array_merge($cols, $imgExtra);
     $upd = implode(', ', array_map(static fn($c) => "{$c} = n.{$c}", array_diff($cols, ['external_source', 'external_id'])));
@@ -367,7 +368,8 @@ function syc_publish_std_apply(PDO $pdo, ?string $focusSource = null): array
                    (int) $p['price_b2c'], (int) $p['price_b2b'], (int) $p['cost_price'], (int) $p['stock_qty'],
                    $p['external_source'], $p['external_id'], $p['source_url'], $p['image_file'] ?: $p['image_thumb_file'], (int) $p['is_active']);
         foreach ($imgExtra as $c) {
-            $vals[] = $c === 'image_thumb_url' ? ($p['image_thumb_file'] ?? null) : (in_array('image_spec_file', $sycCols, true) ? ($p['image_spec_file'] ?? null) : null);
+            $sc = ['image_thumb_url' => 'image_thumb_file', 'image_spec_url' => 'image_spec_file', 'image_case_url' => 'image_case_file'][$c];
+            $vals[] = in_array($sc, $sycCols, true) ? ($p[$sc] ?? null) : null;
         }
         $pins->execute($vals);
         $n++;

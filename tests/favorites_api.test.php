@@ -235,11 +235,9 @@ ok('마이페이지: 카테고리 탭 4개(아이콘·role=tab) + 자주찾는 �
     substr_count($html, 'role="tab"') === 4 && strpos($html, 'mp-tab-favorites active') !== false
     && substr_count($html, 'class="mp-tab-ico"') === 4 && strpos($html, 'id="fav-total"') !== false);
 [, , $html] = http('GET', "{$base}/mypage.php?tab=favorites", null, $jCorp);
-ok('기업회원 마이페이지: 목록 + 즉시견적 링크 유지', strpos($html, 'id="fav-list-wrap"') !== false && strpos($html, 'btn-to-quick') !== false);
-[, , $html] = http('GET', "{$base}/estimate-quick.php", null, $jCust);
-ok('즉시견적 화면은 여전히 기업회원 전용(개인회원에게 단골품목 영역 없음)', strpos($html, 'id="fav-list"') === false);
-[, , $html] = http('GET', "{$base}/estimate-quick.php", null, $jCorp);
-ok('기업회원 즉시견적 단골품목 영역 유지', strpos($html, 'id="fav-list"') !== false);
+ok('기업회원 마이페이지: 목록 있음 + 즉시견적 바로가기 버튼 없음(12-03 제거)', strpos($html, 'id="fav-list-wrap"') !== false && strpos($html, 'btn-to-quick') === false);
+[$st] = http('GET', "{$base}/estimate-quick.php", null, $jCorp);
+ok('예전 즉시견적 화면 제거(12-03) — 404', $st === 404);
 [$st, $d] = http('POST', "{$base}/api/estimate/quick-items.php", ['action' => 'list'], $jCust);
 ok('즉시견적 API 권한 그대로(개인회원 403)', $st === 403);
 
@@ -290,17 +288,15 @@ ok('공급업체·규격·단위·중량이 한 정보 그룹(pd-spec-rows 1개)
     && (!vendors_available() || $pos('>공급업체<') < $pos('>규격<')) && $pos('>규격<') < $pos('>단위<') && $pos('>단위<') < $pos('>중량<'));
 ok('견적 수량 스테퍼(− 1 +)가 계산기 바로 위, 계산기 수량과 별도 id', preg_match('/id="pdQtyMinus"[^>]*disabled>&minus;<\\/button>\\s*<input type="number" class="pd-qty-input" id="pdQty" value="1" min="1" max="999"/', $html) === 1
     && $pos('class="pd-qty-row"') < $pos('class="pd-freight"') && $pos('id="frQty"') > $pos('class="pd-freight"'));
-ok('계산기: "현장" 라벨 제거, 지역 선택+계산 버튼 같은 행(pd-freight-dest)', strpos($html, '<label for="frDest">') === false
-    && preg_match('/class="pd-freight-dest">\\s*<select id="frDest"[^>]*aria-label="현장\\(도착\\) 지역"/', $html) === 1
-    && $pos('class="pd-freight-dest"') < $pos('class="pd-freight-btn"'));
+ok('계산기(12-08 시안 After1): 도착지 칸·경유지 추가·운임비 계산 버튼 순서', $pos('id="frDestBox"') > $pos('class="pd-freight"')
+    && $pos('id="frDestBox"') < $pos('id="frViaOn"') && $pos('id="frViaOn"') < $pos('class="pf-calc"') && strpos($html, '/assets/freight-region.js') !== false);
 ok('견적에 넣기는 공통 수량(pdQtyValue) 사용 + 계산기 수량과 양방향 동기화(1~999), 계산기 입력 UI(숫자 입력) 유지',
     strpos($html, 'quantity: pdQtyValue()') !== false
     && strpos($html, "fr.addEventListener('input'") !== false && strpos($html, "input.addEventListener('input'") !== false
     && strpos($html, '.dispatchEvent(') === false
     && strpos($html, '<input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()">') !== false);
-ok('계산기: 운임은 계산 버튼으로만 조회(지역 선택·수량 변경은 총중량만 갱신, 진입 시 자동 조회 없음)',
-    strpos($html, '<select id="frDest" onchange="updateFreightWeight()"') !== false
-    && strpos($html, '<button type="button" class="pd-freight-btn" onclick="calcFreight()">계산</button>') !== false
+ok('계산기: 운임은 운임비 계산 버튼으로만 조회(지역 선택·수량 변경은 총중량만 갱신, 진입 시 자동 조회 없음)',
+    strpos($html, '<button type="button" class="pf-calc" onclick="calcFreight()">운임비 계산</button>') !== false
     && substr_count($html, 'calcFreight()') === 1
     && strpos($html, "window.updateFreightWeight()") !== false
     && preg_match('/window\.updateFreightWeight=function\(\)\{(?:(?!window\.calcFreight).)*fetch\(/s', $html) !== 1);

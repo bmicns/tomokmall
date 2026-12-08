@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 /**
- * GET /api/freight.php?product_id={id}&dest={시도}&qty={수량}
- * 상품 1종의 예상 운임(거리×톤급) 산출.
+ * GET /api/freight.php?product_id={id}&dest={지역 키}&via={경유지 키(선택)}&qty={수량}
+ * 상품 1종의 예상 운반비(T map 화물차 거리 × 자동 배차 차량) 산출 — app/freight.php.
  *
- * 인증: 불필요(운임 시세는 민감정보 아님). 검증: id/qty 정수, dest는 시도 화이트리스트.
+ * 인증: 불필요(운임 시세는 민감정보 아님). 검증: id/qty 정수, dest·via 는 지역 목록(FREIGHT_REGIONS·배편 지역)만.
  * 출처: 화물중개 콜업체 공시 시세(신뢰도 中) — 응답에 "예상·참고" 단서 포함.
  */
 
@@ -21,9 +21,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 $productId = (int) ($_GET['product_id'] ?? 0);
 $dest      = trim((string) ($_GET['dest'] ?? ''));
+$via       = trim((string) ($_GET['via'] ?? ''));
 $qty       = max(1, min(99999, (int) ($_GET['qty'] ?? 1)));
+$isRegion  = fn(string $k): bool => isset(FREIGHT_REGIONS[$k]) || isset(FREIGHT_SHIP_REGIONS[$k]);
 
-if ($productId <= 0 || !isset(FREIGHT_SIDO_COORDS[$dest])) {
+if ($productId <= 0 || !$isRegion($dest) || ($via !== '' && !$isRegion($via))) {
     echo json_encode(['ok' => false, 'error' => '도착 지역과 상품을 확인해 주세요.']);
     exit;
 }
@@ -37,7 +39,8 @@ if (!$pdo) {
 try {
     // 상품 + 카테고리 대/중분류(출하권역 판정용)
     $st = $pdo->prepare(
-        'SELECT p.spec, p.name,
+        'SELECT p.spec, p.name, p.dim_l,
+                c.name    AS cat_name,
                 mid.name  AS mid_name,
                 root.name AS root_name
          FROM products p
@@ -58,6 +61,9 @@ if (!$p) {
     exit;
 }
 
+// 길이 규칙 A·따로 안내 품목(PHC파일) — app/freight.php freight_line_length
+$len = freight_line_length((string) $p['name'], (string) ($p['cat_name'] ?? ''), $p['mid_name'] ?? null, $p['dim_l'] ?? null);
+
 // 단위중량(kg) 추출 (spec의 '중량: 950kg' / '2,640kg' — 천단위 쉼표 허용)
 $sp     = parse_spec_field((string) $p['spec']);
 $unitKg = freight_unit_kg((string) $sp['weight']);
@@ -68,22 +74,31 @@ if ($unitKg <= 0) {
 
 $origin  = freight_origin_sido($p['root_name'] ?? null, $p['mid_name'] ?? null);
 $totalKg = $unitKg * $qty;
-$est     = freight_estimate($origin, $dest, $totalKg);
+$est     = freight_estimate_lines([['unit_kg' => $unitKg, 'qty' => $qty, 'origin' => $origin, 'len_m' => $len['len_m'], 'ask' => $len['ask']]], $dest, $via !== '' ? $via : null);
 
-if (!$est['ok']) {
-    echo json_encode(['ok' => false, 'error' => $est['error'] ?? '운임 산출 불가']);
+if ($est['status'] === 'negotiate') {
+    echo json_encode(['ok' => true, 'status' => 'negotiate', 'msg' => $est['msg'] ?? '운반비를 따로 안내해 드립니다.', 'total_kg' => $totalKg], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($est['status'] !== 'ok') {
+    echo json_encode(['ok' => false, 'error' => '운반비를 계산하지 못했습니다. 담당자 확인 후 안내드립니다.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 echo json_encode([
     'ok'       => true,
-    'origin'   => $origin,
-    'dest'     => $dest,
+    'status'   => 'ok',
+    'origin'   => '경기',
+    'dest'     => freight_region_label($est['dest']),
+    'via'      => $est['via'] !== null ? freight_region_label($est['via']) : null,
     'km'       => $est['km'],
-    'over400'  => $est['over400'],
     'unit_kg'  => $unitKg,
     'qty'      => $qty,
     'total_kg' => $totalKg,
-    'trucks'   => $est['trucks'],   // [{ton,count,each,sub}]
-    'freight'  => $est['total'],    // 예상 운임(원, 부가세별도·지게차상하차·편도)
+    'trucks'   => $est['trucks'],   // '5톤 1대'
+    'by_len'   => $est['by_len'],
+    'lines'    => $est['lines'],    // 경유 금액 줄
+    'why'      => $est['why'],
+    'source'   => $est['source'],   // tmap | table(대체용 거리 표)
+    'freight'  => $est['freight'],  // 예상 운반비(원, 부가세 별도·지게차 상하차·편도)
 ], JSON_UNESCAPED_UNICODE);

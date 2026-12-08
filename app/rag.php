@@ -2349,6 +2349,7 @@ function rag_strip_unlisted_dims(string $text, array $cards, array $messages): s
 /**
  * 여러 줄 설치의 줄별 수량 기준 한 줄 (순수 함수, 사용자 요청 2026-11-27 — '10m 4본 + 15m 6본' 을 답에 꼭).
  * 이번 표 제품의 qty_basis(줄마다 올림 계산, 서버 값 그대로)를 제품 1개 길이별로 묶어 '수량 기준(줄별)' 한 문단으로. 답에 이미 줄별 수량이 있으면 그대로.
+ * 지금은 rag_process 가 부르지 않음(12-01 — 두 상담 모두 수량 안내 레이어로). 되돌릴 때 다시 부른다.
  */
 function rag_runs_basis_line(string $text, array $cards, ?array $runs): string
 {
@@ -3165,7 +3166,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     if (ai_install_runs_enabled()) {
         // 근거 없는 효과·성능 문장('하중을 견딜 수 있는'·'신뢰성이 높습니다') 빼기, 여러 줄 설치면 줄별 수량 기준 한 줄(사용자 요청 11-27)
         $responseText = rag_strip_unsupported_claims($responseText, (bool) array_filter($turnCards, static fn($c) => ($c['load_check'] ?? '') === 'verified' || isset($c['load_grade'])), rag_is_curb_only($messages));
-        $responseText = rag_runs_basis_line($responseText, $turnCards, $runsCtx);
+        // 줄별 수량 기준 문단(rag_runs_basis_line)은 답변 글에 넣지 않는다 — 두 상담 모두 '권장 N개' 수량 안내 레이어로(기존 상담 표 11-30, 빠른 상담 견적 목록 12-01)
         $responseText = rag_strip_unlisted_dims($responseText, $turnCards, $messages);   // 표에 없는 치수('길이 1m')를 덧붙이지 않음(사용자 요청 11-27)
     }
     // 빠른 상담: 도구 없이 질문만 한 답 → 기존 상담과 같은 필수 항목 질문(폭·설치 길이 줄 구성·차량 등, 이미 말한 항목 빼고)으로 고정(사용자 요청 11-26)

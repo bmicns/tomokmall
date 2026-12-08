@@ -62,14 +62,19 @@ if ($favUserId > 0) {
 // category_gallery 는 database/ 스키마·마이그레이션에 없는 테이블이라 로컬 DB 등에는 없을 수 있다.
 // 조회 실패(테이블 없음) 시 상세 전체가 500 이 되지 않도록 상품 목록(products.php)과 같이 '준비 중' 표시로 폴백.
 $galleryImgs = [];
-if ($p['mid_id'] && db()) {
+// 상품에 적어 둔 시공사례 이미지(products.image_case_url — 2026-12-04, S38)가 먼저, 그 뒤에 중분류 시공사례
+foreach (product_case_images($p['image_case_url'] ?? null) as $caseUrl) {
+    $galleryImgs[] = ['image_url' => $caseUrl, 'caption' => $p['name'] . ' 시공사례'];
+}
+$caseOwn = count($galleryImgs);
+// 상품 시공사례가 있으면 중분류 시공사례는 붙이지 않는다(마스터님 2026-12-07 — 다른 제품 사진이 섞여 보이던 문제). 없을 때만 중분류 시공사례
+if ($caseOwn === 0 && $p['mid_id'] && db()) {
     try {
         $gst = db()->prepare("SELECT image_url, caption FROM category_gallery WHERE category_id = ? ORDER BY sort_order LIMIT 6");
         $gst->execute([(int)$p['mid_id']]);
         $galleryImgs = $gst->fetchAll();
     } catch (\Throwable $e) {
         error_log('product.php category_gallery 조회 실패: ' . $e->getMessage());
-        $galleryImgs = [];
     }
 }
 
@@ -169,7 +174,6 @@ render_header($p['name']);
 .pd-qty-stepper .pd-qty-input, .pd-qty-stepper .pd-qty-input:focus{width:64px;padding:0 4px;border:none;border-left:1px solid var(--color-border);border-right:1px solid var(--color-border);border-radius:0;background:#fff;font-size:15px;font-weight:600;color:var(--color-text-primary);text-align:center;-moz-appearance:textfield;appearance:textfield}
 .pd-qty-input::-webkit-outer-spin-button, .pd-qty-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pd-qty-unit{font-size:13px;color:var(--color-text-secondary)}
-.pd-brand-text{font-size:13px;color:var(--color-text-secondary);margin-bottom:16px}
 .pd-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .pd-bdg{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px}
 .pd-bdg-load{background:#EEF1F4;color:#5B6B7B}
@@ -213,8 +217,9 @@ render_header($p['name']);
 .gallery-thumb{width:auto;height:88px;border:1px solid var(--color-border);border-radius:0;overflow:hidden;cursor:pointer}
 .gallery-thumb img{width:100%;height:100%;object-fit:cover}
 .gallery-thumb.active,.gallery-thumb:hover{border-color:#004ea1}
-.gallery-main{flex:1;border-radius:8px;overflow:hidden;background:#f7f7f7;min-height:400px;display:flex;align-items:center;justify-content:center}
-.gallery-main img{max-width:100%;max-height:500px;object-fit:contain}
+/* 큰 사진 칸: 작은 원본도 세로를 칸 높이에 꽉 채움(가로는 비율대로, 넘치면 칸 폭에 맞춤 — 마스터님 2026-12-07) */
+.gallery-main{flex:1;border-radius:8px;overflow:hidden;background:#f7f7f7;height:500px;display:flex;align-items:center;justify-content:center}
+.gallery-main img{width:100%;height:100%;object-fit:contain}
 /* 상용콘크리트 상품: 주요·세부 치수(기존 표 머리 굵은 선·회색 구분선과 같은 모양) */
 .pd-dim{margin-top:28px}
 .pd-dim h2{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--color-text-primary)}
@@ -247,6 +252,9 @@ render_header($p['name']);
 .pd-info-text ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
 .pd-info-text li{font-size:14px;color:var(--color-text-secondary);line-height:1.7}
 .pd-info-text li strong{color:var(--color-text-primary);font-weight:600}
+.pd-info-text ul+h4{margin-top:28px}
+.pd-info-more{margin:20px 0 0;font-size:13px;color:var(--color-text-secondary)}
+.pd-info-more a{color:var(--color-primary);text-decoration:underline}
 @media(max-width:800px){
   .pd-body{grid-template-columns:1fr}
   .pd-img-area{min-height:280px;padding:20px}
@@ -255,6 +263,7 @@ render_header($p['name']);
   .pd-price-val{font-size:24px}
   .pd-price-grade .pd-price-val{font-size:15px}
   .gallery-layout{grid-template-columns:1fr}
+  .gallery-main{height:420px}
   .gallery-thumbs{flex-direction:row;flex-wrap:wrap}
 }
 @media(max-width:640px){
@@ -279,7 +288,7 @@ render_header($p['name']);
   .pd-tab-btn{height:46px;font-size:14px}
   .pd-tab-panel,.pd-tab-panel2{padding:20px 0}
   .pd-others-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .gallery-main{min-height:220px}
+  .gallery-main{height:260px}
   .gallery-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}
   .gallery-thumb{height:72px}
   /* 견적 수량: 라벨·스테퍼·단위가 한 줄에 들어가도록 폭만 줄임(높이 44px 유지) */
@@ -328,7 +337,6 @@ render_header($p['name']);
             <?php if (!empty($p['description'])): ?>
             <div class="pd-desc"><?= nl2br(e($p['description'])) ?></div>
             <?php endif; ?>
-            <?php if ($p['brand']): ?><div class="pd-brand-text"><?= e($p['brand']) ?></div><?php endif; ?>
             <?php
             // 상품명·설명에서 상태 배지 도출
             $pdBadges = [];
@@ -413,58 +421,114 @@ render_header($p['name']);
             </div>
             <hr class="pd-divider">
             <?php if ($unitKg > 0): ?>
-            <?php $sidoList = array_keys(FREIGHT_SIDO_COORDS); ?>
+            <style>
+            /* 운반비 계산기(시안 FreightDetailAfter 12-07, 지역 = 시·군 + 검색 + 경유지) */
+            .pf-in{display:flex;align-items:center;gap:8px}
+            .pf-in label{width:38px;font-size:13px;color:#777777}
+            .pf-in input{width:90px;padding:6px 8px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;background:#F3F3F3}
+            .pf-u{font-size:13px;color:#777777}
+            .pf-dest{display:flex;align-items:center;gap:6px;margin-top:8px}
+            .pf-lb{flex-shrink:0;width:40px;font-size:13px;color:#777777}
+            .pf-dest select{flex:1 1 0;min-width:0;height:40px;padding:0 32px 0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23777777' stroke-width='1.5'/></svg>") no-repeat right 12px center}
+            .pf-dest select:focus,.pf-q:focus{outline:none;border-color:#004EA1}
+            .pf-q{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;background:#fff}
+            .pf-ic{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #DDDDDD;border-radius:6px;background:#fff;color:#555555;cursor:pointer;font-size:12px;font-family:inherit;padding:0}
+            .pf-qw{position:relative;flex:1 1 0;min-width:0;display:flex}
+            .pf-qw .pf-q{flex:1 1 0}
+            .pf-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:224px;overflow-y:auto;border:1px solid #DDDDDD;border-radius:6px;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08)}
+            .pf-sg li{border-bottom:1px solid #EEEEEE}
+            .pf-sg li:last-child{border-bottom:none}
+            .pf-sg button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;font-family:inherit;color:#222222;cursor:pointer}
+            .pf-sg button:hover{background:#F5F5F5}
+            .pf-sg .none{padding:8px 14px;font-size:13px;color:#777777}
+            .pf-via{display:flex;align-items:center;gap:6px;margin:10px 0 0 46px;font-size:13px;color:#222222;cursor:pointer}
+            .pf-via input{width:16px;height:16px;margin:0;accent-color:#004EA1}
+            .rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:2px 0 8px;padding:12px 0;border-top:1px solid #e2e8f4;border-bottom:1px solid #e2e8f4}
+            .rt-i{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:#222222}
+            .rt-b{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:#EEF4FB;border:1px solid #A9C4E4;color:#004EA1;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
+            .rt-v{min-width:0;overflow-wrap:anywhere}
+            .pf-wait{font-size:13px;color:#777777}
+            .pf-calc{display:block;width:100%;height:44px;margin-top:12px;background:#004EA1;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+            .pf-calc:hover{background:#003A7A}
+            .pf-out{margin-top:10px;font-size:14px;color:#222222;line-height:1.6}
+            .pf-out strong{color:#004EA1;font-weight:700}
+            .pf-sub{font-size:12.5px;color:#777777}
+            .pf-cost{margin-top:6px;font-size:15px}
+            .pf-cost strong{color:#e12020;font-size:17px}
+            .pf-cost span{font-size:12px;color:#777777}
+            .pf-ask{color:#222222;font-size:17px;font-weight:700}
+            .pf-sur{margin-top:4px;font-size:13px;color:#222222;line-height:1.6}
+            .pf-sur b{font-weight:600}
+            .pf-note{margin:10px 0 0;padding:8px 0 0;border-top:1px solid #e2e8f4;list-style:none}
+            .pf-note li{position:relative;padding-left:0;font-size:12px;color:#777777;line-height:1.6}
+            .pf-note a{color:#004EA1;text-decoration:underline}
+            .pf-sg[hidden],.pf-dest[hidden]{display:none}
+            </style>
             <div class="pd-freight" data-pid="<?= (int) $p['id'] ?>" data-unitkg="<?= $unitKg ?>">
                 <div class="pd-freight-title">🚚 물량·운반비 계산기</div>
-                <div class="pd-freight-in">
-                    <label for="frQty">수량</label>
-                    <input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()">
-                    <span class="pd-freight-unit"><?= e($frUnit) ?></span>
-                </div>
-                <div class="pd-freight-dest">
-                    <select id="frDest" onchange="updateFreightWeight()" aria-label="현장(도착) 지역">
-                        <option value="">지역 선택</option>
-                        <?php foreach ($sidoList as $s): ?><option value="<?= e($s) ?>"><?= e($s) ?></option><?php endforeach; ?>
-                    </select>
-                    <button type="button" class="pd-freight-btn" onclick="calcFreight()">계산</button>
-                </div>
-                <div class="pd-freight-out" id="frOut">현장(도착) 지역을 선택하고 계산 버튼을 누르면 예상 운임을 계산합니다.</div>
-                <p class="pd-freight-note">단위중량 <?= number_format($unitKg) ?>kg 기준. 운임은 <strong>화물 시세(부가세 별도·지게차 상하차·편도)</strong>로 산출한 <strong>예상치(참고용)</strong>이며, 실제 운반비는 상·하차 방식·거리·차량 수급에 따라 <a href="/estimate.php">견적요청</a> 시 확정됩니다.</p>
+                <div class="pf-in"><label for="frQty">수량</label><input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()"><span class="pf-u"><?= e($frUnit) ?></span></div>
+                <div class="pf-dest"><span class="pf-lb">도착지</span><span id="frDestBox" style="display:contents"></span></div>
+                <label class="pf-via"><input type="checkbox" id="frViaOn">경유지 추가</label>
+                <div class="pf-dest" id="frViaRow" hidden><span class="pf-lb">경유지</span><span id="frViaBox" style="display:contents"></span></div>
+                <button type="button" class="pf-calc" onclick="calcFreight()">운임비 계산</button>
+                <div class="pf-out" id="frOut" aria-live="polite"></div>
+                <ul class="pf-note">
+                    <li>부가세 별도, 지게차 상하차·편도 기준입니다. (단위중량 <?= number_format($unitKg) ?>kg)</li>
+                    <li>경유지는 한 곳까지 추가할 수 있습니다.</li>
+                    <li>크레인·수작업 하차, 대형차 진입이 어려운 현장은 추가 운반비가 <br>발생할 수 있습니다.</li>
+                    <li>저상(로베드) 차량이 필요한 화물은 운반비를 따로 안내해 드립니다.</li>
+                    <li>계산된 운반비는 예상 금액이며, 차량 수급에 따라 차이가 <br>발생할 수 있습니다. 실제 운반비는 <a href="/estimate.php">견적요청</a> 시 확정됩니다.</li>
+                </ul>
             </div>
+            <script src="/assets/freight-region.js?v=20261208"></script>
             <script>
             (function(){
               var box=document.querySelector('.pd-freight'); if(!box) return;
               var pid=box.dataset.pid, uk=parseFloat(box.dataset.unitkg||'0');
               var out=document.getElementById('frOut'), ctrl=null;
+              var DATA=<?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+              var CLS={sel:'',ic:'pf-ic',qw:'pf-qw',q:'pf-q',sg:'pf-sg'};
+              function changed(){ window.updateFreightWeight(); }
+              var dest=FreightRegion(document.getElementById('frDestBox'),{data:DATA,cls:CLS,name:'도착지',onChange:changed});
+              var via=FreightRegion(document.getElementById('frViaBox'),{data:DATA,cls:CLS,name:'경유지',onChange:changed});
+              var viaOn=document.getElementById('frViaOn'), viaRow=document.getElementById('frViaRow');
+              viaOn.onchange=function(){ viaRow.hidden=!viaOn.checked; changed(); };
+              function esc(t){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
               function frInput(){
                 var q=Math.max(1, parseInt((document.getElementById('frQty').value||'1'),10));
                 var tot=uk*q;
                 var totStr = tot>=1000 ? (Math.round(tot/100)/10).toLocaleString()+'톤('+Math.round(tot).toLocaleString()+'kg)' : Math.round(tot).toLocaleString()+'kg';
-                return {q:q, dest:document.getElementById('frDest').value, totStr:totStr};
+                return {q:q, dest:dest.get(), via:viaOn.checked?via.get():'', totStr:totStr};
               }
               // 수량·지역 변경: 총중량만 다시 표시(운임 조회 없음). 표시 중인 운임·진행 중인 조회는 지워 다른 조건의 운임이 남지 않게 함
               window.updateFreightWeight=function(){
                 var v=frInput();
                 if(ctrl){ ctrl.abort(); ctrl=null; }
-                out.innerHTML='총중량 <strong>'+v.totStr+'</strong> · '+(v.dest ? '계산 버튼을 누르면 예상 운임을 계산합니다.' : '현장 지역을 선택하고 계산 버튼을 누르면 예상 운임을 계산합니다.');
+                out.innerHTML='총중량 <strong>'+v.totStr+'</strong>';
               };
-              // '계산' 버튼을 눌렀을 때만 예상 운임 조회
+              // '운임비 계산' 버튼을 눌렀을 때만 예상 운임 조회
               window.calcFreight=function(){
-                var v=frInput(), q=v.q, dest=v.dest, totStr=v.totStr;
-                if(!dest){ out.innerHTML='총중량 <strong>'+totStr+'</strong> · 현장(도착) 지역을 먼저 선택해 주세요.'; document.getElementById('frDest').focus(); return; }
-                out.textContent='총중량 '+totStr+' · 운임 계산 중…';
+                var v=frInput();
+                if(!v.dest){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">도착지를 선택해 주세요.</div>'; return; }
+                if(viaOn.checked && !v.via){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">경유지를 선택해 주세요.</div>'; return; }
+                out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-wait">운임 계산 중…</div>';
                 if(ctrl) ctrl.abort(); ctrl=new AbortController();
-                fetch('/api/freight.php?product_id='+encodeURIComponent(pid)+'&dest='+encodeURIComponent(dest)+'&qty='+q,{signal:ctrl.signal})
+                fetch('/api/freight.php?product_id='+encodeURIComponent(pid)+'&dest='+encodeURIComponent(v.dest)+(v.via?'&via='+encodeURIComponent(v.via):'')+'&qty='+v.q,{signal:ctrl.signal})
                   .then(function(r){return r.json();})
                   .then(function(d){
-                    if(!d.ok){ out.textContent=d.error||'운임을 계산할 수 없습니다.'; return; }
-                    var tr=d.trucks.map(function(t){return t.ton+'톤×'+t.count;}).join(' + ');
-                    var html='총중량 <strong>'+totStr+'</strong> · 차량 <strong>'+tr+'</strong> ('+d.origin+'→'+d.dest+' 약 '+Math.round(d.km)+'km)';
-                    html+='<div class="pd-freight-cost">예상 운임 <strong>'+d.freight.toLocaleString()+'원</strong> <span>(부가세 별도)</span></div>';
-                    if(d.over400) html+='<div class="pd-freight-warn">400km 초과 장거리는 별도 협의가 필요합니다.</div>';
-                    out.innerHTML=html;
+                    if(!d.ok){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-sur">'+esc(d.error||'운반비를 계산하지 못했습니다.')+'</div>'; return; }
+                    if(d.status==='negotiate'){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-cost">예상 운임 <span class="pf-ask">별도 문의</span></div><div class="pf-sur">'+esc(d.msg)+'</div>'; return; }
+                    var rt='<div class="rt"><div class="rt-i"><span class="rt-b">출발</span><span class="rt-v">경기</span></div>';
+                    if(d.via) rt+='<div class="rt-i"><span class="rt-b">경유</span><span class="rt-v">'+esc(d.via)+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">도착</span><span class="rt-v">'+esc(d.dest)+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">거리</span><span class="rt-v">약 '+Math.round(d.km).toLocaleString()+'km</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">중량</span><span class="rt-v">'+v.totStr+'</span></div>';
+                    rt+='<div class="rt-i"><span class="rt-b">차량</span><span class="rt-v">'+esc(d.trucks)+'</span></div></div>';
+                    rt+='<div class="pf-cost">예상 운임 <strong>'+d.freight.toLocaleString()+'원</strong> <span>(부가세 별도)</span></div>';
+                    (d.lines||[]).concat(d.why||[]).forEach(function(t){ rt+='<div class="pf-sur">'+esc(t)+'</div>'; });
+                    out.innerHTML=rt;
                   })
-                  .catch(function(e){ if(e.name!=='AbortError') out.textContent='운임 계산 중 오류가 발생했습니다.'; });
+                  .catch(function(e){ if(e.name!=='AbortError') out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-sur">운반비를 계산하지 못했습니다. 잠시 후 다시 시도해 주세요.</div>'; });
               };
               updateFreightWeight();
             })();
@@ -514,7 +578,7 @@ render_header($p['name']);
             <div class="gallery-layout">
                 <div class="gallery-thumbs">
                     <?php foreach ($galleryImgs as $i => $gi): ?>
-                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" onclick="setGallery('<?= e($gi['image_url']) ?>',this)">
+                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-src="<?= e($gi['image_url']) ?>" onclick="setGallery(this.dataset.src,this)">
                         <img src="<?= e($gi['image_url']) ?>" alt="<?= e($gi['caption']) ?>">
                     </div>
                     <?php endforeach; ?>
@@ -570,7 +634,7 @@ render_header($p['name']);
                     <li>현장 상황 및 수급 여건에 따라 납기일이 변경될 수 있습니다.</li>
                     <li>규격·수량·납기는 반드시 <strong>사전 협의</strong> 후 발주해 주시기 바랍니다.</li>
                     <li>주문 후 취소 시 기발생 물류비용이 청구될 수 있습니다.</li>
-                    <li>현장 계측 오류로 인한 반품·교환은 불가합니다. 수량 확인 후 주문해 주세요.</li>
+                    <li>수량을 잘못 계산해 반품하시는 경우 왕복 운송비와 상하차비는 고객 부담입니다. 수량 확인 후 주문해 주세요.</li>
                 </ul>
             </div>
         </div>
@@ -583,15 +647,23 @@ render_header($p['name']);
                     <li>건설자재 특성상 <strong>화물 차량</strong>으로 배송되며, 배송비는 지역·수량·제품에 따라 별도 산정됩니다.</li>
                     <li>도서·산간 지역은 추가 운반비가 발생할 수 있습니다.</li>
                     <li>현장 진입이 어려운 경우 별도 협의가 필요합니다.</li>
-                    <li>납기일은 재고 상황 및 생산 일정에 따라 달라질 수 있으며, 담당자가 확인 후 안내드립니다.</li>
+                    <li>배송기간: 주문일로부터 <strong>7일 이내</strong> 배송됩니다. 주문 제작 상품이거나 생산 일정·재고·날씨로 늦어지는 경우 주문 확인 때 배송 예정일을 안내드립니다.</li>
+                    <li>상품은 공급업체(제조 공장)에서 현장으로 바로 출고될 수 있습니다.</li>
                 </ul>
                 <h4>교환/반품 안내</h4>
                 <ul>
-                    <li>제품 하자·오배송의 경우 수령일로부터 <strong>7일 이내</strong>에 연락주시면 교환·반품 처리해 드립니다.</li>
-                    <li>단순 변심, 현장 사정에 의한 반품은 원칙적으로 불가합니다.</li>
-                    <li>반품 시 왕복 운송비 및 하역비는 고객 부담입니다.</li>
-                    <li>절단·가공된 제품은 교환·반품이 불가합니다.</li>
+                    <li>상품을 받은 날로부터 <strong>7일 이내</strong>에 교환·반품(청약철회)을 신청하실 수 있습니다.</li>
+                    <li>받은 상품이 표시·광고 또는 계약 내용과 다른 경우 받은 날로부터 3개월 이내, 그 사실을 안 날(알 수 있었던 날)로부터 30일 이내에 신청하실 수 있습니다.</li>
+                    <li>단순 변심에 의한 교환·반품 시 왕복 운송비와 상하차비는 고객 부담이며, 상품 하자·오배송의 경우 회사가 부담합니다.</li>
+                    <li>반품 상품이 회수된 날로부터 3영업일 이내에 환불해 드립니다. 카드 결제는 카드 결제 취소로 환불됩니다.</li>
                 </ul>
+                <h4>교환/반품이 불가능한 경우</h4>
+                <ul>
+                    <li>고객의 책임으로 상품이 파손·훼손된 경우</li>
+                    <li>현장에 설치·시공하는 등 사용하여 상품 가치가 크게 떨어진 경우</li>
+                    <li>고객 요청에 따라 따로 제작·절단·가공한 상품으로, 주문 전에 교환·반품 제한을 안내받고 동의하신 경우</li>
+                </ul>
+                <p class="pd-info-more">기업회원의 사업용 구매는 개별 거래 조건을 따릅니다. 자세한 내용은 <a href="/terms.php#t4">이용약관 제4장</a>을 확인해 주세요.</p>
             </div>
         </div>
         </div><!-- /.pd-tabs-wrap2 -->

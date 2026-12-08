@@ -25,9 +25,9 @@ function ktomok_bulk_columns(): array
         'cost_price' => ['int', [0, 4294967295]], 'external_id' => ['str', 80],
     ];
 }
-const KTOMOK_BULK_META_KEYS = ['category_slug', 'category_name', 'image_thumb_url', 'image_detail_url', 'image_spec_url'];
+const KTOMOK_BULK_META_KEYS = ['category_slug', 'category_name', 'image_thumb_url', 'image_detail_url', 'image_spec_url', 'image_case_url'];
 /** 엑셀 이미지 경로 3칸 → products 칸 */
-const KTOMOK_BULK_IMAGE_COLUMNS = ['image_thumb_url' => 'image_thumb_url', 'image_detail_url' => 'image_url', 'image_spec_url' => 'image_spec_url'];
+const KTOMOK_BULK_IMAGE_COLUMNS = ['image_thumb_url' => 'image_thumb_url', 'image_detail_url' => 'image_url', 'image_spec_url' => 'image_spec_url', 'image_case_url' => 'image_case_url'];
 const KTOMOK_BULK_PRICE_KEYS = ['price_b2c', 'price_b2b', 'cost_price'];
 
 /** 저장된 규격 줄 → 조각. '규격: A | 중량: 3,640kg | 단위: 본' → spec·weight·unit·rest. 이름표가 없으면 통째로 규격. 순수 함수 */
@@ -99,7 +99,7 @@ function ktomok_bulk_read_excel(string $file, string $ext, array $catIds): array
         $row['category_id'] = $catIds[$slug] ?? null;
         $row['_img'] = [];
         foreach (array_keys(KTOMOK_BULK_IMAGE_COLUMNS) as $k) {
-            [$v, $e] = syc_bulk_image_path($cells[$k] ?? '');
+            [$v, $e] = syc_bulk_image_cell($k, $cells[$k] ?? '');
             if ($e !== null) { $err[] = "[{$k}] {$e}"; }
             $row['_img'][$k] = $v;
         }

@@ -3,8 +3,11 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/auth.php';
 require __DIR__ . '/../../app/staff_layout.php';
+require __DIR__ . '/../../app/payment.php';
 
 $staffUser = require_staff();
+require_once __DIR__ . '/../../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 $id = (int)($_GET['id'] ?? 0);
 if (!$id) { header('Location: /staff/index.php'); exit; }
@@ -40,9 +43,22 @@ $total = $subtotal + ($estimate['shipping_fee'] ?? 0) - ($estimate['discount_amt
 $h = fn($v) => htmlspecialchars((string)($v ?? ''), ENT_QUOTES);
 $statusLabels = [
     'REQUESTED' => '접수됨', 'WORKING' => '작성중',
-    'SENT' => '발송됨', 'APPROVED' => '완료', 'CANCELED' => '취소',
+    'SENT' => '발송됨', 'APPROVED' => '완료', 'EXPIRED' => '기간 만료', 'CANCELED' => '취소',
 ];
 $isEditable = in_array($estimate['status'], ['REQUESTED', 'WORKING'], true);
+
+// 고객 결제 금액(회원 등급 단가·조정 단가 + 운임 − 할인 + 부가세 — 고객 견적 상세·결제와 같은 계산, app/payment.php)·결제 상태.
+// 결제 기능이 준비되지 않았으면(키·DB 칸) 이 칸은 안 보인다. 실패해도 견적 화면은 그대로
+$payInfo = null; $payLatest = null;
+if (payment_configured() && payment_schema_ready()) {
+    try {
+        $payInfo   = payment_load_estimate($id);
+        $payLatest = payment_latest_for_estimate($id);
+    } catch (\Throwable $e) {
+        $payInfo = null;
+    }
+}
+$isAdmin = ($staffUser['role'] ?? '') === 'admin';
 
 render_staff_header("견적 #{$id} 상세", 'estimates');
 ?>
@@ -73,6 +89,39 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fee-field label{font-size:12px;color:#666;flex-shrink:0;width:60px}
 .fee-field input{flex:1;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right;outline:none}
 .fee-field input:focus{border-color:#003580}
+/* 운반비 자동 계산 + 담당자 할증(12-08 결정: 기본 운반비는 T map 거리, 특수 지역·현장 할증은 담당자가 더함) */
+.fr-calc{margin:4px 0 12px;padding:10px;border:1px solid #e8eaed;border-radius:6px;background:#fafbfc;font-size:12px}
+.fr-calc-t{font-weight:600;color:#333;margin-bottom:6px}
+.fr-calc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;position:relative}
+.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 6px;background:#fff}
+.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right}
+.fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:11px;padding:0}
+.fr-qw{flex:1;position:relative;display:flex;min-width:0}
+.fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;padding:0 8px;font-size:12px}
+.fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:5px;background:#fff}
+.fr-sg[hidden]{display:none}
+.fr-sg button{display:block;width:100%;text-align:left;padding:6px 10px;border:none;background:none;font-size:12px;cursor:pointer}
+.fr-sg button:hover{background:#f5f5f5}
+.fr-btn{height:30px;padding:0 10px;border:1px solid #003580;border-radius:5px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
+.fr-btn.primary{background:#003580;color:#fff}
+.fr-out{color:#555;line-height:1.6;white-space:pre-line;margin-bottom:6px}
+.fr-base{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#333;margin:2px 0 6px}
+.fr-base[hidden]{display:none}
+.fr-base b{font-size:14px;color:#1a2035}
+.fr-warn{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;line-height:1.5}
+.fr-warn[hidden]{display:none}
+.fr-warn svg{flex-shrink:0;margin-top:2px}
+.fr-warn-t{color:#c2410c;font-size:12px}
+.fr-warn-s{color:#666;font-size:11px}
+.fr-sur-t{color:#666;margin:6px 0 6px}
+.fr-seg{display:inline-flex;gap:4px;margin-bottom:8px}
+.fr-seg button{border:none;background:none;border-radius:14px;padding:4px 10px;font-size:12px;color:#999;cursor:pointer}
+.fr-seg button[aria-pressed=true]{background:#eef0f3;color:#1a2035;font-weight:600}
+.fr-seg small{font-size:10px}
+.fr-sur-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.fr-sur-row input{flex:1;min-width:0;height:34px;border:1px solid #e0e0e0;border-radius:17px;padding:0 12px;font-size:13px;outline:none}
+.fr-sur-row input:focus{border-color:#003580}
+.fr-sur-row span{font-size:12px;color:#333;width:14px}
 </style>
 
 <!-- 상단 헤더 -->
@@ -163,7 +212,17 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
             </div>
             <div>
                 <div style="font-size:11px;color:#888;margin-bottom:3px">희망 납품일</div>
-                <div style="font-size:13px;font-weight:600"><?= $h($estimate['requested_date'] ?? '-') ?></div>
+                <div style="font-size:13px;font-weight:600"><?php
+                    // 희망 납품일: 견적 요청 화면은 requested_delivery_at(일시)에 저장(app/estimate.php). requested_date 는 옛 칸(읽기만)
+                    $reqAt = (string) ($estimate['requested_delivery_at'] ?? '');
+                    if ($reqAt !== '') {
+                        $reqTs   = strtotime($reqAt);
+                        $reqShow = $reqTs ? date(date('H:i', $reqTs) === '00:00' ? 'Y-m-d' : 'Y-m-d H:i', $reqTs) : $reqAt;
+                    } else {
+                        $reqShow = (string) ($estimate['requested_date'] ?? '') ?: '미정';
+                    }
+                    echo $h($reqShow);
+                ?></div>
             </div>
             <?php if ($estimate['memo']): ?>
             <div style="grid-column:span 2">
@@ -231,6 +290,29 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
             <label>운임비</label>
             <input type="number" id="shipping-fee" value="<?= (int)($estimate['shipping_fee'] ?? 0) ?>" min="0">
         </div>
+        <?php
+        $frItems = [];
+        foreach ($items as $it) { $frItems[] = (int) $it['product_id'] . ':' . max(1, min(9999, (int) $it['quantity'])); }
+        $frGuess = freight_region_from_address((string) ($estimate['site_address'] ?? ''));
+        ?>
+        <div class="fr-calc" data-items="<?= $h(implode(',', $frItems)) ?>">
+            <div class="fr-calc-t">운반비 계산 (기본 운반비 + 할증)</div>
+            <div class="fr-calc-row"><span id="fr-dest-box" style="display:contents"></span></div>
+            <div class="fr-calc-row"><button type="button" class="fr-btn" onclick="frStaffCalc()">기본 운반비 계산</button></div>
+            <div class="fr-base" id="fr-base-row" hidden><span>기본 운반비</span><b id="fr-base-val"></b></div>
+            <div class="fr-warn" id="fr-warn" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <div><div class="fr-warn-t">대체 거리 기준으로 계산되었습니다.</div><div class="fr-warn-s">견적 확정 전 실제 운임비를 확인해 주세요.</div></div>
+            </div>
+            <div class="fr-out" id="fr-staff-out">현장 지역을 고르고 기본 운반비를 계산하세요.</div>
+            <div class="fr-sur-t">추가 할증</div>
+            <div class="fr-seg" role="group" aria-label="할증 방식">
+                <button type="button" id="fr-mode-pct" aria-pressed="false" onclick="frStaffMode('pct')">비율 <small>(%)</small></button>
+                <button type="button" id="fr-mode-amt" aria-pressed="true" onclick="frStaffMode('amt')">금액 <small>(원)</small></button>
+            </div>
+            <div class="fr-sur-row"><input type="number" id="fr-sur" min="0" value="0" inputmode="numeric" aria-label="추가 할증" oninput="frStaffSum()"><span id="fr-sur-unit">원</span></div>
+            <div class="fr-calc-row"><span id="fr-staff-sum" style="flex:1">-</span><button type="button" class="fr-btn primary" onclick="frStaffApply()">운임비에 넣기</button></div>
+        </div>
         <div class="fee-field">
             <label>할인금액</label>
             <input type="number" id="discount-amt" value="<?= (int)($estimate['discount_amt'] ?? 0) ?>" min="0">
@@ -255,6 +337,33 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         </div>
     </div>
 
+    <?php if ($payInfo): $pa = $payInfo['amount']; $praw = $payLatest['raw'] ?? []; ?>
+    <!-- 고객 결제 -->
+    <div class="info-box">
+        <div class="info-box-title">고객 결제<?= payment_config()['mode'] === 'test' ? ' (테스트)' : '' ?></div>
+        <div class="total-row"><span style="color:#888">회원 구분</span><span><?= in_array($payInfo['owner_role'], ['corporate','staff','admin'], true) ? '기업회원가' : '개인회원가' ?></span></div>
+        <div class="total-row"><span style="color:#888">상품 금액</span><span><?= number_format($pa['goods']) ?>원</span></div>
+        <div class="total-row"><span style="color:#888">부가세</span><span><?= number_format($pa['vat']) ?>원</span></div>
+        <div class="total-row grand"><span>결제 금액</span><span><?= $pa['ok'] ? number_format($pa['final']) . '원' : '가격 문의 품목 있음' ?></span></div>
+        <?php if ($payLatest): ?>
+        <div class="total-row" style="padding-top:8px;border-top:1px solid #e8eaed;margin-top:4px">
+            <span style="color:#888">결제 상태</span>
+            <span><?php
+                $ps = ($praw['status'] ?? '');
+                echo $h($payLatest['order_status'] === 'CANCELED' || $payLatest['payment_status'] === 'CANCELED' ? '취소'
+                    : ($payLatest['payment_status'] === 'DONE' ? '결제 완료'
+                    : ($ps === 'VIRTUAL_ACCOUNT_ISSUED' ? '입금 대기' : '결제 진행 전')));
+            ?></span>
+        </div>
+        <?php if (payment_method_label($praw) !== ''): ?><div class="total-row"><span style="color:#888">결제 수단</span><span><?= $h(payment_method_label($praw)) ?></span></div><?php endif; ?>
+        <div class="total-row"><span style="color:#888">결제 번호</span><span style="font-size:11px;font-family:monospace"><?= $h($payLatest['payment_id']) ?></span></div>
+        <?php if ($isAdmin && $payLatest['order_status'] !== 'CANCELED' && ($payLatest['payment_status'] === 'DONE' || $ps === 'VIRTUAL_ACCOUNT_ISSUED')): ?>
+        <button class="btn btn-secondary" style="width:100%;height:36px;margin-top:8px" onclick="cancelPayment('<?= $h($payLatest['payment_id']) ?>')">결제 취소</button>
+        <?php endif; ?>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
     <!-- 액션 버튼 -->
     <div class="info-box" style="padding:14px">
         <?php if ($isEditable): ?>
@@ -274,6 +383,66 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 </div>
 </div><!-- /.est-layout -->
 
+<script src="/assets/freight-region.js?v=20261208"></script>
+<script>
+// 운반비 자동 계산(견적 요청 화면과 같은 계산, /api/freight-cart.php) + 담당자 할증 → 운임비 칸. 저장은 기존 '저장' 버튼
+(function () {
+    const box = document.getElementById('fr-dest-box');
+    if (!box) return;
+    let base = null;
+    const dest = FreightRegion(box, { data: <?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+        cls: { sel: '', ic: 'fr-ic', qw: 'fr-qw', q: 'fr-q', sg: 'fr-sg' }, name: '현장 지역',
+        value: <?= json_encode($frGuess ?? '', JSON_UNESCAPED_UNICODE) ?>, onChange: () => { base = null; frStaffSum(); } });
+    const out = document.getElementById('fr-staff-out');
+    window.frStaffCalc = async function () {
+        const k = dest.get();
+        if (!k) { out.textContent = '현장 지역을 골라 주세요.'; return; }
+        out.textContent = '계산 중…'; base = null; frStaffSum();
+        document.getElementById('fr-base-row').hidden = true; document.getElementById('fr-warn').hidden = true;
+        const items = document.querySelector('.fr-calc').dataset.items;
+        try {
+            const d = await (await fetch('/api/freight-cart.php?dest=' + encodeURIComponent(k) + '&items=' + encodeURIComponent(items))).json();
+            if (!d.ok) { out.textContent = d.error || '계산하지 못했습니다.'; return; }
+            if (d.status === 'ok') {
+                base = parseInt(d.freight) || 0;
+                document.getElementById('fr-base-val').textContent = base.toLocaleString() + '원';
+                document.getElementById('fr-base-row').hidden = false;
+                document.getElementById('fr-warn').hidden = d.source !== 'table';
+                out.textContent = '경기 → ' + d.dest + ' 약 ' + Math.round(d.km) + 'km\n' + d.trucks
+                    + (d.missing > 0 ? '\n중량 정보 없는 품목 ' + d.missing + '개는 빠짐' : '');
+            } else if (d.status === 'negotiate') { out.textContent = d.msg || '자동 계산 대상이 아닙니다.'; }
+            else { out.textContent = '중량 정보가 있는 품목이 없어 계산할 수 없습니다.'; }
+        } catch (e) { out.textContent = '계산하지 못했습니다.'; }
+        frStaffSum();
+    };
+    let mode = 'amt';
+    window.frStaffMode = function (m) {
+        mode = m;
+        document.getElementById('fr-mode-pct').setAttribute('aria-pressed', String(m === 'pct'));
+        document.getElementById('fr-mode-amt').setAttribute('aria-pressed', String(m === 'amt'));
+        const inp = document.getElementById('fr-sur');
+        inp.value = '0'; inp.max = m === 'pct' ? '100' : ''; inp.step = m === 'pct' ? '1' : '1000';
+        document.getElementById('fr-sur-unit').textContent = m === 'pct' ? '%' : '원';
+        frStaffSum();
+    };
+    window.frStaffSum = function () {
+        const el = document.getElementById('fr-staff-sum');
+        if (base === null) { el.textContent = '-'; return null; }
+        const v = Math.max(0, parseFloat(document.getElementById('fr-sur').value) || 0);
+        const add = mode === 'pct' ? Math.round(base * Math.min(v, 100) / 100) : Math.round(v);
+        const sum = base + add;
+        el.textContent = '합계 ' + sum.toLocaleString() + '원' + (add > 0 ? ' (할증 ' + add.toLocaleString() + '원 포함)' : '');
+        return sum;
+    };
+    window.frStaffApply = function () {
+        const sum = frStaffSum();
+        if (sum === null) { out.textContent = '먼저 기본 운반비를 계산하세요.'; return; }
+        const f = document.getElementById('shipping-fee');
+        f.value = String(sum);
+        f.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+})();
+</script>
 <script>
 const ESTIMATE_ID = <?= $id ?>;
 
@@ -313,14 +482,15 @@ async function saveEstimate() {
     if (data && data.ok) {
         showToast('저장되었습니다.');
         recalcTotal();
-    } else {
-        alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+        return true;
     }
+    alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+    return false;
 }
 
 async function sendEstimate() {
     if (!confirm('견적서를 발송 처리하시겠습니까?\n발송 후에는 수정이 불가합니다.')) return;
-    await saveEstimate();
+    if (!(await saveEstimate())) return;   // 저장이 안 되면 발송하지 않음(수정 단가·운임·할인이 빠진 채 발송 방지)
     const res = await fetch('/api/staff/estimates.php', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
@@ -354,6 +524,20 @@ async function changeStatus(action) {
     }
 }
 
+// 관리자 결제 취소(전액) — 사유 필수, 기록은 서버 로그(app/logs/payment.log)
+async function cancelPayment(paymentId) {
+    const reason = prompt('결제 취소 사유를 입력하세요. (고객에게 전액 환불됩니다)');
+    if (reason === null) return;
+    if (!reason.trim()) { alert('취소 사유를 입력하세요.'); return; }
+    const res = await fetch('/api/staff/payment-cancel.php', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ paymentId, reason: reason.trim() }),
+    });
+    const data = await res.json().catch(() => null);
+    if (data && data.ok) { showToast('결제를 취소했습니다.'); setTimeout(() => location.reload(), 800); }
+    else { alert('오류: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.')); }
+}
+
 // 합계 재계산
 function recalcTotal() {
     const rows = document.querySelectorAll('#item-tbody tr[data-item-id]');
@@ -366,7 +550,7 @@ function recalcTotal() {
         const price   = adjInp && adjInp.value !== '' ? parseInt(adjInp.value)||0 : parseInt(reqText)||0;
         subtotal += price * qty;
         const lnEl = row.querySelector('.line-total');
-        if (lnEl) lnEl.textContent = price.toLocaleString() + '원';
+        if (lnEl) lnEl.textContent = (price * qty).toLocaleString() + '원';
     });
     const sf = parseInt(document.getElementById('shipping-fee')?.value) || 0;
     const da = parseInt(document.getElementById('discount-amt')?.value) || 0;

@@ -879,6 +879,10 @@ function tool_search_products(array $input): string
           // '더 튼튼한' 요청: 확인된 하중 등급과 근거(상품명 등급·규격 표기)
           + ($strongerIds && ($lc = ai_load_class_of($p)) !== '' ? ['load_grade' => AI_TRAFFIC_CLASS_LABEL[$lc], 'load_basis' => ai_load_status($p, $lc)['basis']] : []);
     }, $products);
+    // 빠른 견적 창: 이번 표 제품의 권장 수량 근거를 기억 → 담으면 견적 목록 탭 '권장 N개' 수량 안내(12-01, 근거 없는 검색이면 그 제품 근거를 지움)
+    if (cart_store_is_quick_list()) {
+        quick_basis_remember(array_column(array_map(static fn($c) => ['id' => (int) $c['id'], 'b' => (int) ($c['suggested_qty'] ?? 0) > 0 ? (string) ($c['qty_basis'] ?? '') : ''], $cards), 'b', 'id'));
+    }
     // 자재 분류 설명(운영자가 쓴 카테고리 설명 — 상품 분류, 없으면 상위 분류) — 답변 글의 '자재 설명' 재료. 화면 표에는 보내지 않는다(ai_cards_for_screen)
     $catDesc = ai_category_descs(array_map(static fn($p) => (int) ($p['category_id'] ?? 0), $products));
     // 등록 규격의 실제 사실(1개 중량)과 그 제품 종류의 국가표준(KS 확인 행) — 제품 간 비교·설명 재료(화면 표에는 보내지 않음)
@@ -2791,6 +2795,9 @@ function tool_update_cart(array $input, string $sid): string
     } else {
         $cart[$productId] = $quantity;
     }
+    if (cart_store_is_quick_list() && ($quantity === 0 || $basis !== null)) {   // 빠른 견적 창: 길이로 맞춘 근거 기억, 빼면 지움(12-01)
+        $_SESSION[quick_basis_key()] = array_diff_key((array) ($_SESSION[quick_basis_key()] ?? []), [$productId => 1]) + ($basis !== null && $quantity > 0 ? [$productId => $basis] : []);
+    }
     cart_session_write($cart);
 
     [$count, $total] = cart_summary($cart);
@@ -2860,6 +2867,11 @@ function quote_tool_result(array $quote, ?string $regionError): array
  */
 function tool_create_estimate(array $input, string $sid): string
 {
+    // 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 상담에서는 로그인 안내만(견적은 만들지 않음)
+    if (!function_exists('current_user') || !current_user()) {
+        return json_encode(['ok' => false, 'login_required' => true,
+            'error' => '견적·주문은 로그인 후 이용 가능합니다. 고객에게 로그인 후 견적 요청하기 버튼을 눌러 달라고 안내한다.'], JSON_UNESCAPED_UNICODE);
+    }
     $result = estimate_create([
         'customer_name' => $input['customer_name'] ?? '',
         'phone'         => $input['phone']         ?? '',

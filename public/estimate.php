@@ -9,6 +9,15 @@ require __DIR__ . '/../app/estimate.php';
 require_once __DIR__ . '/../app/cart.php';
 require_once __DIR__ . '/../app/quote_draft.php';   // AI 상담에서 들은 배송 지역(시·도) 미리 선택 — 2026-11-23 A8
 require __DIR__ . '/../app/layout.php';
+require_once __DIR__ . '/../app/payment.php';
+
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 주소로 바로 들어와도 로그인 화면으로(예전 즉시견적 화면과 같은 방식)
+if (!current_user()) {
+    redirect('/login.php?redirect=' . urlencode('/estimate.php'));
+}
+
+// 결제사 심사용 계정은 '담당자에게 신청하기' 대신 이 화면에서 바로 결제(접수 → 결제창, 2026-12-03 마스터님 요청)
+$directPay = payment_review_user(current_user()) && payment_visible(current_user());
 
 $cart      = cart_session_read();
 $cartItems = cart_fetch_items($cart);
@@ -75,19 +84,35 @@ render_header('견적 요청');
 .est-final-row span:last-child{font-size:20px;color:var(--color-primary)}
 /* 배송 지역·예상 운임 */
 .est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:12px 14px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
-.est-freight-grid{display:grid;grid-template-columns:auto 220px;align-items:center;column-gap:16px;row-gap:8px;font-size:14px;font-weight:700}
+.est-freight-grid{display:grid;grid-template-columns:auto 130px 150px 40px;align-items:center;column-gap:10px;row-gap:8px;font-size:14px;font-weight:700}
+/* 배송 지역 = 시·도 + 시·군·구 + 돋보기 검색 + 경유지(시안 FreightEstAfter 12-07, public/assets/freight-region.js) */
+.est-freight-grid .est-fr-val{grid-column:2 / 5}
+.est-fic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);background:#fff;color:#555;cursor:pointer;font-size:12px;font-weight:400;font-family:var(--font);padding:0}
+.est-fqw{grid-column:2 / 4;position:relative;display:flex}
+.est-fq{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid var(--color-border);font-size:14px;font-weight:400;font-family:var(--font);color:var(--color-text-primary);background:#fff}
+.est-fq:focus{outline:none;border-color:var(--color-primary)}
+.est-fsg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:224px;overflow-y:auto;border:1px solid var(--color-border);background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08);font-weight:400;text-align:left}
+.est-fsg[hidden]{display:none}
+.est-fsg li{border-bottom:1px solid #EEEEEE}
+.est-fsg li:last-child{border-bottom:none}
+.est-fsg button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-fsg button:hover{background:#F5F5F5}
+.est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
+.est-fvia input{width:16px;height:16px;margin:0;accent-color:var(--color-primary)}
+.est-slot{display:contents}
+.est-freight-grid [hidden],.est-freight-grid .est-slot[hidden]{display:none}
 .est-freight-grid label{font-weight:700;color:var(--color-text-primary)}
 .est-freight-grid select{height:40px;padding:0 10px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
 .est-freight-val.is-pending{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
-.est-freight-note{margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5}
+.est-freight-note{margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5;white-space:pre-line}
 .est-vat-row small{font-size:12px;font-weight:400}
 .est-final-row .est-amt-suffix{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
 .est-final-note{text-align:right;font-size:12px;color:var(--color-text-secondary);padding:6px 14px 0;line-height:1.6}
 @media (max-width:600px){
   .est-freight-row{align-items:stretch}
-  .est-freight-grid{grid-template-columns:auto minmax(0,1fr)}
+  .est-freight-grid{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) 44px}
   .est-freight-grid select{height:44px;font-size:14px}
   .est-freight-note,.est-final-note{text-align:left}
   .est-final-note{padding-bottom:24px}   /* 안내문 바로 아래 '신청 정보' 제목이 붙어 보이던 간격 */
@@ -187,29 +212,93 @@ render_header('견적 요청');
 
 /* 신청 버튼 */
 .btn-submit-wrap{margin-top:28px}
+.me-pay{margin-top:28px;border:1px solid var(--color-border);background:#fff;padding:20px}
+.me-pay h2{font-size:16px;font-weight:700;margin:0 0 14px}
+.me-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.me-methods label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-sizing:border-box;border:1px solid var(--color-border);padding:0 14px;font-size:14px;cursor:pointer}
+.me-methods label:has(input:checked){border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
+.me-paybtn{display:block;width:100%;height:52px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.me-paybtn:disabled{cursor:default}   /* 누른 뒤에도 모양·글자 그대로(중복 클릭만 막음, 12-03) */
+.me-test{font-size:13px;font-weight:400;color:var(--color-text-secondary);margin-left:6px}
+@media (max-width:640px){.me-methods{grid-template-columns:1fr}}
 .btn-submit{width:100%;height:56px;background:#111;color:#fff;border:none;font-size:16px;font-family:var(--font);font-weight:700;cursor:pointer;letter-spacing:-0.3px}
 .btn-submit:hover{background:#333}
 .btn-submit:disabled{opacity:.4;cursor:not-allowed}
 
-/* 결과 */
-.result-box{padding:32px;border:1px solid #aed581;background:#f9fbe7;font-size:15px;text-align:center;line-height:1.8}
-.result-box a{color:var(--color-primary);margin-top:12px;display:inline-block}
+/* 결과 — 접수 완료 화면(디자인 시안 '견적 요청 접수 완료(After)', 12-03 마스터님 확정): 가운데 완료 안내 + 접수 내용 표 + 버튼 두 개 */
+.est-done{border-top:2px solid var(--color-text-primary);padding:48px 0 40px;text-align:center}
+.est-done h2{margin:16px 0 8px;font-size:24px;font-weight:700}
+.est-done p{margin:0;font-size:15px;color:#555;line-height:1.7}
+.est-done-h{font-size:16px;font-weight:700;margin:0 0 12px}
+.est-done-sum{width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid var(--color-text-primary)}
+.est-done-sum th{width:160px;background:#F5F5F5;padding:14px 18px;text-align:left;font-weight:600;border-bottom:1px solid var(--color-border);vertical-align:top}
+.est-done-sum td{padding:14px 18px;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.est-done-sum td.it{padding:6px 18px}
+.est-done-sum tr:hover td{background:transparent}   /* 전역 표 줄 강조(styles.css) 없음 — 시안 */
+.est-done-items{width:100%;border-collapse:collapse;font-size:14px}
+.est-done-items td{padding:8px 0;border-bottom:1px solid #EEEEEE}
+.est-done-items tr:last-child td{border-bottom:none}
+.est-done-items .nm{width:280px;padding-right:12px}
+.est-done-items .spec{color:#555}
+.est-done-items .qty{text-align:right;width:80px;white-space:nowrap}
+.est-done-amt{font-weight:700;color:var(--color-primary);font-size:15px}
+.est-done-vat{color:#555;font-size:13px;margin-left:6px}
+.est-done-note{margin-left:12px;color:#999;font-size:12px}
+.est-done-btns{display:flex;justify-content:center;gap:10px;margin-top:36px}
+.est-done-btns a{display:inline-flex;align-items:center;justify-content:center;min-width:200px;height:52px;font-size:15px;font-weight:600;text-decoration:none;box-sizing:border-box}
+.est-done-btns .b1{background:var(--color-primary);color:#fff;border:1px solid var(--color-primary)}
+.est-done-btns .b1:hover{opacity:.9;color:#fff}
+.est-done-btns .b2{background:#fff;color:var(--color-text-primary);border:1px solid #CCCCCC}
+.est-done-btns .b2:hover{border-color:var(--color-text-primary)}
+@media (max-width:600px){
+  .est-done{padding:36px 0 32px}
+  .est-done h2{font-size:20px}
+  .est-done-sum th{width:96px;padding:12px}
+  .est-done-sum td{padding:12px}
+  .est-done-sum td.it{padding:4px 12px}
+  .est-done-items tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm qty" "spec qty";padding:8px 0;border-bottom:1px solid #EEEEEE}
+  .est-done-items tr:last-child{border-bottom:none}
+  .est-done-items td{border:0;padding:0;width:auto}
+  .est-done-items .nm{grid-area:nm;width:auto;padding-right:0}
+  .est-done-items .spec{grid-area:spec;font-size:13px}
+  .est-done-items .qty{grid-area:qty;align-self:center;width:auto;padding-left:12px}
+  .est-done-note{display:block;margin:6px 0 0}
+  .est-done-btns a{flex:1;min-width:0}
+}
 .error-box{padding:12px 16px;border:1px solid #ef9a9a;background:#fff5f5;font-size:13px;color:#c62828;margin-top:12px}
 </style>
 
 <div class="est-wrap">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div id="est-head" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
         <div class="est-title">견적 요청</div>
         <button class="btn-print no-print" onclick="doPrint()">
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             인쇄하기
         </button>
     </div>
-    <p class="est-sub">담당자가 확인 후 연락드립니다.</p>
+    <p class="est-sub" id="est-sub">담당자가 확인 후 연락드립니다.</p>
 
-    <div id="result-box" class="result-box" style="display:none">
-        견적 요청이 접수되었습니다.<span id="result-no"></span><br>담당자가 확인 후 영업일 기준 1~2일 내에 연락드립니다.<br>
-        <?php if ($user): ?><a href="/my-estimates.php">내 견적 보기</a> · <?php endif; ?><a href="/index.php">← 메인으로 돌아가기</a>
+    <div id="result-box" style="display:none">
+        <div class="est-done" role="status">
+            <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--color-primary)"><circle cx="12" cy="12" r="10"/><polyline points="7.5 12.5 10.5 15.5 16.5 9"/></svg>
+            <h2>견적 요청이 완료되었습니다.</h2>
+            <p>담당자가 확인 후 영업일 기준 1~2일 내에 연락드립니다.</p>
+        </div>
+        <div class="est-done-h">접수 내용</div>
+        <table class="est-done-sum">
+            <tbody>
+                <tr id="rd-no-row"><th scope="row">주문 번호</th><td id="rd-no"></td></tr>
+                <tr><th scope="row">접수일시</th><td id="rd-at"></td></tr>
+                <tr><th scope="row" id="rd-items-h">요청 품목</th><td class="it"><table class="est-done-items"><tbody id="rd-items"></tbody></table></td></tr>
+                <tr><th scope="row">예상 금액</th><td id="rd-amt"></td></tr>
+                <tr><th scope="row">희망 납품일</th><td id="rd-date"></td></tr>
+                <tr><th scope="row">납품지</th><td id="rd-addr"></td></tr>
+            </tbody>
+        </table>
+        <div class="est-done-btns">
+            <a class="b1" href="/my-estimates.php">견적 내역 보기</a>
+            <a class="b2" href="/">쇼핑 계속하기</a>
+        </div>
     </div>
 
     <form id="est-form" onsubmit="submitEst(event)">
@@ -247,7 +336,7 @@ render_header('견적 요청');
             <tbody id="items-body">
             <?php foreach ($cartItems as $item): ?>
             <?php $sp = parse_spec_field($item['spec'] ?? ''); ?>
-            <tr data-pid="<?= (int)$item['product_id'] ?>" data-price="<?= (int)$item['unit_price'] ?>" data-spec="<?= e($sp['spec']) ?>" data-synced="<?= (int)$item['quantity'] ?>">
+            <tr data-pid="<?= (int)$item['product_id'] ?>" data-price="<?= (int)$item['unit_price'] ?>" data-spec="<?= e($sp['spec']) ?>" data-unit="<?= e(unit_display_label($sp['unit'])) ?>" data-spec-show="<?= e($sp['spec'] !== '' ? $sp['spec'] : (str_contains((string) ($item['spec'] ?? ''), ':') ? '' : trim((string) ($item['spec'] ?? '')))) ?>" data-synced="<?= (int)$item['quantity'] ?>">
                 <td><?= e($item['name']) ?></td>
                 <td style="font-size:12px;color:#555"><?= e($sp['spec']) ?></td>
                 <td>
@@ -269,13 +358,13 @@ render_header('견적 요청');
         </div>
         <div class="est-freight-row">
             <div class="est-freight-grid">
-                <label for="ship-region">배송 지역</label>
-                <select id="ship-region" onchange="refreshFreight(0)">
-                    <option value="">지역 선택</option>
-                    <?php foreach (array_keys(FREIGHT_SIDO_COORDS) as $sido): ?><option value="<?= e($sido) ?>"<?= $sido === $shipRegion ? ' selected' : '' ?>><?= e($sido) ?></option><?php endforeach; ?>
-                </select>
+                <label>배송 지역</label>
+                <span id="ship-region-box" class="est-slot"></span>
+                <label class="est-fvia"><input type="checkbox" id="ship-via-on">경유지 추가</label>
+                <span id="ship-via-label" hidden>경유지</span>
+                <span id="ship-via-box" class="est-slot" hidden></span>
                 <span>예상 운임비</span>
-                <span id="freight-display" class="est-freight-val is-pending" aria-live="polite">지역 선택 시 산출</span>
+                <span id="freight-display" class="est-freight-val est-fr-val is-pending" aria-live="polite">지역 선택 시 산출</span>
             </div>
             <p id="freight-note" class="est-freight-note">배송 지역 선택에 따라 운임비가 달라집니다.</p>
         </div>
@@ -335,13 +424,29 @@ render_header('견적 요청');
             </label>
         </div>
 
+        <?php if ($directPay): ?>
+        <section class="me-pay" aria-labelledby="me-pay-h">
+            <h2 id="me-pay-h">결제<?php if (payment_config()['mode'] === 'test'): ?><span class="me-test">(테스트 결제)</span><?php endif; ?></h2>
+            <div class="me-methods" role="radiogroup" aria-label="결제 수단">
+                <?php $first = true; foreach (PAYMENT_METHODS as $k => $label): ?>
+                <label><input type="radio" name="pay-method" value="<?= e($k) ?>"<?= $first ? ' checked' : '' ?>> <?= e($label) ?></label>
+                <?php $first = false; endforeach; ?>
+            </div>
+            <button type="submit" class="me-paybtn" id="btn-submit">결제하기</button>
+        </section>
+        <?php else: ?>
         <div class="btn-submit-wrap">
             <button type="submit" class="btn-submit" id="btn-submit">담당자에게 신청하기</button>
         </div>
+        <?php endif; ?>
     </form>
 </div>
 
+<script src="/assets/freight-region.js?v=20261208"></script>
+<?php if ($directPay): ?><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><?php endif; ?>
 <script>
+var DIRECT_PAY = <?= $directPay ? 'true' : 'false' ?>;
+var SUBMIT_LABEL = DIRECT_PAY ? '결제하기' : '담당자에게 신청하기';
 var IS_QUICK = <?= $isQuick ? 'true' : 'false' ?>;
 // 수량 저장 API — 화면 수량을 세션에 반영해야 실제 신청 수량과 일치한다(quote.php 는 세션 품목 기준 저장)
 var QTY_API = IS_QUICK ? '/api/estimate/quick-items.php' : '/api/cart.php';
@@ -427,29 +532,46 @@ function updateSubtotal(input) {
 var FR = { state: 'none' };
 var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 
+// 배송 지역·경유지 선택(public/assets/freight-region.js) — 지역을 고르면 바로 계산(시안 After2)
+const FR_DATA = <?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+const FR_CLS  = { sel: '', ic: 'est-fic', qw: 'est-fqw', q: 'est-fq', sg: 'est-fsg' };
+const frDest = document.getElementById('ship-region-box')
+    ? FreightRegion(document.getElementById('ship-region-box'), { data: FR_DATA, cls: FR_CLS, name: '배송 지역', value: <?= json_encode((string) ($shipRegion !== null ? (freight_region_key($shipRegion) ?? '') : ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
+    : null;
+const frVia = document.getElementById('ship-via-box')
+    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', onChange: () => refreshFreight(0) })
+    : null;
+const frViaOn = document.getElementById('ship-via-on');
+if (frViaOn) frViaOn.onchange = () => {
+    document.getElementById('ship-via-box').hidden = document.getElementById('ship-via-label').hidden = !frViaOn.checked;
+    refreshFreight(0);
+};
+
 function refreshFreight(delay) {
-    const sel  = document.getElementById('ship-region');
-    const dest = sel ? sel.value : '';
+    const dest = frDest ? frDest.get() : '';
+    const via  = frViaOn && frViaOn.checked && frVia ? frVia.get() : '';
     const rows = itemRows();
     const seq  = ++frSeq;
     if (frCtrl) frCtrl.abort();
     clearTimeout(frTimer);
     if (!rows.length) { FR = { state: 'empty' }; recalcTotal(); return frPromise = Promise.resolve(); }
     if (!dest)        { FR = { state: 'none' };  recalcTotal(); return frPromise = Promise.resolve(); }
-    FR = { state: 'loading', dest };
+    const destLabel = frDest.label(dest);
+    FR = { state: 'loading', dest: destLabel, needVia: !!(frViaOn && frViaOn.checked && !via) };
     recalcTotal();
     const q = rows.map(row => parseInt(row.dataset.pid) + ':' + rowQty(row)).join(',');
     frPromise = new Promise(resolve => {
         frTimer = setTimeout(() => {
             frCtrl = new AbortController();
-            fetch('/api/freight-cart.php?dest=' + encodeURIComponent(dest) + '&items=' + encodeURIComponent(q), { signal: frCtrl.signal })
+            fetch('/api/freight-cart.php?dest=' + encodeURIComponent(dest) + (via ? '&via=' + encodeURIComponent(via) : '') + '&items=' + encodeURIComponent(q), { signal: frCtrl.signal })
                 .then(r => r.json())
                 .then(d => {
                     if (seq !== frSeq) return;
+                    const nv = FR.needVia, dest = destLabel;
                     if (!d.ok)                            FR = { state: 'error', dest, msg: d.error || '' };
-                    else if (d.status === 'ok')           FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d };
+                    else if (d.status === 'ok')           FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d, needVia: nv };
                     else if (d.status === 'missing_weight') FR = { state: 'missing', dest, names: d.missing_names || [], count: d.missing || 0 };
-                    else                                  FR = { state: 'negotiate', dest };
+                    else                                  FR = { state: 'negotiate', dest, msg: d.msg || '' };
                 })
                 .catch(e => { if (e.name !== 'AbortError' && seq === frSeq) FR = { state: 'error', dest, msg: '' }; })
                 .finally(() => { if (seq === frSeq) { recalcTotal(); resolve(); } });
@@ -495,12 +617,17 @@ function amountTexts(unit) {
     }[FR.state];
     if (FR.state === 'ok') {
         const d  = FR.data;
-        t.freightNote = (d.origins || []).join('·') + '→' + d.dest + ' 약 ' + Math.round(d.km) + 'km · 총중량 ' + fmtKg(d.total_kg);
+        const n = [];
+        if (FR.needVia) n.push('경유지를 고르면 경유 운임이 더해집니다.');
+        n.push('경기 → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
+        n.push('차량 ' + d.trucks + (d.by_len ? ' (제품 길이에 맞는 차량)' : ''));
+        (d.lines || []).concat(d.why || []).forEach(x => n.push(x));
+        if (d.missing > 0) n.push('중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.');
+        t.freightNote = n.join('\n');
     } else if (FR.state === 'missing') {
-        const n = FR.names;
-        t.freightNote = '중량 정보가 없는 품목(' + (n[0] || '') + (n.length > 1 ? ' 외 ' + (n.length - 1) + '개' : '') + ')이 있어 전체 운임을 산출할 수 없습니다. 담당자 확인 후 안내드립니다.';
+        t.freightNote = '중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.';
     } else if (FR.state === 'negotiate') {
-        t.freightNote = '제주 등 육로 운임표로 산출할 수 없는 지역은 담당자와 별도 협의가 필요합니다.';
+        t.freightNote = FR.msg || '운반비를 따로 안내해 드립니다.';
     } else if (FR.state === 'error') {
         t.freightNote = (FR.msg || '운임을 계산하지 못했습니다.') + ' 담당자 확인 후 안내드립니다.';
     } else {
@@ -568,11 +695,11 @@ async function submitEst(e) {
         errBox.style.display = 'block';
         errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
         btn.disabled = false;
-        btn.textContent = '담당자에게 신청하기';
+        btn.textContent = SUBMIT_LABEL;
     };
 
     btn.disabled = true;
-    btn.textContent = '수량 확인 중...';
+    if (!DIRECT_PAY) btn.textContent = '수량 확인 중...';
 
     // 화면 수량 = 저장 수량 보장 (서버도 items 와 세션 품목을 다시 대조한다)
     const synced = await ensureQtySynced();
@@ -601,7 +728,7 @@ async function submitEst(e) {
         sid: ''
     };
 
-    btn.textContent = '접수 중...';
+    if (!DIRECT_PAY) btn.textContent = '접수 중...';
 
     try {
         const r = await fetch('/quote.php', {
@@ -610,16 +737,61 @@ async function submitEst(e) {
             body: JSON.stringify(body)
         });
         const d = await r.json();
-        if (d.ok) {
-            if (d.estimate_id) { document.getElementById('result-no').textContent = ' (접수 번호 ' + parseInt(d.estimate_id, 10) + ')'; }
+        if (d.ok && DIRECT_PAY && d.estimate_id) {
+            payNow(parseInt(d.estimate_id, 10), btn);
+        } else if (d.ok) {
+            showDone(d.estimate_id ? parseInt(d.estimate_id, 10) : 0, body);
             document.getElementById('est-form').style.display = 'none';
+            document.getElementById('est-sub').style.display = 'none';
+            document.getElementById('est-head').style.marginBottom = '16px';
             document.getElementById('result-box').style.display = 'block';
-            document.getElementById('result-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
             failSubmit(d.error || '오류가 발생했습니다.');
         }
     } catch {
         failSubmit('네트워크 오류가 발생했습니다.');
+    }
+}
+
+// 접수 완료 화면 채우기 — 신청한 품목·금액·납품 정보(화면 값 그대로, 표시 전용)
+function showDone(estimateId, body) {
+    const pad = n => String(n).padStart(2, '0');
+    const now = new Date();
+    document.getElementById('rd-no-row').style.display = estimateId > 0 ? '' : 'none';
+    document.getElementById('rd-no').textContent = '#' + estimateId;
+    document.getElementById('rd-at').textContent = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const rows = itemRows();
+    document.getElementById('rd-items-h').textContent = `요청 품목 (${rows.length}건)`;
+    document.getElementById('rd-items').innerHTML = rows.map(row => {
+        const name = row.querySelector('td:first-child')?.textContent.trim() || '';
+        return `<tr><td class="nm">${esc(name)}</td><td class="spec">${esc(row.dataset.specShow || '')}</td><td class="qty">${rowQty(row).toLocaleString('ko-KR')}${esc(row.dataset.unit || '개')}</td></tr>`;
+    }).join('');
+    const finalText = (document.getElementById('final-display')?.textContent || '').trim();
+    const note = '<span class="est-done-note">운반비와 최종 금액은 담당자 확인 후 견적서로 안내드립니다.</span>';
+    document.getElementById('rd-amt').innerHTML = /\d/.test(finalText)
+        ? `<span class="est-done-amt">${esc(finalText)}</span><span class="est-done-vat">(VAT 포함)</span>${note}`
+        : `${esc(finalText || '담당자 문의')}${note}`;
+    const when = body.requested_delivery_at;   // 'YYYY-MM-DDTHH:MM:00' 또는 null
+    document.getElementById('rd-date').textContent = when ? when.slice(0, 16).replace('T', ' ') : '미정';
+    document.getElementById('rd-addr').textContent = body.site_address || '-';
+}
+
+// 심사용 계정 바로 결제 — 견적 접수 뒤 결제창(견적 상세와 같은 API). 창을 닫거나 실패하면 견적 상세로 가서 다시 결제
+async function payNow(estimateId, btn) {
+    const post = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+    const sel = document.querySelector('input[name="pay-method"]:checked');
+    const detail = '/my-estimate.php?id=' + estimateId;
+    try {
+        if (!window.PortOne) throw new Error('');
+        const prep = await post('/api/payment/prepare.php', { estimate_id: estimateId, method: sel ? sel.value : 'CARD' });
+        if (!prep || !prep.ok) throw new Error('');
+        const res = await PortOne.requestPayment(prep.request);
+        if (!res || res.code !== undefined) throw new Error('');
+        const fin = await post('/api/payment/complete.php', { paymentId: res.paymentId || prep.request.paymentId });
+        location.href = detail + (fin && fin.ok ? '&paid=1' : '');
+    } catch {
+        location.href = detail;   // 견적은 접수됨 — 견적 상세의 결제 칸에서 다시 결제
     }
 }
 
@@ -668,7 +840,7 @@ async function doPrint() {
 
 recalcTotal();
 // 상담에서 배송 지역을 미리 골라 두었으면 바로 예상 운임 계산
-if (document.getElementById('ship-region')?.value) refreshFreight(0);
+if (frDest && frDest.get()) refreshFreight(0);
 </script>
 
 <!-- 인쇄 전용 견적서 -->
@@ -750,15 +922,15 @@ if (document.getElementById('ship-region')?.value) refreshFreight(0);
                 </ul>
             </div>
             <div style="text-align:left;font-size:12px;color:#333;line-height:1.9;flex-shrink:0;margin-left:20px">
-                회사명: <strong>BMI C&amp;S</strong><br>
+                회사명: <strong><?= e(SITE_COMPANY_NAME) ?></strong><br>
                 대표이사: 김동의<br>
-                담당자 연락처: bmicns@gmail.com<br>
-                전화번호: 010-8490-9271
+                담당자 연락처: <?= e(SITE_CONTACT_EMAIL) ?><br>
+                전화번호: <?= e(SITE_CONTACT_PHONE) ?>
             </div>
         </div>
         <div>
             <div class="pv-footer-title">입금은행</div>
-            <p style="margin:0;color:#555">기업은행 &nbsp; 000-000000-00-000<br>예금주 BMI C&amp;S</p>
+            <p style="margin:0;color:#555">하나은행 &nbsp; 238-910024-56104<br>예금주 (주)비엠아이씨앤에스</p>
         </div>
     </div>
 </div>

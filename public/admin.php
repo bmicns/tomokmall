@@ -151,7 +151,7 @@ render_admin_header('대시보드', 'dashboard');
         <tbody>
         <?php if ($orders): foreach ($orders as $o): ?>
             <tr>
-                <td style="font-family:monospace;font-size:11px;color:#aaa">#<?= str_pad($o['id'],5,'0',STR_PAD_LEFT) ?></td>
+                <td style="font-family:monospace;font-size:11px;color:#aaa">#<?= (int)$o['id'] ?></td>
                 <td style="font-weight:600"><?= $h($o['customer_name']) ?></td>
                 <td style="text-align:right;font-size:12px;font-weight:600"><?= number_format((int)$o['total_amount']) ?>원</td>
                 <td>

@@ -117,7 +117,7 @@ function quick_chat_list_to_estimate(string $sid): array
     $merged = cart_merge_quick_list(cart_session_read(), $list);
     if ($merged['moved']) {
         $qr = $_SESSION['qc_region_' . $sid] ?? null;   // 이 대화에서 말한 배송 지역 → 견적 요청 화면이 미리 고르게(공통 칸)
-        if (is_string($qr) && isset(FREIGHT_SIDO_COORDS[$qr])) { $_SESSION['quote_region'] = $qr; }
+        if (is_string($qr) && freight_is_sido($qr)) { $_SESSION['quote_region'] = $qr; }
         cart_session_write($merged['cart']);
     } elseif (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
@@ -205,7 +205,7 @@ function quick_chat_load(string $sid, int $uid): ?array
         $_SESSION['qc_list_' . $sid] = $list;
     }
     $reg = (string) ($lastQuote['region'] ?? '');
-    if (!isset($_SESSION['qc_region_' . $sid]) && isset(FREIGHT_SIDO_COORDS[$reg])) { $_SESSION['qc_region_' . $sid] = $reg; }
+    if (!isset($_SESSION['qc_region_' . $sid]) && freight_is_sido($reg)) { $_SESSION['qc_region_' . $sid] = $reg; }
     session_write_close();
     foreach ($msgs as &$mm) {
         if ($mm['events']) {
@@ -280,6 +280,12 @@ if (!str_starts_with($sid, 'qc') || !rag_chat_key_allowed($sid) || !rag_session_
 }
 cart_store_key('qc_list_' . $sid);   // 이 창의 담기·빼기·수량은 창 안 목록에만(사이트 견적서는 옮길 때만)
 
+// 비회원은 견적 요청 불가(2026-12-02 사용자 결정) — 사이트 견적서로 옮기지 않는다(화면은 로그인 창, quick-chat.js)
+$quickGuest = !$user;
+if ($action === 'to_estimate' && $quickGuest) {
+    echo json_encode(['ok' => false, 'sid' => $sid, 'login_required' => true, 'error' => '견적·주문은 로그인 후 이용 가능합니다'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if ($action === 'to_estimate') {
     $m = quick_chat_list_to_estimate($sid);
     echo json_encode($m['moved'] > 0
@@ -316,7 +322,7 @@ if ($action === 'region') {
         if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
         unset($_SESSION[quote_region_key()]);   // 고른 지역을 다시 누르면 풀림
         session_write_close();
-    } elseif (isset(FREIGHT_SIDO_COORDS[$region])) {
+    } elseif (freight_is_sido($region)) {
         quote_region_set($region);
     } else {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '배송 지역을 목록에서 골라 주세요.'], JSON_UNESCAPED_UNICODE);
@@ -396,8 +402,8 @@ if ($action === 'photo') {
 
 // '견적서 만들어줘' — 케이토목처럼 모아 둔 목록으로 견적서를 만든다(GPT 없이 바로: 사이트 견적서로 옮기고 견적 표·버튼)
 if ($action === 'ask' && quick_chat_wants_estimate($userMsg)) {
-    $m    = quick_chat_list_to_estimate($sid);
-    $text = quick_chat_estimate_text($m);
+    $m    = $quickGuest ? ['moved' => 0, 'skipped' => [], 'empty' => true] : quick_chat_list_to_estimate($sid);
+    $text = $quickGuest ? '견적·주문은 로그인 후 이용 가능합니다. 로그인하시면 담아 두신 목록으로 견적을 요청하실 수 있습니다.' : quick_chat_estimate_text($m);
     $events = [];
     if (!$m['empty']) {
         $events[] = quote_draft_current(quote_region_get());   // 창 안 목록 기준 표(수량 미정 품목 포함)

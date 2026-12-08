@@ -10,7 +10,8 @@ require_once __DIR__ . '/../app/syc_catalog.php';
 if (syc_preview_on()) { redirect('/syc-products.php'); }
 
 $isCorporate = is_corporate_member();
-$quickHref   = $isCorporate ? '/estimate-quick.php' : '/login.php?redirect=' . urlencode('/estimate-quick.php');
+// 기업회원 즉시견적 = 기업회원 홈('/', app/corp_home_renderer.php). 예전 즉시견적 화면(estimate-quick.php)은 12-03 제거
+$quickHref   = $isCorporate ? '/' : '/login.php?redirect=' . urlencode('/');
 
 $categoryId = isset($_GET['category']) ? max(0, (int) $_GET['category']) : null;
 $query      = trim((string) ($_GET['q'] ?? ''));

@@ -83,3 +83,34 @@ function ai_similar_products_enabled(?bool $set = null): bool
     if ($set !== null) { $override = $set; }
     return $override ?? FEATURE_AI_SIMILAR_PRODUCTS;
 }
+
+// 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)
+// | 'all' = 로그인 회원 전체(실결제 전환 후). 키(/app/.env)·DB 칸(orders.estimate_id)이 없으면 스위치와 관계없이 안 보인다(app/payment.php)
+// 2026-12-03 마스터님 요청: 이니시스 심사 — 일반(개인)·기업회원에게도 결제 칸을 보임(되돌리려면 'staff')
+const FEATURE_PAYMENT = 'all';
+
+/** 이 사용자에게 결제 기능을 열지(스위치만). 테스트는 $setMode 로 이 요청 동안만 바꿀 수 있다. */
+function payment_feature_allows(?array $user, ?string $setMode = null): bool
+{
+    static $override = null;
+    if ($setMode !== null) { $override = $setMode; }
+    $mode = $override ?? FEATURE_PAYMENT;
+    if ($user === null) { return false; }
+    if ($mode !== 'off' && payment_review_user($user)) { return true; }
+    return match ($mode) {
+        'all'   => true,
+        'staff' => in_array((string) ($user['role'] ?? ''), ['staff', 'admin'], true),
+        default => false,
+    };
+}
+
+/**
+ * 결제사 심사용 회원 계정인지 — 운영 /app/.env PAYMENT_EXTRA_USER_IDS=12,34 (12-03 마스터님 요청).
+ * 이 계정은 테스트 단계에서도 결제가 보이고, 담당자 발송을 기다리지 않고 요청한 견적(접수됨)을 바로 결제할 수 있다.
+ */
+function payment_review_user(?array $user): bool
+{
+    if ($user === null) { return false; }
+    $ids = array_filter(array_map('intval', explode(',', (string) getenv('PAYMENT_EXTRA_USER_IDS'))));
+    return in_array((int) ($user['id'] ?? 0), $ids, true);
+}

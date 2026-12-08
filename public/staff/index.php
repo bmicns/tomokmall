@@ -5,9 +5,11 @@ require __DIR__ . '/../../app/auth.php';
 require __DIR__ . '/../../app/staff_layout.php';
 
 $user = require_staff();
+require_once __DIR__ . '/../../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
+estimate_expire_sent();
 
 // ── 필터 파라미터 ──────────────────────────────────────────────
-$tab    = in_array($_GET['tab'] ?? '', ['REQUESTED','WORKING','SENT','APPROVED','CANCELED'], true)
+$tab    = in_array($_GET['tab'] ?? '', ['REQUESTED','WORKING','SENT','APPROVED','EXPIRED','CANCELED'], true)
         ? ($_GET['tab'])
         : 'REQUESTED';
 $q      = trim($_GET['q'] ?? '');
@@ -21,6 +23,7 @@ $tabLabels = [
     'WORKING'   => '작성중',
     'SENT'      => '발송됨',
     'APPROVED'  => '완료',
+    'EXPIRED'   => '기간 만료',
     'CANCELED'  => '취소',
 ];
 
@@ -159,6 +162,7 @@ function _est_badge(string $status): string
         'WORKING'   => '<span class="badge badge-working">작성중</span>',
         'SENT'      => '<span class="badge badge-sent">발송됨</span>',
         'APPROVED'  => '<span class="badge badge-approved">완료</span>',
+        'EXPIRED'   => '<span class="badge badge-canceled">기간 만료</span>',
         'CANCELED'  => '<span class="badge badge-canceled">취소</span>',
         default     => "<span class=\"badge\">{$status}</span>",
     };

@@ -3,6 +3,7 @@
  * 화면: 'AI 빠른 상담 창(After)' 시안(2026-11-25 사용자 확정)
  * - [대화] 탭: AI 답은 글만(견적 표는 [견적 목록] 탭에), 첫 화면은 인사 + 질문 예시 칩 + 시작 타일(사진 올리기·이전 대화)
  * - [견적 목록] 탭: 창 안 목록(대화마다 서버 세션) — 수량 −/+·빼기, 배송 지역 17개 시·도, 상품 합계·예상 운반비·부가세·예상 합계.
+ *   설치 길이로 수량을 맞춘 품목은 '권장 N개' + 수량 안내 레이어(qty-tip.js, 12-01).
  *   금액은 모두 서버 계산(quote_draft) 그대로 표시만 한다. [견적 요청하기] = 사이트 견적서로 옮기고 견적 요청 화면으로
  * - 아래에서 올라오는 시트: 도움말 · 견적서 사진 올리기(A10 — 안내를 보고 사진을 고르면 보냄, 긴 변 1600px JPEG 로 줄임,
  *   사진은 브라우저에 남기지 않음) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
@@ -135,7 +136,7 @@
       log.appendChild(start);
       const tiles = document.createElement('div');
       tiles.className = 'qc-tiles';
-      if (PHOTO_ON) tiles.appendChild(tile('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6l1.5-2h4l1.5 2"/>', '견적서 사진 올리기', e => openSheet('photo', e.currentTarget)));
+      if (PHOTO_ON) tiles.appendChild(tile('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6l1.5-2h4l1.5 2"/>', '비교견적 해보기', e => openSheet('photo', e.currentTarget)));
       tiles.appendChild(tile('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4.2l2.8 1.8"/>', '이전 대화 보기', e => openSheet('history', e.currentTarget)));
       log.appendChild(tiles);
     }
@@ -276,7 +277,11 @@
     return { text: won(unit * qty), muted: false };
   };
 
+  // 권장 수량 '수량 안내' 레이어(기존 상담 표와 같게 — public/assets/qty-tip.js, 12-01). 서버가 기억한 근거(qty_basis)가 있는 품목만
+  const tipOf = it => (typeof qtyTipRows === 'function' && it.qty_basis) ? qtyTipRows(it.qty_basis) : null;
+
   function renderList() {
+    if (typeof closeQtyTip === 'function') closeQtyTip(false);   // 다시 그리면 버튼이 바뀌므로 열린 레이어는 닫음
     const keep = document.activeElement && listBox.contains(document.activeElement) ? document.activeElement.dataset.key : '';
     const items = quote ? (quote.items || []) : [];
     reqBtn.disabled = false;
@@ -289,6 +294,8 @@
       const unit = parseInt(it.unit_price, 10) || 0;
       const qty = parseInt(it.quantity, 10) || 0;
       const s = subOf(it);
+      const tip = tipOf(it);
+      const rec = tip ? qtyTipRec(tip) : '';
       const spec = it.spec ? esc(String(it.spec).replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×')) + ' · ' : '';   // 300*1000 → 300×1000(화면만)
       return `<div class="qc-item" data-pid="${pid}">
           <div class="qc-item-top">
@@ -306,6 +313,7 @@
             </div>
             <span class="qc-sub${s.muted ? ' is-muted' : ''}">${s.text}</span>
           </div>
+          ${tip && rec ? `<div class="qc-rec">권장 ${esc(rec)}<button type="button" class="qc-rec-info" data-act="tip" data-key="tip-${pid}" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button></div>` : ''}
         </div>`;
     }).join('');
 
@@ -362,6 +370,11 @@
     const act = b.dataset.act;
     if (act === 'plus') bumpQty(pid, 1);
     else if (act === 'minus') bumpQty(pid, -1);
+    else if (act === 'tip') {
+      const it = (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
+      const tip = it ? tipOf(it) : null;
+      if (tip) { e.stopPropagation(); openQtyTip(b, tip); }
+    }
     else if (act === 'del') {
       const it = (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
       clearTimeout(qtyTimers[pid]);
@@ -378,6 +391,8 @@
   // [견적 요청하기]: 창 안 목록을 사이트 견적서로 옮기고(수량 미정 품목 제외) 견적 요청 화면으로
   async function toEstimate() {
     if (busy) return;
+    // 비회원은 견적 요청 불가(2026-12-02) — 이 화면에서 로그인 창만 띄운다(app/layout.php openAuthModal)
+    if (window.TM_GUEST && typeof window.openAuthModal === 'function') { window.openAuthModal('login'); return; }
     if (!quote || !(quote.items || []).some(it => (parseInt(it.quantity, 10) || 0) > 0)) {
       toast('수량이 있는 제품을 먼저 담아 주세요');
       return;
@@ -606,7 +621,6 @@
   $('qc-close').addEventListener('click', () => setOpen(false));
   $('qc-new').addEventListener('click', newChat);
   $('qc-help-btn').addEventListener('click', e => openSheet('help', e.currentTarget));
-  $('qc-prev-btn').addEventListener('click', e => openSheet('history', e.currentTarget));
   $('qc-back').addEventListener('click', () => setTab('chat'));
   reqBtn.addEventListener('click', toEstimate);
   tabChat.addEventListener('click', () => setTab('chat'));

@@ -35,13 +35,13 @@ function quote_region_get(): ?string
         session_start();
     }
     $r = $_SESSION[quote_region_key()] ?? null;
-    return is_string($r) && isset(FREIGHT_SIDO_COORDS[$r]) ? $r : null;
+    return is_string($r) && freight_is_sido($r) ? $r : null;
 }
 
 /** 상담 배송 지역 저장(시·도 키만) 후 세션 잠금 해제 — cart_session_write 와 같은 방식 */
 function quote_region_set(string $region): void
 {
-    if (!isset(FREIGHT_SIDO_COORDS[$region])) { return; }
+    if (!freight_is_sido($region)) { return; }
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
@@ -74,7 +74,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
             'quantity'   => $qty,
             'unit_price' => $unit,      // 0 = 가격 문의(금액에서 제외, O4)
             'subtotal'   => $sub,
-        ];
+        ] + (isset($it['qty_basis']) && $it['qty_basis'] !== '' ? ['qty_basis' => (string) $it['qty_basis']] : []);   // 빠른 견적 창 목록 '권장 N개' 수량 안내(12-01)
     }
 
     $status = $rows ? (string) ($freight['status'] ?? 'none') : 'empty';
@@ -111,6 +111,9 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
     $notes = [QUOTE_DRAFT_NOTE];
     if ($fOk) {
         $notes[] = '예상 운임은 화물 시세 기준 참고 금액(지게차 상하차·편도)입니다.';
+        if ((int) ($freight['missing'] ?? 0) > 0) {   // 12-07 결정: 중량 없는 품목은 운임에서 빼고 안내만
+            $notes[] = FREIGHT_MISSING_WEIGHT_NOTE;
+        }
     }
     if ($hasInquiry) {
         $notes[] = "'가격 문의' 품목은 금액에 포함되지 않았으며 담당자가 따로 안내드립니다.";
@@ -137,7 +140,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
  */
 function quote_draft_current(?string $region): array
 {
-    $items = items_with_display_prices(cart_fetch_items(cart_session_read()));
+    $items = quick_basis_attach(items_with_display_prices(cart_fetch_items(cart_session_read())));   // 빠른 견적 창 목록: 권장 수량 근거(12-01)
     if (!$items) {
         return quote_draft_build([], ['status' => 'empty'], $region);
     }
