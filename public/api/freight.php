@@ -39,7 +39,8 @@ if (!$pdo) {
 try {
     // 상품 + 카테고리 대/중분류(출하권역 판정용)
     $st = $pdo->prepare(
-        'SELECT p.spec, p.name,
+        'SELECT p.spec, p.name, p.dim_l,
+                c.name    AS cat_name,
                 mid.name  AS mid_name,
                 root.name AS root_name
          FROM products p
@@ -60,6 +61,9 @@ if (!$p) {
     exit;
 }
 
+// 길이 규칙 A·따로 안내 품목(PHC파일) — app/freight.php freight_line_length
+$len = freight_line_length((string) $p['name'], (string) ($p['cat_name'] ?? ''), $p['mid_name'] ?? null, $p['dim_l'] ?? null);
+
 // 단위중량(kg) 추출 (spec의 '중량: 950kg' / '2,640kg' — 천단위 쉼표 허용)
 $sp     = parse_spec_field((string) $p['spec']);
 $unitKg = freight_unit_kg((string) $sp['weight']);
@@ -70,7 +74,7 @@ if ($unitKg <= 0) {
 
 $origin  = freight_origin_sido($p['root_name'] ?? null, $p['mid_name'] ?? null);
 $totalKg = $unitKg * $qty;
-$est     = freight_estimate_lines([['unit_kg' => $unitKg, 'qty' => $qty, 'origin' => $origin]], $dest, $via !== '' ? $via : null);
+$est     = freight_estimate_lines([['unit_kg' => $unitKg, 'qty' => $qty, 'origin' => $origin, 'len_m' => $len['len_m'], 'ask' => $len['ask']]], $dest, $via !== '' ? $via : null);
 
 if ($est['status'] === 'negotiate') {
     echo json_encode(['ok' => true, 'status' => 'negotiate', 'msg' => $est['msg'] ?? '운반비를 따로 안내해 드립니다.', 'total_kg' => $totalKg], JSON_UNESCAPED_UNICODE);

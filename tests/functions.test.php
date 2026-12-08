@@ -201,6 +201,19 @@ ok('400km 넘으면 negotiate(강원 고성 → 전남 진도 약 600km)', ($q =
 ok('구간: 400km 초과 null, 10km = 첫 구간', freight_bracket_index(401.0) === null && freight_bracket_index(10.0) === 0 && freight_bracket_index(10.1) === 1);
 ok('26,000kg → 25톤 1대 + 1톤 1대', ($p2 = freight_pick_trucks(26000)) !== null && freight_trucks_text($p2['list']) === '25톤 1대 + 1톤 1대');
 ok('5,280kg → 5톤축(최대 11톤)', freight_trucks_text(freight_pick_trucks(5280)['list']) === '5톤축 1대');
+echo "[길이 규칙 A·따로 안내 품목 — freight_line_length (12-08 제안서 19장)]\n";
+eq('PE이중벽관 6000mm → 6m', freight_line_length('PE이중벽관', 'PE이중벽관1종', 'PE이중벽관', '6000.0')['len_m'], 6.0);
+eq('파형강관 6.0(m 저장) → 6m', freight_line_length('파형강관', '파형강관(양면피복)', '파형강관', '6.0')['len_m'], 6.0);
+eq('분기구는 대상 아님', freight_line_length('PE이중벽관분기구', 'PE이중벽관분기구', 'PE이중벽관', '6000')['len_m'], 0.0);
+eq('과속방지턱(조립 길이)은 대상 아님', freight_line_length('과속방지턱', '과속방지턱', '기타', '7500')['len_m'], 0.0);
+eq('부직포(롤)는 대상 아님', freight_line_length('부직포', '부직포', '기타', '50')['len_m'], 0.0);
+eq('PHC파일 → 따로 안내', freight_line_length('PHC파일A종(고강도파일)', 'PHC파일A종(고강도파일)', '기타', '5000')['ask'], 'PHC파일');
+$r = freight_estimate_lines([['unit_kg' => 50.0, 'qty' => 10, 'origin' => '경기', 'len_m' => 6.0, 'ask' => null]], '충남 홍성');
+ok('500kg 이라도 6m 관이면 5톤 + 이유 한 줄', $r['status'] === 'ok' && $r['trucks'] === '5톤 1대' && $r['by_len'] && in_array('제품 길이(6m)에 맞는 차량으로 계산합니다.', $r['why'], true));
+$r = freight_estimate_lines([['unit_kg' => 50.0, 'qty' => 10, 'origin' => '경기', 'len_m' => 4.0, 'ask' => null]], '충남 홍성');
+ok('4m 관 → 2.5톤', $r['status'] === 'ok' && $r['trucks'] === '2.5톤 1대');
+$r = freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기'], ['unit_kg' => 3840.0, 'qty' => 2, 'origin' => '경기', 'len_m' => 0.0, 'ask' => 'PHC파일']], '충남 홍성');
+ok('PHC파일이 있으면 별도 문의', $r['status'] === 'negotiate' && $r['msg'] === 'PHC파일은 운반비를 따로 안내해 드립니다.');
 ok('지역 이름: 부산 부산 → 부산, 경기 수원 그대로', freight_region_label('부산 부산') === '부산' && freight_region_label('경기 수원') === '경기 수원');
 ok('지역 목록: 육로 163곳 + 배편 4곳', count(FREIGHT_REGIONS) === 163 && count(freight_region_options()) === 167);
 

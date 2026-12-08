@@ -371,6 +371,7 @@ function freight_quote(string $origin, string $dest, ?string $via, float $totalK
         $total = $fares[0] + $fares[1];
         $why   = ['경유지가 다른 시·군이라 구간별 운임을 더해 계산합니다.'];
     }
+    if ($pk['by_len']) { $why[] = '제품 길이(' . rtrim(rtrim(number_format($lenM, 1), '0'), '.') . 'm)에 맞는 차량으로 계산합니다.'; }
     return [
         'status' => 'ok',
         'total'  => $total,
@@ -424,6 +425,12 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
         return ['status' => 'invalid'];
     }
     $missing = 0; $kgByOrigin = []; $lenByOrigin = [];
+    foreach ($lines as $l) {
+        if (!empty($l['ask'])) {
+            $n = (string) $l['ask'];
+            return ['status' => 'negotiate', 'reason' => 'item', 'msg' => $n . freight_josa($n) . ' 운반비를 따로 안내해 드립니다.', 'missing' => 0];
+        }
+    }
     foreach ($lines as $l) {
         $kg = (float) $l['unit_kg'] * (int) $l['qty'];
         if ($kg <= 0) { $missing++; continue; }
@@ -497,6 +504,32 @@ function freight_region_normalize(string $text): ?string
 }
 
 /**
+ * 길이 규칙 A(마스터님 12-04·12-08 확정 — 제안서 19장): 아래 분류는 제품 길이(dim_l)로 최소 차량을 정한다.
+ * 롤 제품(그리드·부직포·PE망·야자매트)·과속방지턱(조립 전체 길이)·분기구는 대상 아님.
+ */
+const FREIGHT_LENGTH_CATEGORY_RE = '/이중벽관|다중벽관|HDPE|HIVG|HIVP|PVC관VN|THP|파형강관|(?:^|\s)앵글|방호벽|알루미늄트렌치/u';
+const FREIGHT_LENGTH_EXCLUDE_RE  = '/분기구|이경/u';
+/** 운반비를 자동 계산하지 않고 따로 안내하는 분류(12-08: PHC파일 — 5~15m, 트레일러 운송) */
+const FREIGHT_ASK_CATEGORY_RE    = '/PHC/u';
+
+/**
+ * 상품 한 줄의 길이 규칙 정보.
+ * @return array{len_m:float, ask:?string} len_m = 차량을 정할 길이(m, 대상 아니면 0), ask = 따로 안내할 상품 이름
+ */
+function freight_line_length(string $name, string $catName, ?string $midName, $dimL): array
+{
+    $cats = $catName . ' ' . (string) $midName;
+    if (preg_match(FREIGHT_ASK_CATEGORY_RE, $cats . ' ' . $name)) {
+        return ['len_m' => 0.0, 'ask' => preg_match('/PHC/u', $name) ? 'PHC파일' : $name];
+    }
+    $l = (float) $dimL;
+    if ($l <= 0 || !preg_match(FREIGHT_LENGTH_CATEGORY_RE, $cats) || preg_match(FREIGHT_LENGTH_EXCLUDE_RE, $cats)) {
+        return ['len_m' => 0.0, 'ask' => null];
+    }
+    return ['len_m' => $l < 100 ? $l : $l / 1000, 'ask' => null]; // 100 미만 = m, 이상 = mm 로 저장된 값
+}
+
+/**
  * 견적 품목(상품 id → 수량)의 운임 계산 줄 — 판매 중 상품의 중량(spec)·출하권역(카테고리 대/중분류). IN(...) 단일 쿼리.
  * 견적 화면 운임 API(public/api/freight-cart.php)와 AI 상담 견적 카드(app/quote_draft.php)가 같은 줄을 쓴다.
  *
@@ -510,7 +543,8 @@ function freight_cart_lines(\PDO $pdo, array $qtyById): ?array
         $ids = array_map('intval', array_keys($qtyById));
         $ph  = implode(',', array_fill(0, count($ids), '?'));
         $st  = $pdo->prepare(
-            "SELECT p.id, p.name, p.spec,
+            "SELECT p.id, p.name, p.spec, p.dim_l,
+                    c.name    AS cat_name,
                     mid.name  AS mid_name,
                     root.name AS root_name
              FROM products p
@@ -531,10 +565,13 @@ function freight_cart_lines(\PDO $pdo, array $qtyById): ?array
     foreach ($rows as $p) {
         $unitKg = freight_unit_kg(parse_spec_field((string) $p['spec'])['weight']);
         if ($unitKg <= 0) { $missingNames[] = (string) $p['name']; }
+        $len = freight_line_length((string) $p['name'], (string) ($p['cat_name'] ?? ''), $p['mid_name'] ?? null, $p['dim_l'] ?? null);
         $lines[] = [
             'unit_kg' => $unitKg,
             'qty'     => (int) $qtyById[(int) $p['id']],
             'origin'  => freight_origin_sido($p['root_name'] ?? null, $p['mid_name'] ?? null),
+            'len_m'   => $len['len_m'],
+            'ask'     => $len['ask'],
         ];
     }
     return ['lines' => $lines, 'missing_names' => $missingNames, 'found' => count($rows)];
