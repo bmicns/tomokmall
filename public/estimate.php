@@ -620,7 +620,7 @@ function amountTexts(unit) {
         const n = [];
         if (FR.needVia) n.push('경유지를 고르면 경유 운임이 더해집니다.');
         n.push('경기 → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
-        n.push('차량 ' + d.trucks + (d.by_len ? ' (제품 길이에 맞는 차량)' : ''));
+        n.push('차량 ' + d.trucks);
         (d.lines || []).concat(d.why || []).forEach(x => n.push(x));
         if (d.missing > 0) n.push('중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.');
         t.freightNote = n.join('\n');
