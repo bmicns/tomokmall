@@ -717,22 +717,20 @@ function render_quick_chat(): void
 <?php
     $photo   = ai_quick_photo_enabled();
     $doc     = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-    $clock   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4.2l2.8 1.8"/></svg>';
     $xIcon   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     $regions = freight_sido_list();   // 배송 지역 17개 시·도(견적 요청 화면과 같은 목록·순서)
     ?>
 <button type="button" class="qc-fab" id="qc-fab" aria-controls="qc-panel" aria-expanded="false">
     <?= sprintf($doc, 20) ?>
-    <span>AI 빠른 견적</span>
+    <span>AI 빠른 상담</span>
 </button>
 <section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
-        <button type="button" class="qc-ib" id="qc-prev-btn" aria-label="이전 대화 보기" title="이전 대화"><?= sprintf($clock, 18) ?></button>
-        <button type="button" class="qc-ib" id="qc-help-btn" aria-label="도움말" title="도움말"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.8h.01"/></svg></button>
-        <button type="button" class="qc-ib" id="qc-new" aria-label="새 대화 시작" title="새 대화"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2v3.5l4-3.5h2"/><path d="M18.5 15v6M15.5 18h6"/></svg></button>
-        <button type="button" class="qc-ib" id="qc-close" aria-label="창 닫기" title="닫기"><?= sprintf($xIcon, 18) ?></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2v3.5l4-3.5h2"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>새 대화</span></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-help-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.8h.01"/></svg><span>도움말</span></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-close"><?= sprintf($xIcon, 18) ?><span>닫기</span></button>
     </header>
     <div class="qc-tabs" role="tablist" aria-label="보기 전환">
         <button type="button" class="qc-tab" id="qc-tab-chat" role="tab" aria-controls="qc-view-chat" aria-selected="true">대화</button>
@@ -774,7 +772,7 @@ function render_quick_chat(): void
                 </ol>
             </div>
 <?php if ($photo): ?>
-            <div class="qc-sheet-part" data-sheet="photo" data-title="견적서 사진 올리기" hidden>
+            <div class="qc-sheet-part" data-sheet="photo" data-title="비교견적 해보기" hidden>
                 <ul class="qc-guide">
                     <li>견적서·자재 목록 사진을 올리면 AI가 품목을 찾아 견적 목록에 바로 담아 드려요.</li>
                     <li>사진에서 품목·규격·수량만 읽고, 이름·연락처 같은 개인정보는 사용하지 않아요.</li>

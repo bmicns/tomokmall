@@ -42,7 +42,7 @@
 
 /* 머리 */
 .qc-head {
-  height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 2px;
+  height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 2px;
   padding: 0 8px 0 14px; border-bottom: 1px solid #EEE;
 }
 .qc-logo {
@@ -50,6 +50,9 @@
   display: inline-flex; align-items: center; justify-content: center; background: #EEF4FB; color: var(--color-primary);
 }
 .qc-title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.2; }
+/* 머리 버튼: 아이콘 아래 작은 글자(마스터님 12-07, 시안 1안) */
+.qc-panel .qc-head .qc-hb { width: 44px; height: 48px; flex-direction: column; gap: 2px; }
+.qc-hb span { font-size: 11px; line-height: 1.2; letter-spacing: -0.2px; white-space: nowrap; }
 
 /* 탭 */
 .qc-tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--color-border); }

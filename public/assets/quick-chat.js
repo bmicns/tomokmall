@@ -136,7 +136,7 @@
       log.appendChild(start);
       const tiles = document.createElement('div');
       tiles.className = 'qc-tiles';
-      if (PHOTO_ON) tiles.appendChild(tile('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6l1.5-2h4l1.5 2"/>', '견적서 사진 올리기', e => openSheet('photo', e.currentTarget)));
+      if (PHOTO_ON) tiles.appendChild(tile('<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6l1.5-2h4l1.5 2"/>', '비교견적 해보기', e => openSheet('photo', e.currentTarget)));
       tiles.appendChild(tile('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4.5H8"/><path d="M12 8v4.2l2.8 1.8"/>', '이전 대화 보기', e => openSheet('history', e.currentTarget)));
       log.appendChild(tiles);
     }
@@ -621,7 +621,6 @@
   $('qc-close').addEventListener('click', () => setOpen(false));
   $('qc-new').addEventListener('click', newChat);
   $('qc-help-btn').addEventListener('click', e => openSheet('help', e.currentTarget));
-  $('qc-prev-btn').addEventListener('click', e => openSheet('history', e.currentTarget));
   $('qc-back').addEventListener('click', () => setTab('chat'));
   reqBtn.addEventListener('click', toEstimate);
   tabChat.addEventListener('click', () => setTab('chat'));
