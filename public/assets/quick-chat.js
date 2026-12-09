@@ -24,7 +24,7 @@
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
   const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
-  const QTY_MAX = 999;   // 견적 목록·장바구니·견적 요청 수량 상한(api/cart.php 와 같게)
+  const QTY_MAX = 99999;   // 견적 목록·장바구니·견적 요청 수량 상한(api/cart.php 와 같게)
 
   const $ = id => document.getElementById(id);
   const fab = $('qc-fab');
@@ -438,7 +438,7 @@
             <div class="qc-stepper" role="group" aria-label="${esc(it.name)} 수량">
               <button type="button" class="qc-step" data-act="minus" data-key="minus-${pid}" aria-label="수량 줄이기"${qty <= 0 ? ' disabled' : ''}>−</button>
               <span class="qc-qty" aria-live="polite">${num(qty)}${esc(unitOf(it))}</span>
-              <button type="button" class="qc-step" data-act="plus" data-key="plus-${pid}" aria-label="수량 늘리기"${qty >= 999 ? ' disabled' : ''}>+</button>
+              <button type="button" class="qc-step" data-act="plus" data-key="plus-${pid}" aria-label="수량 늘리기"${qty >= QTY_MAX ? ' disabled' : ''}>+</button>
             </div>
             <span class="qc-sub${s.muted ? ' is-muted' : ''}">${s.text}</span>
           </div>
@@ -481,7 +481,7 @@
   function bumpQty(pid, delta) {
     const it = quote && (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
     if (!it) return;
-    const qty = Math.max(0, Math.min(999, (parseInt(it.quantity, 10) || 0) + delta));
+    const qty = Math.max(0, Math.min(QTY_MAX, (parseInt(it.quantity, 10) || 0) + delta));
     if (qty === (parseInt(it.quantity, 10) || 0)) return;
     it.quantity = qty;
     it.subtotal = (parseInt(it.unit_price, 10) || 0) * qty;

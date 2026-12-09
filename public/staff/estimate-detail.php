@@ -297,7 +297,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         </div>
         <?php
         $frItems = [];
-        foreach ($items as $it) { $frItems[] = (int) $it['product_id'] . ':' . max(1, min(9999, (int) $it['quantity'])); }
+        foreach ($items as $it) { $frItems[] = (int) $it['product_id'] . ':' . max(1, min(99999, (int) $it['quantity'])); }
         $frGuess = freight_region_from_address((string) ($estimate['site_address'] ?? ''));
         ?>
         <div class="fr-calc" data-items="<?= $h(implode(',', $frItems)) ?>">

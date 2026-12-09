@@ -123,7 +123,7 @@ function renderEstPanel(items, total) {
           </div>
           <div class="est-item-info-right">
             <div class="est-item-qty-wrap">
-              <input type="number" class="est-item-qty" value="${item.quantity}" min="1" max="999" data-pid="${item.product_id}">
+              <input type="number" class="est-item-qty" value="${item.quantity}" min="1" max="99999" data-pid="${item.product_id}">
               <button class="btn-est-remove" data-pid="${item.product_id}" title="삭제">×</button>
             </div>
             <span class="est-item-subtotal">${subtotal}</span>
@@ -133,7 +133,7 @@ function renderEstPanel(items, total) {
     `;
 
     row.querySelector('.est-item-qty').addEventListener('change', async (e) => {
-      const qty = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+      const qty = Math.max(1, Math.min(99999, parseInt(e.target.value, 10) || 1));
       await cartAction('update', item.product_id, qty);
     });
 
@@ -246,8 +246,8 @@ function renderProductCards(products, container) {
     const imgHtml = p.image_url
       ? `<a class="compare-img-link" href="${detailUrl}" target="_blank" rel="noopener" title="제품 상세 보기" tabindex="-1" aria-hidden="true"><img class="compare-img" src="${escHtml(p.image_url)}" alt="" loading="lazy" onerror="this.className='compare-img-ph';this.removeAttribute('src')"></a>`
       : `<div class="compare-img-ph"></div>`;
-    // 수량 칸 = 답변 글에서 안내한 권장 수량(suggested_qty, 사용자 요청 2026-11-25). 계산할 수 없으면 1. 장바구니 상한 999 를 넘으면 999
-    const startQty = (Number(p.suggested_qty) > 0) ? Math.min(999, Math.floor(Number(p.suggested_qty))) : 1;
+    // 수량 칸 = 답변 글에서 안내한 권장 수량(suggested_qty, 사용자 요청 2026-11-25). 계산할 수 없으면 1. 장바구니 상한 99999 를 넘으면 99999
+    const startQty = (Number(p.suggested_qty) > 0) ? Math.min(99999, Math.floor(Number(p.suggested_qty))) : 1;
     // 수량 칸 아래 '권장 N개' + 수량 안내 버튼(계산식은 답변 글 대신 레이어로 — 사용자 결정 2026-11-30 QtyBasis After)
     const tip = (Number(p.suggested_qty) > 0 && !blocked) ? qtyTipRows(p.qty_basis) : null;
     const recUnit = (tip && (tip.rows[tip.rows.length - 1][1].match(/\d(\D+)$/) || [])[1]) || p.unit || '개';
@@ -265,7 +265,7 @@ function renderProductCards(products, container) {
           ${stateNote}
         </td>
         <td class="compare-price${state === 'ok' ? '' : ' is-state'}">${price}${unitHtml}${costHtml}</td>
-        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}>${recHtml}</td>
+        <td><input type="number" class="compare-qty" value="${startQty}" min="1" max="99999" aria-label="${escHtml(p.name)} 수량"${blocked ? ' disabled' : ''}>${recHtml}</td>
         <td><button class="btn-compare-add"${blocked ? ' disabled' : ''}>견적추가</button></td>
       </tr>`;
   }).join('');
@@ -287,7 +287,7 @@ function renderProductCards(products, container) {
     const btn = row.querySelector('.btn-compare-add');
     const qty = row.querySelector('.compare-qty');
     btn.addEventListener('click', () => {
-      const q = Math.max(1, parseInt(qty.value, 10) || 1);   // 상한(999)은 장바구니 API 가 검증
+      const q = Math.max(1, parseInt(qty.value, 10) || 1);   // 상한(99999)은 장바구니 API 가 검증
       addToEstimate(pid, q, btn);
     });
     const info = row.querySelector('.compare-rec-info');

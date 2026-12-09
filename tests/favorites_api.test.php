@@ -286,15 +286,15 @@ ok('상품명 행에 버튼 없음 → 배지 행(왼쪽 배지·오른쪽 관�
     && preg_match('/id="pd-fav-btn"[^>]*>[^<]*<\/button>\s*<\/div>\s*<hr class="pd-divider">/u', $html) === 1);
 ok('공급업체·규격·단위·중량이 한 정보 그룹(pd-spec-rows 1개)', substr_count($html, 'class="pd-spec-rows"') === 1
     && (!vendors_available() || $pos('>공급업체<') < $pos('>규격<')) && $pos('>규격<') < $pos('>단위<') && $pos('>단위<') < $pos('>중량<'));
-ok('견적 수량 스테퍼(− 1 +)가 계산기 바로 위, 계산기 수량과 별도 id', preg_match('/id="pdQtyMinus"[^>]*disabled>&minus;<\\/button>\\s*<input type="number" class="pd-qty-input" id="pdQty" value="1" min="1" max="999"/', $html) === 1
+ok('견적 수량 스테퍼(− 1 +)가 계산기 바로 위, 계산기 수량과 별도 id', preg_match('/id="pdQtyMinus"[^>]*disabled>&minus;<\\/button>\\s*<input type="number" class="pd-qty-input" id="pdQty" value="1" min="1" max="99999"/', $html) === 1
     && $pos('class="pd-qty-row"') < $pos('class="pd-freight"') && $pos('id="frQty"') > $pos('class="pd-freight"'));
 ok('계산기(12-08 시안 After1): 도착지 칸·경유지 추가·운임비 계산 버튼 순서', $pos('id="frDestBox"') > $pos('class="pd-freight"')
     && $pos('id="frDestBox"') < $pos('id="frViaOn"') && $pos('id="frViaOn"') < $pos('class="pf-calc"') && strpos($html, '/assets/freight-region.js') !== false);
-ok('견적에 넣기는 공통 수량(pdQtyValue) 사용 + 계산기 수량과 양방향 동기화(1~999), 계산기 입력 UI(숫자 입력) 유지',
+ok('견적에 넣기는 공통 수량(pdQtyValue) 사용 + 계산기 수량과 양방향 동기화(1~99999), 계산기 입력 UI(숫자 입력) 유지',
     strpos($html, 'quantity: pdQtyValue()') !== false
     && strpos($html, "fr.addEventListener('input'") !== false && strpos($html, "input.addEventListener('input'") !== false
     && strpos($html, '.dispatchEvent(') === false
-    && strpos($html, '<input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()">') !== false);
+    && strpos($html, '<input type="number" id="frQty" min="1" max="99999" value="1" oninput="updateFreightWeight()">') !== false);
 ok('계산기: 운임은 운임비 계산 버튼으로만 조회(지역 선택·수량 변경은 총중량만 갱신, 진입 시 자동 조회 없음)',
     strpos($html, '<button type="button" class="pf-calc" onclick="calcFreight()">운임비 계산</button>') !== false
     && substr_count($html, 'calcFreight()') === 1

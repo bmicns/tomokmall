@@ -10,10 +10,10 @@ declare(strict_types=1);
  * 담는 곳(A11, 사용자 결정 2026-11-24): 케이토목처럼 '창 안 목록'(대화마다 세션 'qc_list_<키>', app/cart.php cart_store_key)에만 담고,
  *   수량을 모르면 0(미정)으로 담아 묻는다. '견적서 만들어줘' 또는 [견적 요청하기] 때 사이트 견적서로 옮긴다(수량 0 품목은 빼고).
  *   {action:'list', sid}                     → {ok, sid, quote}  (견적 목록 탭 — 창 안 목록의 견적 표, 2026-11-25 After 시안)
- *   {action:'qty', sid, product_id, qty}     → {ok, sid, quote}  (목록에 있는 상품 수량 0~999)
+ *   {action:'qty', sid, product_id, qty}     → {ok, sid, quote}  (목록에 있는 상품 수량 0~99999)
  *   {action:'remove', sid, product_id}       → {ok, sid, quote}  (목록에서 빼기)
  *   {action:'region', sid, region}           → {ok, sid, quote}  (배송 지역 시·도, '' = 풀기)
- *   {action:'add', sid, product_id, qty}     → {ok, sid, quote}  (추천 제품 표의 [담기] — 판매 중 상품만, 수량 0~999, 이미 있으면 그 수량으로 맞춤. 12-09)
+ *   {action:'add', sid, product_id, qty}     → {ok, sid, quote}  (추천 제품 표의 [담기] — 판매 중 상품만, 수량 0~99999, 이미 있으면 그 수량으로 맞춤. 12-09)
  *   {action:'photo', sid, image, consent:true} → {ok, sid, asked, text, events}
  *        견적서·자재 목록 사진(jpg·png 10MB, data URL/base64)을 OpenAI 로 품목만 읽어 그 글로 'ask' 와 같게 답한다(A10, 2026-11-24).
  *        손님 동의(consent === true — 화면은 안내를 보여 준 '사진 올리기' 창에서 사진을 고른 것을 동의로 보냄, 11-25) 없으면 받지 않음.
@@ -208,7 +208,7 @@ function quick_chat_load(string $sid, int $uid): ?array
         $list = [];
         foreach ((array) ($lastQuote['items'] ?? []) as $it) {
             $pid = (int) ($it['product_id'] ?? 0);
-            if ($pid > 0) { $list[$pid] = max(0, min(999, (int) ($it['quantity'] ?? 0))); }
+            if ($pid > 0) { $list[$pid] = max(0, min(99999, (int) ($it['quantity'] ?? 0))); }
         }
         $_SESSION['qc_list_' . $sid] = $list;
     }
@@ -334,7 +334,7 @@ if ($action === 'add') {
     $qty = (int) ($body['qty'] ?? 0);
     $st  = $pid > 0 && db() ? db()->prepare('SELECT id FROM products WHERE id = ? AND is_active = 1') : null;
     if ($st) { $st->execute([$pid]); }
-    if (!ai_quick_pick_table_enabled() || !$st || !$st->fetchColumn() || $qty < 0 || $qty > 999) {
+    if (!ai_quick_pick_table_enabled() || !$st || !$st->fetchColumn() || $qty < 0 || $qty > 99999) {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 제품입니다.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -347,8 +347,8 @@ if ($action === 'add') {
 if ($action === 'qty' || $action === 'remove') {
     $pid = (int) ($body['product_id'] ?? 0);
     $qty = $action === 'qty' ? (int) ($body['qty'] ?? -1) : null;
-    if ($action === 'qty' && ($qty < 0 || $qty > 999)) {
-        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '수량은 0~999 사이로 적어 주세요.'], JSON_UNESCAPED_UNICODE);
+    if ($action === 'qty' && ($qty < 0 || $qty > 99999)) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '수량은 0~99,999 사이로 적어 주세요.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $list = cart_quick_list_edit(cart_session_read(), $pid, $qty);
@@ -390,7 +390,7 @@ if (!$compareOn && in_array($action, ['compare_vat', 'cmp_add'], true)) {
 // 비교 표·대안 창의 [+]: 판매 중 상품만, 견적서 수량(올림)으로 창 안 목록에 담는다(이미 있으면 그 수량으로, 수량 모르면 0 = 미정)
 if ($action === 'cmp_add') {
     $pid = (int) ($body['product_id'] ?? 0);
-    $qty = max(0, min(999, (int) ceil((float) ($body['qty'] ?? 0))));
+    $qty = max(0, min(99999, (int) ceil((float) ($body['qty'] ?? 0))));
     if ($pid <= 0 || !cart_fetch_items([$pid => 1])) {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 상품입니다.'], JSON_UNESCAPED_UNICODE);
         exit;

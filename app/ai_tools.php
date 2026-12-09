@@ -95,7 +95,7 @@ function ai_tool_definitions(): array
                     'type'       => 'object',
                     'properties' => [
                         'product_id' => ['type' => 'integer', 'description' => '견적서에 담긴 상품 ID'],
-                        'quantity'   => ['type' => 'integer', 'description' => '새 수량(1~999), 0 이면 빼기. length_m·area_m2 를 넣으면 생략'],
+                        'quantity'   => ['type' => 'integer', 'description' => '새 수량(1~99999), 0 이면 빼기. length_m·area_m2 를 넣으면 생략'],
                         'length_m'   => ['type' => 'number', 'description' => '설치 총 길이(m) — 이 길이에 맞는 권장 수량으로 맞춤'],
                         'runs_m'     => ['type' => 'array', 'items' => ['type' => 'number'], 'description' => '여러 줄이면 줄마다 길이(m) 목록(예: [10, 10]) — 줄마다 계산한 권장 수량으로 맞춤'],
                         'run_count'  => ['type' => 'integer', 'description' => '줄 수만 알고 줄마다 길이를 모를 때의 줄 수(length_m 은 합계)'],
@@ -2553,8 +2553,8 @@ function tool_add_to_cart(array $input, string $sid): string
         return json_encode(['error' => 'product_id 가 유효하지 않습니다.']);
     }
     $minQty = cart_store_is_quick_list() ? 0 : 1;   // 빠른 견적 창 목록은 케이토목처럼 수량 0(미정)으로 담고 수량을 묻는다(A11)
-    if ($quantity < $minQty || $quantity > 999) {   // 견적 담기 수량 1~999 (장바구니 API 와 같음)
-        return json_encode(['error' => '수량은 1~999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
+    if ($quantity < $minQty || $quantity > 99999) {   // 견적 담기 수량 1~99999 (장바구니 API 와 같음)
+        return json_encode(['error' => '수량은 1~99,999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
     }
 
     $stmt = db()->prepare(
@@ -2575,8 +2575,8 @@ function tool_add_to_cart(array $input, string $sid): string
         if ($quantity > 0) { $cart[$productId] = $quantity; }
         $setNote = '이미 목록에 있던 상품이라 수량을 ' . $cart[$productId] . '(으)로 맞췄습니다(더하지 않음).';
     } else {
-        if (($cart[$productId] ?? 0) + $quantity > 999) {
-            return json_encode(['error' => '수량은 1~999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
+        if (($cart[$productId] ?? 0) + $quantity > 99999) {
+            return json_encode(['error' => '수량은 1~99,999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
         }
         if (cart_store_is_quick_list()) {
             [$cart, $swapped] = tool_quick_swap_out($cart, $product);
@@ -2759,7 +2759,7 @@ function tool_cart_suggest_qty(int $productId, float $lengthM, float $areaM2): a
     if (!$row) { return [null, '']; }
     $width = ai_row_dim_mm($row, 'w');
     [$qty, $basis] = ai_estimate_quantity($row, $lengthM, $width, $areaM2 > 0 ? $areaM2 : null);
-    return ($qty !== null && $qty > 0 && $qty <= 999) ? [$qty, $basis] : [null, ''];
+    return ($qty !== null && $qty > 0 && $qty <= 99999) ? [$qty, $basis] : [null, ''];
 }
 
 /**
@@ -2787,8 +2787,8 @@ function tool_update_cart(array $input, string $sid): string
         }
         $quantity = $sq;
     }
-    if ($quantity < 0 || $quantity > 999) {
-        return json_encode(['error' => '수량은 0(빼기) 또는 1~999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
+    if ($quantity < 0 || $quantity > 99999) {
+        return json_encode(['error' => '수량은 0(빼기) 또는 1~99,999 범위여야 합니다.'], JSON_UNESCAPED_UNICODE);
     }
     if ($quantity === 0) {
         unset($cart[$productId]);
