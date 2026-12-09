@@ -1,7 +1,7 @@
 /**
  * 우측 하단 'AI 빠른 상담' 창 (app/layout.php render_quick_chat, 사용자 결정 2026-11-23 — 지금 AI 상담과 비교용)
  * 화면: 'AI 빠른 상담 창(After)' 시안(2026-11-25 사용자 확정)
- * - [대화] 탭: AI 답은 글만(견적 표는 [견적 목록] 탭에), 첫 화면은 인사 + 질문 예시 칩 + 시작 타일(사진 올리기·이전 대화)
+ * - [대화] 탭: AI 답 글 + 추천 제품 표(줄마다 [담기] — 12-09, 스위치 FEATURE_AI_QUICK_PICK_TABLE)(견적 표는 [견적 목록] 탭에), 첫 화면은 인사 + 질문 예시 칩 + 시작 타일(사진 올리기·이전 대화)
  * - [견적 목록] 탭: 창 안 목록(대화마다 서버 세션) — 수량 −/+·빼기, 배송 지역 17개 시·도, 상품 합계·예상 운반비·부가세·예상 합계.
  *   설치 길이로 수량을 맞춘 품목은 '권장 N개' + 수량 안내 레이어(qty-tip.js, 12-01).
  *   금액은 모두 서버 계산(quote_draft) 그대로 표시만 한다. [견적 요청하기] = 사이트 견적서로 옮기고 견적 요청 화면으로
@@ -32,6 +32,8 @@
   const sheet = $('qc-sheet'), sheetTitle = $('qc-sheet-title'), hist = $('qc-hist');
   const file = $('qc-file'), drop = $('qc-drop');
   const PHOTO_ON = panel.dataset.photo === '1' && !!file;
+  // 추천 제품 표·직접 담기(마스터님 요청 12-09 — app/features.php FEATURE_AI_QUICK_PICK_TABLE): 답 아래 추천 표, 줄마다 [담기]
+  const PICK = panel.dataset.pick === '1';
   let REGIONS = [];
   try { REGIONS = JSON.parse(panel.dataset.regions || '[]'); } catch (e) {}
 
@@ -51,8 +53,13 @@
     return { sid: '', open: false, tab: 'chat', msgs: [], prev: [] };
   }
   // 대화 글과 '견적서로 옮김' 바로가기만 남긴다(견적 표는 목록 탭이 서버에서 다시 받음)
+  // 추천 제품 표(PICK)는 다시 그릴 칸만 남긴다(가격은 그때 표에 보인 값 — 담을 때 금액은 서버가 다시 계산)
+  const PICK_KEYS = ['id', 'name', 'spec', 'spec_label', 'price_b2c', 'price_member', 'price_state', 'unit', 'image_url', 'suggested_qty', 'qty_basis'];
+  const slimEvent = e => e.type === 'product_cards'
+    ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
+    : { type: e.type, url: e.url };
   const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, error: m.error || undefined,
-    events: (m.events || []).filter(e => e.type === 'estimate_moved').map(e => ({ type: e.type, url: e.url })) }));
+    events: (m.events || []).filter(e => e.type === 'estimate_moved' || (PICK && e.type === 'product_cards')).map(slimEvent) }));
   function save() {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ sid: state.sid, open: state.open, tab: state.tab, msgs: slim(state.msgs),
@@ -122,7 +129,9 @@
   function render() {
     log.textContent = '';
     const hello = aiRow('');
-    hello.querySelector('.qc-a-text').innerHTML = '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
+    hello.querySelector('.qc-a-text').innerHTML = PICK
+      ? '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 추천해 드리고, 설치 길이·면적을 알려 주시면 수량도 계산해 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)'
+      : '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
     if (!state.msgs.length) {
       const start = document.createElement('div');
       start.innerHTML = '<div class="qc-start-label">이렇게 물어보세요</div><div class="qc-chips"></div>';
@@ -150,6 +159,8 @@
         return;
       }
       const row = aiRow(clean(m.text), m.error ? 'is-error' : '');
+      const picks = PICK ? (m.events || []).filter(e => e.type === 'product_cards').pop() : null;
+      if (picks && (picks.products || []).length) row.querySelector('.qc-a-body').appendChild(pickTable(picks.products));
       // '하단의 카카오톡 채널 1:1 상담' 안내가 있는 답 아래 카카오톡 안내(consult-request.js — 로그인한 계정에만 로드, 2026-11-30)
       if (typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {   // 답을 받지 못한 안내(오류)에도 — 로그인 계정 끝말이 카카오톡 안내(11-30)
         renderConsultCta(row.querySelector('.qc-a-body'), { compact: true });
@@ -165,6 +176,69 @@
     });
     body.scrollTop = body.scrollHeight;   // 세로 뒤집힌 칸: 브라우저마다 맨 아래 값이 달라 둘 다 맞춤
     body.scrollTop = 0;
+  }
+
+  // ── 추천 제품 표(12-09) ── 줄마다 사진·제품명·규격·가격·권장 수량 + [담기](글자는 바뀌지 않음, 담았다는 알림 없음 — 11-30 결정)
+  const PRICE_STATE = { inquiry: '가격 문의', stopped: '판매 중지', changed: '판매 상품 변경', unknown: '가격 확인 불가' };
+  function pickTable(products) {
+    const box = document.createElement('div');
+    box.className = 'qc-picks';
+    const rows = products.slice(0, 6).map(p => {
+      const pid = parseInt(p.id, 10) || 0;
+      const price = p.price_member != null ? Number(p.price_member) : Number(p.price_b2c);
+      const state = p.price_state || (Number(p.price_b2c) > 0 ? 'ok' : 'inquiry');
+      const blocked = state === 'stopped' || state === 'changed';
+      const unit = p.unit || '개';
+      const need = Math.floor(Number(p.suggested_qty) || 0);
+      const sq = need > 999 ? 0 : need;   // 목록 수량은 999까지 — 넘으면 수량 미정(0)으로 담고 목록에서 정함(권장 수량은 그대로 보임)
+      const tip = need > 0 && typeof qtyTipRows === 'function' && p.qty_basis ? qtyTipRows(p.qty_basis) : null;
+      const rec = tip ? qtyTipRec(tip) : (need > 0 ? num(need) + unit : '');
+      const spec = String(p.spec_label || p.spec || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');
+      const img = safeUrl(p.image_url);
+      return `<li class="qc-pick" data-pid="${pid}" data-qty="${sq}">
+          <a class="qc-pick-img" href="/product.php?id=${pid}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</a>
+          <div class="qc-pick-info">
+            <a class="qc-pick-name" href="/product.php?id=${pid}" target="_blank" rel="noopener" title="${esc(p.name)}">${esc(p.name)}</a>
+            ${spec ? `<div class="qc-pick-spec">${esc(spec)}</div>` : ''}
+            <div class="qc-pick-price">${state === 'ok' ? won(price) + '<span>/' + esc(unit) + '</span>' : esc(PRICE_STATE[state] || PRICE_STATE.unknown)}</div>
+            ${rec && !blocked ? `<div class="qc-rec">권장 ${esc(rec)}${tip ? `<button type="button" class="qc-rec-info" data-act="tip" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button>` : ''}</div>` : ''}
+          </div>
+          <button type="button" class="qc-pick-add" data-act="add"${blocked ? ' disabled' : ''} aria-label="${esc(p.name)} 담기">담기</button>
+        </li>`;
+    }).join('');
+    box.innerHTML = `<div class="qc-picks-title">추천 제품</div><ul class="qc-picks-list">${rows}</ul>`;
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]');
+      if (!b) return;
+      const li = b.closest('[data-pid]');
+      const pid = parseInt(li.dataset.pid, 10) || 0;
+      if (b.dataset.act === 'tip') {
+        const p = products.find(x => (parseInt(x.id, 10) || 0) === pid);
+        const tip = p && typeof qtyTipRows === 'function' ? qtyTipRows(p.qty_basis) : null;
+        if (tip) { e.stopPropagation(); openQtyTip(b, tip); }
+        return;
+      }
+      addPick(pid, parseInt(li.dataset.qty, 10) || 0, b);
+    });
+    return box;
+  }
+
+  // [담기] → 창 안 목록(권장 수량, 없으면 수량 미정 0). 목록 탭 숫자만 바뀜
+  async function addPick(pid, qty, btn) {
+    if (!pid || btn.disabled) return;
+    btn.disabled = true;
+    if (!state.sid) await ensureSid();
+    const d = await listChange({ action: 'add', product_id: pid, qty }, '담지 못했어요. 잠시 후 다시 시도해 주세요.');
+    btn.disabled = false;
+    if (d && d.ok) save();
+  }
+
+  async function ensureSid() {
+    try {
+      const d = await post({ action: 'new' });
+      if (d.ok && d.sid) { state.sid = d.sid; save(); }
+    } catch (e) {}
+    return state.sid;
   }
 
   function tile(paths, label, onClick) {
@@ -206,6 +280,8 @@
     const waitTimer = setInterval(() => { dots = dots % 3 + 1; typingEl.textContent = typingText + '.'.repeat(dots); }, 500);
     body.scrollTop = 0;
     let reply;
+    const startedAt = Date.now();
+    if (!state.sid) await ensureSid();   // 응답이 끊겨도 같은 대화에서 저장된 답을 다시 받을 수 있게 먼저 대화 번호를 받음(12-09)
     try {
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -222,13 +298,33 @@
       }
       if ((d.events || []).some(e => e.type === 'cart_update') && typeof refreshEstPanel === 'function') refreshEstPanel();
     } catch (e) {
-      reply = { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
+      // 호스팅 쪽에서 응답이 중간에 끊겨도(서버는 답을 만들어 대화에 저장함 — 12-09 운영 '공원 보도블록 500㎡') 저장된 답을 다시 받아 봄
+      const saved = e.name !== 'AbortError' && payload.action === 'ask' ? await recoverReply(payload.msg, startedAt + timeoutMs) : null;
+      reply = saved || { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
+      if (saved) refreshList();
     }
     clearInterval(waitTimer);
     state.msgs.push(reply);
     save(); render();
     setBusy(false);
     input.focus();
+  }
+
+  // 끊긴 질문의 답을 서버에 저장된 이 대화(action 'load')에서 찾는다 — 마지막 질문이 같고 그 뒤에 답이 있을 때만. 기다림 한도까지 8초마다
+  async function recoverReply(msg, until) {
+    if (!state.sid) return null;
+    while (Date.now() + 8000 < until) {
+      await new Promise(r => setTimeout(r, 8000));
+      let d = null;
+      try { d = await post({ action: 'load', sid: state.sid }); } catch (e) {}
+      const ms = d && d.ok && Array.isArray(d.msgs) ? d.msgs : [];
+      const last = ms[ms.length - 1], prev = ms[ms.length - 2];
+      if (last && prev && last.role === 'ai' && prev.role === 'user' && String(prev.text).trim() === String(msg).trim()) {
+        return { role: 'ai', text: last.text || '', events: (last.events || []).filter(e => e.type === 'product_cards' || e.type === 'estimate_moved') };
+      }
+      if (d && !d.ok) return null;   // 남의 대화·기록 없음(비회원 쿠키 없음 등) — 기다리지 않음
+    }
+    return null;
   }
 
   function ask(text) {

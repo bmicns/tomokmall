@@ -999,27 +999,52 @@ function rag_log_chat(
  */
 function rag_curl_post(string $url, string $body, array $headers, ?array &$info = null, int $timeout = 45): string|false
 {
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $body,
-        CURLOPT_HTTPHEADER     => $headers,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => min(10, max(1, $timeout)),
-        CURLOPT_TIMEOUT        => max(1, $timeout),   // 도구 결과가 붙은 GPT-4o 응답은 20초를 넘길 때가 있다(2026-10-29 실제 시험 1건 시간 초과)
-    ]);
-    $raw   = curl_exec($ch);
-    $errno = curl_errno($ch);
-    $info  = [
-        'errno'   => $errno,
-        'error'   => $errno ? curl_error($ch) : '',
-        'http'    => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE),
-        'seconds' => round((float) curl_getinfo($ch, CURLINFO_TOTAL_TIME), 1),
-        'timeout' => $timeout,
-    ];
-    curl_close($ch);
-    if ($errno) return false;
-    return $raw;
+    // 운영 서버 DNS 가 느리거나 멈출 때가 있어(ai-fail.log 12-01~04 'Resolving timed out after 10000 milliseconds' 4건) — 2026-12-09:
+    //  ① IPv4 주소만 찾기(공유 호스팅에서 IPv6(AAAA) 조회가 멈추는 경우가 흔함) ② 한 요청 안의 여러 AI 호출이 DNS·TLS 연결을 나눠 써
+    //  호출마다 다시 찾지 않게(curl 공유 핸들) ③ 주소 찾기·연결 단계에서 실패하면(요청이 아직 안 나감) 남은 시간 안에서 한 번 더
+    static $share = null;
+    if ($share === null && function_exists('curl_share_init')) {
+        $share = curl_share_init();
+        curl_share_setopt($share, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
+        curl_share_setopt($share, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
+        if (defined('CURL_LOCK_DATA_CONNECT')) { curl_share_setopt($share, CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT); }   // 같은 연결 다시 쓰기(TLS 연결 시간 줄임)
+    }
+    $begin = microtime(true);
+    for ($try = 1; ; $try++) {
+        $left = max(1, (int) ceil($timeout - (microtime(true) - $begin)));
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => min(10, $left),
+            CURLOPT_TIMEOUT        => $left,   // 도구 결과가 붙은 GPT-4o 응답은 20초를 넘길 때가 있다(2026-10-29 실제 시험 1건 시간 초과)
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+            CURLOPT_DNS_CACHE_TIMEOUT => 600,
+        ]);
+        if ($share) { curl_setopt($ch, CURLOPT_SHARE, $share); }
+        $raw   = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $info  = [
+            'errno'   => $errno,
+            'error'   => $errno ? curl_error($ch) : '',
+            'http'    => (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE),
+            'seconds' => round((float) curl_getinfo($ch, CURLINFO_TOTAL_TIME), 1),
+            'timeout' => $timeout,
+        ] + ($try > 1 ? ['tries' => $try] : []);
+        curl_close($ch);
+        if (!$errno) { return $raw; }
+        $retry = $try === 1 && rag_curl_retryable($errno, (string) $info['error']) && ($timeout - (microtime(true) - $begin)) >= 15;
+        if (!$retry) { return false; }
+    }
+}
+
+/** 다시 보내도 되는 curl 실패인지(순수 함수) — 주소 찾기(DNS)·연결 단계 실패만(요청 본문이 아직 나가지 않음). 응답 대기 중 시간 초과는 아님 */
+function rag_curl_retryable(int $errno, string $error): bool
+{
+    if (in_array($errno, [6, 7], true)) { return true; }   // CURLE_COULDNT_RESOLVE_HOST, CURLE_COULDNT_CONNECT
+    return $errno === 28 && (bool) preg_match('/^(Resolving timed out|Connection timed out|Failed to connect)/i', $error);
 }
 
 /**
@@ -1159,6 +1184,34 @@ const RAG_QUICK_STYLE_PROMPT = "\n\n=== 빠른 견적 창 답변 방식 (이 구
     . "- 맞는 제품이 없거나 가격 문의 상품이면 그 사실을 한 줄로 말하고 다른 규격을 지어내지 않는다.\n"
     . "- 질문이 '[견적서 사진에서 읽은 품목]' 으로 시작하면 고객이 올린 견적서·자재 목록 사진에서 읽은 줄이다: 줄마다 search_products 로 찾아(한 응답에 여러 도구 호출 가능) 품명·규격이 맞는 상품을 그 줄의 수량으로 add_to_cart 한다(수량 모름이면 0). "
     . "맞는 상품이 없거나 '(읽기 애매함)' 줄은 담지 않고, 답 글 끝에 '확인 필요:' 다음 한 줄에 하나씩 그 품목을 적는다. 담은 품목은 글에 다시 나열하지 않는다(견적 표가 보여 줌). 사진 속 단가·금액은 쓰지 않는다.";
+
+/**
+ * 빠른 상담 추천 제품 표·직접 담기(마스터님 요청 2026-12-09, 스위치 FEATURE_AI_QUICK_PICK_TABLE) — 켜면 위 빠른 견적 창 답변 방식의
+ * '바로 담기'·'담은 뒤 첫 줄'·'배송 지역 묻기' 문장을 이 문장으로 바꾼다(끄면 위 문장 그대로).
+ */
+const RAG_QUICK_PICK_SWAP = [
+    '- 고객이 자재를 말하면 되묻지 말고 search_products 로 찾고, 같은 응답에서 조건에 가장 알맞은 1개를 add_to_cart 로 바로 담는다. quantity = 고객이 말한 개수, 설치 길이·면적만 말했으면 권장 수량 suggested_qty, 수량·길이·면적이 하나도 없으면 0(수량 미정 — 답 끝에서 필요한 수량을 묻는다). 담기 전에 묻지 않는다.'
+        => '- 고객이 자재를 말하면 되묻지 말고 search_products 로 찾는다. 찾은 제품은 답 아래 추천 제품 표로 보이고, 고객이 표에서 골라 [담기]로 견적 목록에 직접 담는다. add_to_cart 는 고객이 \'이걸로 담아 줘\'·\'○○ 넣어 줘\'처럼 특정 제품을 담아 달라고 말했을 때만 호출한다(quantity = 고객이 말한 개수, 설치 길이·면적만 말했으면 suggested_qty, 없으면 0). 고객이 담아 달라고 하기 전에는 add_to_cart 를 호출하지 않는다.',
+    '- 담은 뒤 첫 줄: 무엇을 왜 골랐는지 한 줄(\'차량이 다니는 주차장 배수로라 중하중 300×1000 규격을 담았습니다.\'), 이어서 줄 기준(run_basis)과 수량 근거 한 줄(\'한 줄 20m 기준: 20m ÷ 1m = 20개\'·\'10m×2줄: 한 줄 10개 × 2줄 = 20개\'). 일반 규격으로 골랐으면 \'우선 가장 일반적인 규격으로 담아 드렸습니다.\''
+        => '- 추천 답 첫 줄: 조건에 가장 알맞은 제품과 그 근거 한 줄(\'차량이 다니는 주차장 배수로라 중하중 300×1000 규격을 추천합니다.\'), 이어서 줄 기준(run_basis)과 권장 수량 근거 한 줄(\'한 줄 20m 기준: 20m ÷ 1m = 20개\'·\'10m×2줄: 한 줄 10개 × 2줄 = 20개\'). 담지 않았으므로 \'담았습니다\'라고 쓰지 않는다. 일반 규격으로 골랐으면 \'가장 일반적인 규격을 먼저 보여 드립니다.\' 답 글은 이 두 줄로 끝낸다 — 표에 있는 제품을 하나씩 나열(- 제품명: 설명)하거나 장단점·경제성을 비교하지 않고(추천 제품 표가 보여 줌), \'원하시는 제품을 선택해 주세요\'·\'선택이 필요하시면 알려 주세요\' 같은 끝맺음 말도 쓰지 않는다. 예(보도블록 500㎡, 보행자): \'사람만 다니는 공원 보도라 두께 60mm 인터로킹i2형블럭을 추천합니다.\' 다음 줄 \'면적 500㎡ 기준으로 500㎡(블록 약 25,380장)가 필요합니다.\' — 이 두 줄 외에 제품 이름·치수를 더 나열하지 않는다.',
+    '- 안전에 꼭 필요한 조건(그레이팅·블록의 차량 통행 여부 등 필수 항목)이 말에 없을 때: 고객이 품명과 규격을 직접 말했으면 그 상품을 먼저 담고(수량 모르면 0) 그 조건 하나만 한 줄로 묻는다 — 답을 듣고 맞지 않으면 update_cart 로 빼고 맞는 제품을 담는다. 품명만 말했으면 담기 전에 그 하나만 한 줄로 묻는다. 차량·하중·두께·공공도로 규칙은 위 규칙 그대로 지킨다.'
+        => '- 안전에 꼭 필요한 조건(그레이팅·블록의 차량 통행 여부 등 필수 항목)이 말에 없을 때: 고객이 품명과 규격을 직접 말했으면 그 상품을 찾아 보여 주고 그 조건 하나만 한 줄로 묻는다 — 답을 듣고 맞지 않으면 맞는 제품으로 다시 찾아 보여 준다. 품명만 말했으면 검색 전에 그 하나만 한 줄로 묻는다. 차량·하중·두께·공공도로 규칙은 위 규칙 그대로 지킨다.',
+    '- 배송 지역(시·도)을 고객이 말하면 add_to_cart·get_cart 의 region 에 넣는다. 아직 모르면 마지막 줄에 \'현재는 상품 금액만 먼저 계산했습니다. 정확한 견적을 위해 수량 확인과 현장 지역(시·도)을 알려 주시면 운반비까지 계산해 드립니다.\' 한 줄.'
+        => '- 답 글에서 배송 지역(시·도)을 묻거나 \'상품 금액만 계산했습니다\'·\'운임(운반비) 계산을 위해\' 같은 운임 안내를 쓰지 않는다(운반비는 견적 목록에서 고객이 지역을 골라 계산). 고객이 배송 지역을 먼저 말하면 get_cart 의 region 에 넣는다.',
+];
+
+/** 답 글에서 배송 지역(운임)을 묻지 않기(마스터님 요청 2026-12-09, 두 상담 공통 — 스위치 FEATURE_AI_QUICK_PICK_TABLE, 끄면 위 문장 그대로) */
+const RAG_NO_REGION_ASK_SWAP = [
+    "'이 제품으로 견적서에 담을까요? 배송 지역(시·도)을 알려 주시면 예상 운임까지 계산해 드립니다.'처럼 담을지 묻는다." => "'이 제품으로 견적서에 담을까요?'처럼 담을지 묻는다(배송 지역·운임은 묻지 않음 — 견적 요청 화면에서 고름).",
+    "도구 결과 quote_note 의 안내(배송 지역 묻기 등)는 한 줄로 덧붙인다." => "도구 결과 quote_note 의 안내는 한 줄로 덧붙이되, 배송 지역(시·도)을 묻거나 운임 계산을 위해 지역을 알려 달라는 말은 쓰지 않는다.",
+];
+
+/** 빠른 창 추천 표(12-09): 기본 형식의 '② 제품마다 한 줄씩'·'③ 마지막 문단(…선택해 주세요)' 대신 추천 1개와 근거만(표가 제품을 보여 줌) */
+function rag_quick_pick_format(string $system): string
+{
+    return (string) preg_replace('/  ② 제품마다 한 줄씩[^\n]*\n  ③ 마지막 문단[^\n]*\n/u',
+                "  ② (빠른 견적 창) 제품을 하나씩 나열하지 않는다 — 추천 제품 표가 보여 준다. 조건에 가장 알맞은 1개와 제품 쪽 근거 한 줄, 권장 수량 한 줄로 끝낸다. '원하시는 제품을 선택해 주세요'는 쓰지 않는다.\n", $system, 1);
+}
 
 /**
  * 상담 시스템 프롬프트와 이번 질문의 근거 묶음 생성 — API 호출 없음.
@@ -1362,7 +1415,13 @@ function rag_build_prompt(array $messages, array $recentCards = [], string $styl
         $system .= RAG_SIMILAR_PROMPT;   // 맞는 규격이 없을 때 유사 제품 표(2026-11-26) — 끄면 반영 전 프롬프트 그대로
     }
     if ($style === 'quick') {
-        $system .= RAG_QUICK_STYLE_PROMPT;   // 우측 하단 빠른 견적 창(2026-11-23 비교용) — 기본 상담('consult')은 그대로
+        if (ai_quick_pick_table_enabled()) {
+            $system = rag_quick_pick_format($system);   // 추천 표·직접 담기(12-09): 빠른 창 답 글은 짧게
+        }
+        $system .= ai_quick_pick_table_enabled() ? strtr(RAG_QUICK_STYLE_PROMPT, RAG_QUICK_PICK_SWAP) : RAG_QUICK_STYLE_PROMPT;   // 우측 하단 빠른 견적 창(2026-11-23 비교용) — 기본 상담('consult')은 그대로. 추천 표·직접 담기(12-09)
+    }
+    if (ai_quick_pick_table_enabled()) {
+        $system = strtr($system, RAG_NO_REGION_ASK_SWAP);   // 답 글에서 배송 지역(운임) 묻지 않기(12-09, 두 상담)
     }
     if (!ai_install_runs_enabled()) {   // 설치 길이·질문 방식 개선 스위치 끔 — 반영 전 문장 그대로(app/install_runs_legacy.php)
         require_once __DIR__ . '/install_runs_legacy.php';
@@ -2804,6 +2863,55 @@ function rag_clean_answer_format(string $text): string
     return (string) preg_replace('/([다요죠])[ \t]*[:：][ \t]*$/mu', '$1.', $t);
 }
 
+/**
+ * 빠른 상담 추천 표(12-09)가 보이는 답 글 다듬기(순수 함수): 표가 제품을 보여 주므로 글의 제품 나열 줄('- 제품명: …'·'1. …')과
+ * 마침표 없이 2줄 넘게 이어진 조각 줄('500㎡ 기준 블록 약 25,380장 필요' 반복), '원하시는 제품을 선택해 주세요' 같은 끝맺음을 뺀다.
+ * 다 빠지면 '조건에 맞는 제품을 찾았습니다.' 한 줄.
+ */
+function rag_quick_pick_tidy(string $text): string
+{
+    $lines = explode("\n", $text);
+    $keep  = [];
+    $frag  = [];
+    $flush = static function () use (&$frag, &$keep): void {
+        if (count($frag) === 1) { $keep[] = $frag[0]; }   // 한 줄짜리는 그대로(2줄 이상 나열만 뺌)
+        $frag = [];
+    };
+    foreach ($lines as $line) {
+        $t = trim($line);
+        if ($t === '') { $flush(); $keep[] = ''; continue; }
+        if (preg_match('/^(?:[-•*·]|\d+[.)])\s*/u', $t)) { $flush(); continue; }
+        if (!preg_match('/[.!?)]$|(?:니다|세요|어요|아요|해요|까요)$/u', $t)) { $frag[] = $t; continue; }
+        $flush();
+        $keep[] = $t;
+    }
+    $flush();
+    $out = implode("\n", $keep);
+    $out = (string) preg_replace('/\s*(?:원하시는\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
+    $out = trim((string) preg_replace("/\n{3,}/", "\n\n", $out));
+    return $out !== '' ? $out : '조건에 맞는 제품을 찾았습니다.';
+}
+
+/**
+ * 답 글에서 배송 지역(시·도)·운임 계산을 묻는 문장을 뺀다(순수 함수, 마스터님 요청 2026-12-09 — 대화는 상품 추천만, 운반비는 견적 목록·견적 요청 화면에서).
+ * 예: '현재 상품 금액만 계산되었으며, 정확한 운임 계산을 위해 배송 지역(시·도)을 알려 주시면 좋겠습니다.' 문장째 뺀다.
+ * 지역·운임을 함께 말하며 알려 달라는 문장, '상품 금액만 (먼저) 계산' 문장만 — 배송 일정 안내(담당자 연락) 문장은 그대로. 다 빠지면 원문 그대로.
+ */
+function rag_strip_region_ask(string $text): string
+{
+    $lines = [];
+    foreach (explode("\n", $text) as $line) {
+        $sentences = preg_split('/(?<=[.!?])\s+/u', $line) ?: [$line];
+        $kept = array_filter($sentences, static fn(string $sen): bool => !(
+            preg_match('/상품\s*금액만/u', $sen)
+            || (preg_match('/운임|운반비|배송비/u', $sen) && preg_match('/시\s*·\s*도|시도|지역/u', $sen) && preg_match('/알려|말씀/u', $sen))
+        ));
+        if ($kept || trim($line) === '') { $lines[] = trim(implode(' ', $kept)); }
+    }
+    $out = trim((string) preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+    return $out !== '' ? $out : $text;
+}
+
 /** 상품 카드가 없는 답의 끝 '원하시는 제품을 선택해 주세요.' 제거 (순수 함수) — 고를 카드가 없는데 선택하라는 안내가 붙지 않게 */
 function rag_strip_dangling_choice(string $text, array $events): string
 {
@@ -3017,7 +3125,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
 
         // 빠른 견적 창(케이토목 1분 자동견적 그대로 — A9·A11): 찾은 제품을 담지 않고 '원하시는 제품을 선택해 주세요'로 끝난 답은 버리고
         // add_to_cart 를 1회 강제(운영 상담 #260). 확인 질문('?')으로 끝난 답(안전 필수 조건 묻기)은 그대로 둔다.
-        if ($noTool && $style === 'quick' && !$forcedAdd && $namedRow && !in_array((int) $namedRow['id'], $addedIds, true) && !$cartTouched) {
+        // 추천 표·직접 담기(FEATURE_AI_QUICK_PICK_TABLE, 12-09)가 켜져 있으면 강제로 담지 않는다 — 고객이 표의 [담기]로 담음
+        if ($noTool && $style === 'quick' && !ai_quick_pick_table_enabled() && !$forcedAdd && $namedRow && !in_array((int) $namedRow['id'], $addedIds, true) && !$cartTouched) {
             // 고객이 말한 품명·규격 그대로의 상품 — 확인 질문('?')으로 끝났어도 먼저 수량 0(또는 말한 수량)으로 담고, 질문은 담은 뒤에
             $forcedAdd = true;
             $promised  = (string) $content;
@@ -3027,7 +3136,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
             $maxIter++;
             continue;
         }
-        if ($noTool && $style === 'quick' && !$forcedAdd && $turnCards && !$cartTouched && !$similars   // 유사 제품 표(요청 규격 아님)는 담기를 강제하지 않음
+        if ($noTool && $style === 'quick' && !ai_quick_pick_table_enabled() && !$forcedAdd && $turnCards && !$cartTouched && !$similars   // 유사 제품 표(요청 규격 아님)는 담기를 강제하지 않음
             && !array_intersect(array_map(static fn($c) => (int) ($c['id'] ?? 0), $turnCards), $addedIds) && !str_contains((string) $content, '?')) {
             $forcedAdd = true;
             $promised  = (string) $content;   // 강제해도 도구를 안 부르면 이 답이라도 돌려준다
@@ -3176,7 +3285,9 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     }
     // 두 상담 같은 단위 규칙(사용자 결정 11-26, A14): 길이·설치 길이만 m, 폭·높이·두께 등은 mm('폭 0.3m' → '폭 300mm'), 예시 붙은 질문의 '(mm)' 표시 빼기
     if (function_exists('quick_reply_units')) { $responseText = quick_reply_units($responseText); }
-    if ($style === 'quick') { $responseText = quick_reply_tidy($responseText); }   // '견적서는 화면에 이미 표시되고 있으며' 같은 화면 안내 말 빼기(운영 시험 11-24)
+    if ($style === 'quick') { $responseText = quick_reply_tidy($responseText); }
+    if (ai_quick_pick_table_enabled()) { $responseText = rag_strip_region_ask($responseText); }
+    if ($style === 'quick' && ai_quick_pick_table_enabled() && in_array('product_cards', array_column($events, 'type'), true)) { $responseText = rag_quick_pick_tidy($responseText); }   // 추천 표가 보이면 글의 제품 나열 빼기(12-09)   // 답 글의 배송 지역·운임 묻기 빼기(마스터님 12-09, 두 상담)   // '견적서는 화면에 이미 표시되고 있으며' 같은 화면 안내 말 빼기(운영 시험 11-24)
     if ($turnCards && !array_filter($turnCards, static fn($c) => (int) ($c['price_member'] ?? $c['price_b2c'] ?? 0) > 0)) {
         $responseText = rag_strip_price_claims($responseText);   // 표가 모두 가격 문의(0원)면 '가장 저렴·경제적' 같은 금액 비교 문장을 뺀다(2026-11-12 상용콘크리트)
     }               // '가장 경제적'을 제품 줄·마지막 문단에서 두 번 말하면 제품 줄 쪽을 뺌
