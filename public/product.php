@@ -474,7 +474,7 @@ render_header($p['name']);
                     <li>예상 운반비는 차량 수급 상황에 따라 달라질 수 있으며, 실제 운반비는 <br class="pf-br"><a href="/estimate.php">견적요청</a> 시 확정됩니다.</li>
                 </ul>
             </div>
-            <link rel="stylesheet" href="/assets/freight-region.css?v=20261209">
+            <link rel="stylesheet" href="/assets/freight-region.css?v=20261209b">
             <script src="/assets/freight-region.js?v=20261209"></script>
             <script>
             (function(){

@@ -388,7 +388,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 </div>
 </div><!-- /.est-layout -->
 
-<link rel="stylesheet" href="/assets/freight-region.css?v=20261209">
+<link rel="stylesheet" href="/assets/freight-region.css?v=20261209b">
 <script src="/assets/freight-region.js?v=20261209"></script>
 <script>
 // 운반비 자동 계산(견적 요청 화면과 같은 계산, /api/freight-cart.php) + 담당자 할증 → 운임비 칸. 저장은 기존 '저장' 버튼

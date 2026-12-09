@@ -476,7 +476,7 @@ render_header('견적 요청');
     </form>
 </div>
 
-<link rel="stylesheet" href="/assets/freight-region.css?v=20261209">
+<link rel="stylesheet" href="/assets/freight-region.css?v=20261209b">
 <script src="/assets/freight-region.js?v=20261209"></script>
 <?php if ($directPay): ?><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><?php endif; ?>
 <script>
