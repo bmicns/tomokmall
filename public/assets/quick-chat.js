@@ -6,7 +6,7 @@
  *   설치 길이로 수량을 맞춘 품목은 '권장 N개' + 수량 안내 레이어(qty-tip.js, 12-01).
  *   금액은 모두 서버 계산(quote_draft) 그대로 표시만 한다. [견적 요청하기] = 사이트 견적서로 옮기고 견적 요청 화면으로
  * - 아래에서 올라오는 시트: 도움말 · 견적서 사진 올리기(A10 — 안내를 보고 사진을 고르면 보냄, 긴 변 1600px JPEG 로 줄임,
- *   사진은 서버에 남기지 않음 — 말풍선용 작은 사진만 이 탭 sessionStorage, 12-09) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
+ *   말풍선용 작은 사진은 이 탭 sessionStorage, 비교견적 사진은 서버에 표 부분만 보관해 이전 대화에서도 보임 — 12-09) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
  * - 대화는 이 탭 동안(sessionStorage) 페이지를 옮겨도 이어짐
  * - 비교견적(2026-12-09, 시안 'CompareQuoteAfter'): 로그인 회원이 올린 견적서 사진 → 서버가 읽어 토목몰 회원가와 비교한 표(compare_quote)
  *   — 제품명·규격/수량/견적서 단가/구매 단가(차이 ↑↓)/[+], 일치 상품 없는 줄은 회색, '대안 상품 N개 >' 창, 금액 비교 상자, 카카오톡 상담.
@@ -23,6 +23,7 @@
   const PHOTO_MAX_SIDE = 1600;
   const THUMB_SIDE = 480;   // 말풍선 사진(화면 160px 안팎, 선명하게 3배)
   const PHOTO_NAMES = ['견적서 사진 1장', '견적서 사진을 보냈어요'];
+  const photoFull = new Map();   // 작은 사진 → 보낸 사진(크게 보기, 페이지를 옮기면 사라짐 — 그 뒤엔 서버에 보관한 사진)
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
   const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
@@ -66,8 +67,8 @@
   const slimEvent = e => e.type === 'product_cards'
     ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
     : { type: e.type, url: e.url };
-  // 보낸 견적서 사진은 작은 사진(img, 긴 변 THUMB_SIDE)만 이 탭에 남김 — 서버에는 저장하지 않음(A10)
-  const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, img: m.img || undefined, error: m.error || undefined,
+  // 보낸 견적서 사진: 작은 사진(img, 긴 변 THUMB_SIDE)은 이 탭에, 크게 보기는 서버에 보관한 표 부분(full — 비교견적 회원, 12-09)
+  const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, img: m.img || undefined, full: m.full || undefined, error: m.error || undefined,
     events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'].includes(e.type) || (PICK && e.type === 'product_cards'))
       .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : (e.type === 'weak_match' ? { type: e.type } : e)) }));
   function save() {
@@ -182,11 +183,12 @@
           u.classList.add('qc-u-img');
           u.firstChild.textContent = '보낸 견적서 사진';
           if (m.img) {
-            const b = document.createElement('span');
-            b.className = 'qc-u-thumb';
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'qc-u-thumb'; b.setAttribute('aria-label', '보낸 견적서 사진 크게 보기');
             const img = document.createElement('img');
             img.src = m.img; img.alt = '보낸 견적서 사진';
             b.appendChild(img);
+            b.addEventListener('click', () => photoView(photoFull.get(m.img) || m.full || m.img, b));
             u.appendChild(b);
           } else {
             u.insertAdjacentHTML('beforeend', '<span class="qc-u-nophoto" aria-hidden="true"></span>');
@@ -344,6 +346,7 @@
         if (asked.startsWith(CMP_PREFIX)) mine.text = '견적서 사진 1장';
         else if (asked.startsWith(PHOTO_PREFIX)) mine.text = '견적서 사진 — 읽은 품목\n' + asked.replace(PHOTO_PREFIX, '').trim();
       }
+      if (d.ok && typeof d.photo === 'string' && d.photo.startsWith('/api/chat/photo.php?')) mine.full = d.photo;   // 서버에 보관한 사진(이 탭을 떠나도 크게 보기)
       if (!d.ok && d.login_required) { mine.text = '견적서 사진 1장'; guestModal(); }
       reply = d.ok ? { role: 'ai', text: d.text || '', events: d.events || [] }
                    : { role: 'ai', text: d.error || failText(), error: true };
@@ -748,6 +751,26 @@
       img.src = src;
     });
   }
+  // 말풍선 사진을 누르면 화면 전체에서 크게(닫기 = X·바깥·Esc, 닫으면 사진으로 돌아감)
+  function photoView(src, opener) {
+    const wrap = document.createElement('div');
+    wrap.className = 'qc-photo-view';
+    wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '보낸 견적서 사진');
+    wrap.innerHTML = '<button type="button" class="qc-photo-x" aria-label="닫기">' + SVG_X.replace(/18/g, '24') + '</button>';
+    const img = document.createElement('img');
+    img.src = src; img.alt = '보낸 견적서 사진';
+    wrap.appendChild(img);
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); if (opener && document.body.contains(opener)) opener.focus(); };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'Tab') { e.preventDefault(); wrap.querySelector('button').focus(); }
+    };
+    wrap.addEventListener('click', e => { if (e.target !== img) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    wrap.querySelector('button').focus();
+  }
+
   // 사진 올리기 시트(안내를 본 상태)에서 고르거나 끌어다 놓은 사진 → 바로 보냄
   async function usePhoto(f) {
     if (!f || busy) return;
@@ -758,7 +781,7 @@
     try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
     closeSheet(false);
     let thumb = '';
-    try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); } catch (e) {}
+    try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); photoFull.set(thumb, image); } catch (e) {}
     if (COMPARE_ON) {
       request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
       return;

@@ -8,7 +8,7 @@ declare(strict_types=1);
  *            전화·회사명·주소 NULL, is_active 0  (role·가입일·마지막 로그인은 그대로)
  *   - 그 회원의 견적: 이름·연락처·이메일·회사명·현장 주소·요청 사항을 지움 — 운임·할인·품목 단가 등 금액 칸은
  *            건드리지 않는다(P0-4)
- *   - 현장(sites)·현장 견적 연결(site_orders)·관심상품·재주문 알림·이전 상담(ai_sessions) 삭제
+ *   - 현장(sites)·현장 견적 연결(site_orders)·관심상품·재주문 알림·이전 상담(ai_sessions)·비교견적 사진(app/chat_photo.php) 삭제
  *   - 상담 로그(chat_logs)는 1년 보관(처리방침) — 회원 연결만 끊음(user_id NULL)
  *   - 상담원 문의 요청(consult_requests): 이름·연락처 지움 + pii_destroyed_at
  *   - 주문(orders·shipping_info)은 회원과 연결되지 않은 거래 기록이라 그대로(전자상거래법 5년)
@@ -126,6 +126,7 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
         throw new RuntimeException('db');
     }
     $done = [];
+    $photoSids = [];
     $pdo->beginTransaction();
     try {
         $st = $pdo->prepare('SELECT role FROM users WHERE id = :id AND is_active = 1');
@@ -166,6 +167,11 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
             $st->execute(['id' => $userId]);
             $done['sites'] = $st->rowCount();
         }
+        if (function_exists('chat_photo_delete_sessions') && privacy_table_exists($pdo, 'ai_sessions')) {   // 비교견적 사진(12-09) — 대화와 함께 지움
+            $st = $pdo->prepare('SELECT session_key FROM ai_sessions WHERE user_id = :id');
+            $st->execute(['id' => $userId]);
+            $photoSids = $st->fetchAll(\PDO::FETCH_COLUMN);   // 파일은 커밋 뒤에 지움
+        }
         foreach (['favorite_products', 'reorder_alerts', 'ai_sessions'] as $t) {
             if (privacy_table_exists($pdo, $t)) {
                 $st = $pdo->prepare("DELETE FROM $t WHERE user_id = :id");
@@ -201,6 +207,9 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
     } catch (\Throwable $e) {
         $pdo->rollBack();
         throw $e;
+    }
+    if ($photoSids) {
+        $done['chat_photos'] = chat_photo_delete_sessions($photoSids);
     }
     return $done;
 }
