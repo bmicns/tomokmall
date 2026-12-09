@@ -71,7 +71,7 @@ render_header('견적 요청');
 /* 품목 테이블 */
 .est-items{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:0}
 .est-items th{background:var(--color-bg-secondary);padding:8px 16px;text-align:left;font-weight:600;border-bottom:2px solid var(--color-border)}
-.est-items td{padding:12px 16px;border-bottom:1px solid var(--color-border);vertical-align:middle}
+.est-items td{padding:8px 16px;border-bottom:1px solid var(--color-border);vertical-align:middle}
 .est-items .num{text-align:right;white-space:nowrap}   /* '14,300,000원'의 '원'이 다음 줄로 넘어가지 않게(사용자 피드백 11-25) */
 .est-items .qty-cell{display:flex;align-items:center;gap:6px;justify-content:center}
 .est-items input.qty-input{width:72px;height:32px;padding:0 4px;background:#fff;border:1px solid var(--color-border);text-align:center;font-size:13px;font-family:var(--font)}   /* 세 자리 수량(500)이 잘리지 않게 — 전역 입력창 여백·회색 배경 덮기(11-25) */
