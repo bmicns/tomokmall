@@ -437,7 +437,7 @@
           <div class="qc-item-bottom">
             <div class="qc-stepper" role="group" aria-label="${esc(it.name)} 수량">
               <button type="button" class="qc-step" data-act="minus" data-key="minus-${pid}" aria-label="수량 줄이기"${qty <= 0 ? ' disabled' : ''}>−</button>
-              <span class="qc-qty" aria-live="polite">${num(qty)}${esc(unitOf(it))}</span>
+              <input type="text" class="qc-qty" inputmode="numeric" maxlength="6" value="${num(qty)}" data-key="qty-${pid}" aria-label="${esc(it.name)} 수량(${esc(unitOf(it))})">
               <button type="button" class="qc-step" data-act="plus" data-key="plus-${pid}" aria-label="수량 늘리기"${qty >= QTY_MAX ? ' disabled' : ''}>+</button>
             </div>
             <span class="qc-sub${s.muted ? ' is-muted' : ''}">${s.text}</span>
@@ -477,12 +477,13 @@
     }
   }
 
-  // 수량 −/+: 화면은 바로 바꾸고, 서버에는 잠깐 모아서(연달아 누르면 마지막 값만) 보냄
-  function bumpQty(pid, delta) {
+  // 수량 −/+·직접 입력: 화면은 바로 바꾸고, 서버에는 잠깐 모아서(연달아 누르면 마지막 값만) 보냄
+  function bumpQty(pid, delta, absolute) {
     const it = quote && (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
     if (!it) return;
-    const qty = Math.max(0, Math.min(QTY_MAX, (parseInt(it.quantity, 10) || 0) + delta));
-    if (qty === (parseInt(it.quantity, 10) || 0)) return;
+    const base = absolute === undefined ? (parseInt(it.quantity, 10) || 0) + delta : absolute;
+    const qty = Math.max(0, Math.min(QTY_MAX, base));
+    if (qty === (parseInt(it.quantity, 10) || 0)) { renderList(); return; }
     it.quantity = qty;
     it.subtotal = (parseInt(it.unit_price, 10) || 0) * qty;
     listSeq++;   // 이 사이에 오는 이전 응답은 버림
@@ -491,6 +492,25 @@
     qtyTimers[pid] = setTimeout(() => listChange({ action: 'qty', product_id: pid, qty }, '수량을 바꾸지 못했어요. 다시 시도해 주세요.'), 350);
   }
 
+  // 수량 칸 직접 입력(마스터님 12-09): 숫자만, 입력을 마치면(Enter·칸을 벗어남) 반영. 비우면 원래 수량
+  listBox.addEventListener('input', e => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('qc-qty')) return;
+    const v = t.value.replace(/[^0-9]/g, '').slice(0, 5);
+    if (v !== t.value) t.value = v;
+  });
+  listBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('qc-qty')) { e.preventDefault(); e.target.blur(); }
+  });
+  listBox.addEventListener('change', e => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('qc-qty')) return;
+    const row = t.closest('[data-pid]');
+    const pid = row ? (parseInt(row.dataset.pid, 10) || 0) : 0;
+    const raw = t.value.replace(/[^0-9]/g, '');
+    if (raw === '') { renderList(); return; }
+    bumpQty(pid, 0, parseInt(raw, 10));
+  });
   listBox.addEventListener('click', e => {
     const b = e.target.closest('button[data-act]');
     if (!b || !listBox.contains(b)) return;
