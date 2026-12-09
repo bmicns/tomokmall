@@ -51,7 +51,7 @@ const FREIGHT_CACHE_DIR      = __DIR__ . '/cache/freight';
 // 출하지(시·도) → 출발 지역 키. 업체 출발지가 없을 때만 쓰는 예전 기준(경기 단일 출하, 화성)
 const FREIGHT_ORIGIN_REGION = ['경기' => '경기 화성'];
 // 출발지 = 상품 업체의 '지역(출발지)'(vendors.region — 마스터님 12-09). 업체에 지역이 없을 때만 이 기준
-const FREIGHT_DEFAULT_ORIGIN = '경기 화성';
+const FREIGHT_FALLBACK_ORIGIN_KEY = '경기 화성';
 
 // 시·도만 아는 경우(AI 상담 견적 카드)의 대표 지역 = 시·도청 소재지
 const FREIGHT_SIDO_DEFAULT_REGION = [
@@ -631,7 +631,7 @@ function freight_product_origin(?string $externalSource, array $vendorOrigins, ?
         return ['key' => $v['key'], 'group' => $src, 'label' => $v['label'], 'vendor' => $v['vendor']];
     }
     $sido = freight_origin_sido($rootName, $midName);
-    $key  = FREIGHT_ORIGIN_REGION[$sido] ?? FREIGHT_DEFAULT_ORIGIN;
+    $key  = FREIGHT_ORIGIN_REGION[$sido] ?? FREIGHT_FALLBACK_ORIGIN_KEY;
     return ['key' => $key, 'group' => $src, 'label' => freight_origin_label('', $key), 'vendor' => ''];
 }
 
