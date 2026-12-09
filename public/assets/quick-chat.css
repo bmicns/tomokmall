@@ -87,6 +87,27 @@
 .qc-a.is-error .qc-a-text { color: var(--color-danger); }
 .qc-a.is-typing .qc-a-text { color: #999; }
 .qc-a-link { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--color-primary); text-decoration: underline; }
+/* 추천 제품 표(12-09 — 답 아래, 줄마다 [담기]). 간격은 간격 가이드 4·8·12 */
+.qc-picks { margin-top: 12px; border: 1px solid var(--color-border); border-radius: 6px; background: #fff; overflow: hidden; }
+.qc-picks-title { padding: 8px 12px; font-size: 12px; font-weight: 600; color: #555; background: #F5F7FA; border-bottom: 1px solid var(--color-border); }
+.qc-picks-list { list-style: none; margin: 0; padding: 0; }
+.qc-pick { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; line-height: 1.45; }
+.qc-pick + .qc-pick { border-top: 1px solid #EEE; }
+.qc-pick-img { flex: 0 0 48px; width: 48px; height: 48px; border: 1px solid #EEE; border-radius: 4px; background: #fff; overflow: hidden; display: block; }
+.qc-pick-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.qc-pick-info { flex: 1; min-width: 0; }
+.qc-pick-name { display: block; font-size: 13px; font-weight: 600; color: var(--color-text-primary); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qc-pick-name:hover { color: var(--color-primary); text-decoration: underline; }
+.qc-pick-spec { font-size: 12px; color: #777; overflow-wrap: anywhere; }
+.qc-pick-price { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; }
+.qc-pick-price span { font-size: 11.5px; font-weight: 400; color: #777; }
+.qc-pick .qc-rec { margin-top: 4px; }
+.qc-panel .qc-pick-add {
+  flex-shrink: 0; align-self: center; height: 32px; padding: 0 12px; border: 1px solid var(--color-primary); border-radius: 4px;
+  background: #fff; color: var(--color-primary); font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.qc-panel .qc-pick-add:hover { background: #EEF4FB; color: var(--color-primary); }
+.qc-panel .qc-pick-add:disabled { border-color: var(--color-border); color: #BBB; background: #fff; cursor: default; }
 .qc-u {
   align-self: flex-end; max-width: 82%; padding: 9px 12px;
   background: var(--color-primary); color: #fff; border-radius: 8px 8px 2px 8px;

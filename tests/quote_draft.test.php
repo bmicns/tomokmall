@@ -88,7 +88,8 @@ $d = json_decode(tool_add_to_cart(['product_id' => $a, 'quantity' => 3], 'test')
 $q = sse_quote($d);
 ok('담기 성공 + 견적 카드 이벤트', !empty($d['ok']) && $q !== null && count($q['items']) === 1);
 ok('지역 없음: 운임 0원 아님(알려 주시면)', ($q['freight']['status'] ?? '') === 'none' && str_contains($q['freight']['text'], '알려 주시면'));
-ok('지역 없음: AI 안내에 시·도 묻기', str_contains((string) ($d['quote_note'] ?? ''), '시·도'));
+ok(ai_quick_pick_table_enabled() ? '지역 없음: AI 안내는 배송 지역을 묻지 않게(12-09)' : '지역 없음: AI 안내에 시·도 묻기',
+    ai_quick_pick_table_enabled() ? str_contains((string) ($d['quote_note'] ?? ''), '배송 지역은 묻지 않는다') : str_contains((string) ($d['quote_note'] ?? ''), '시·도'));
 $goods = (int) $q['goods_total'];
 ok('상품 합계 = 단가 × 3 (비회원 판매가)', $goods === (int) $q['items'][0]['unit_price'] * 3 && $goods > 0);
 ok('부가세·최종 = estimate_amount_summary(운임 제외)', $q['vat'] === estimate_amount_summary($goods, null)['vat'] && $q['final'] === estimate_amount_summary($goods, null)['final'] && $q['final_suffix'] === ' + 운임 별도');

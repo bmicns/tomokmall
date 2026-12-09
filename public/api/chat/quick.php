@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   {action:'qty', sid, product_id, qty}     → {ok, sid, quote}  (목록에 있는 상품 수량 0~999)
  *   {action:'remove', sid, product_id}       → {ok, sid, quote}  (목록에서 빼기)
  *   {action:'region', sid, region}           → {ok, sid, quote}  (배송 지역 시·도, '' = 풀기)
+ *   {action:'add', sid, product_id, qty}     → {ok, sid, quote}  (추천 제품 표의 [담기] — 판매 중 상품만, 수량 0~999, 이미 있으면 그 수량으로 맞춤. 12-09)
  *   {action:'photo', sid, image, consent:true} → {ok, sid, asked, text, events}
  *        견적서·자재 목록 사진(jpg·png 10MB, data URL/base64)을 OpenAI 로 품목만 읽어 그 글로 'ask' 와 같게 답한다(A10, 2026-11-24).
  *        손님 동의(consent === true — 화면은 안내를 보여 준 '사진 올리기' 창에서 사진을 고른 것을 동의로 보냄, 11-25) 없으면 받지 않음.
@@ -296,7 +297,7 @@ if ($action === 'history' || $action === 'load') {
     echo json_encode($loaded === null ? ['ok' => false, 'error' => '대화를 찾을 수 없습니다.'] : ['ok' => true, 'sid' => $req, 'msgs' => $loaded], JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (!in_array($action, ['ask', 'photo', 'compare_vat', 'cmp_add', 'to_estimate', 'list', 'qty', 'remove', 'region'], true)) {
+if (!in_array($action, ['ask', 'photo', 'compare_vat', 'cmp_add', 'to_estimate', 'list', 'qty', 'remove', 'region', 'add'], true)) {
     echo json_encode(['ok' => false, 'error' => '잘못된 요청입니다.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -324,6 +325,22 @@ if ($action === 'to_estimate') {
 
 // 견적 목록 탭(After 시안, 2026-11-25): 목록·수량·빼기·배송 지역 — 창 안 목록만 바꾸고 금액은 서버 계산 그대로(가격 값은 건드리지 않음)
 if ($action === 'list') {
+    echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// 추천 제품 표의 [담기](마스터님 요청 2026-12-09 — AI 가 바로 담지 않고 고객이 고름): 판매 중 상품만 창 안 목록에. 가격 값은 보지도 바꾸지도 않음
+if ($action === 'add') {
+    $pid = (int) ($body['product_id'] ?? 0);
+    $qty = (int) ($body['qty'] ?? 0);
+    $st  = $pid > 0 && db() ? db()->prepare('SELECT id FROM products WHERE id = ? AND is_active = 1') : null;
+    if ($st) { $st->execute([$pid]); }
+    if (!ai_quick_pick_table_enabled() || !$st || !$st->fetchColumn() || $qty < 0 || $qty > 999) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 제품입니다.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $list = cart_session_read();
+    $list[$pid] = $qty > 0 ? $qty : ($list[$pid] ?? 0);   // 이미 담긴 제품은 더하지 않고 그 수량으로(수량 미정이면 그대로)
+    cart_session_write($list);
     echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
     exit;
 }

@@ -100,6 +100,19 @@ function ai_similar_products_enabled(?bool $set = null): bool
     return $override ?? FEATURE_AI_SIMILAR_PRODUCTS;
 }
 
+// 빠른 상담 추천 제품 표·직접 담기(마스터님 요청 2026-12-09) — 대화에서 제품을 추천하면 답 아래 추천 제품 표를 보이고,
+// 고객이 줄마다 [담기]를 눌러 견적 목록에 담는다(AI 가 바로 담지 않음 — 고객이 '담아 줘'라고 할 때만). 답 글에서 배송 지역(운임)을 묻지 않음(두 상담 공통).
+// 견적서 사진(비교견적)은 그대로 읽은 품목을 바로 담는다. false: 반영 전처럼(AI 가 1개를 바로 담고 글만, 배송 지역 묻는 한 줄)
+const FEATURE_AI_QUICK_PICK_TABLE = true;
+
+/** 빠른 상담 추천 표·직접 담기 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_quick_pick_table_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_QUICK_PICK_TABLE;
+}
+
 // 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)
 // | 'all' = 로그인 회원 전체(실결제 전환 후). 키(/app/.env)·DB 칸(orders.estimate_id)이 없으면 스위치와 관계없이 안 보인다(app/payment.php)
 // 2026-12-03 마스터님 요청: 이니시스 심사 — 일반(개인)·기업회원에게도 결제 칸을 보임(되돌리려면 'staff')

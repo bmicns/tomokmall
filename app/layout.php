@@ -725,7 +725,7 @@ function render_quick_chat(): void
     <?= sprintf($doc, 20) ?>
     <span>AI 빠른 상담</span>
 </button>
-<section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" data-compare="<?= $compare ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
+<section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" data-pick="<?= ai_quick_pick_table_enabled() ? '1' : '0' ?>" data-compare="<?= $compare ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
@@ -767,7 +767,11 @@ function render_quick_chat(): void
             <div class="qc-sheet-part" data-sheet="help" data-title="이렇게 쓰세요" hidden>
                 <ol class="qc-steps">
                     <li><b>1</b><span>현장·자재·규격·수량을 한 번에 적어 주세요. 예: 주차장 배수로 그레이팅 폭 300, 20m</span></li>
+<?php if (ai_quick_pick_table_enabled()): ?>
+                    <li><b>2</b><span>맞는 제품을 추천해 드려요. 원하는 제품의 [담기]를 누르면 견적 목록에 담겨요. 수량을 모르면 설치 길이·면적만 말해도 돼요.</span></li>
+<?php else: ?>
                     <li><b>2</b><span>맞는 제품을 찾아 견적 목록에 바로 담아요. 수량을 모르면 설치 길이·면적만 말해도 돼요.</span></li>
+<?php endif; ?>
                     <li><b>3</b><span>[견적 목록]에서 수량을 고치고 배송 지역을 고르면 운반비까지 계산돼요.</span></li>
                     <li><b>4</b><span>[견적 요청하기]를 누르면 사이트 견적 요청 화면으로 이어져요.</span></li>
                 </ol>
