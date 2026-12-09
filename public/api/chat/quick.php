@@ -17,6 +17,11 @@ declare(strict_types=1);
  *        견적서·자재 목록 사진(jpg·png 10MB, data URL/base64)을 OpenAI 로 품목만 읽어 그 글로 'ask' 와 같게 답한다(A10, 2026-11-24).
  *        손님 동의(consent === true — 화면은 안내를 보여 준 '사진 올리기' 창에서 사진을 고른 것을 동의로 보냄, 11-25) 없으면 받지 않음.
  *        사진은 저장·로그하지 않고 읽은 품목 글만 대화·상담 로그에 남는다.
+ *        비교견적(FEATURE_AI_COMPARE_QUOTE, 마스터님 결정 2026-12-07~09)이 켜져 있으면 로그인 회원만 — CLOVA OCR(표 추출)+gpt-4o-mini 로
+ *        품목·규격·수량·단가를 읽어 토목몰 회원가와 비교한 표(events compare_quote)를 돌려준다(목록에 담지 않음, app/compare_quote.php).
+ *        견적서 단가의 부가세 포함 여부를 모르면 먼저 묻는다(events compare_vat_ask).
+ *   {action:'compare_vat', sid, answer:'in'|'ex'} → {ok, sid, text, events}  (부가세 묻기 답 → 비교 표)
+ *   {action:'cmp_add', sid, product_id, qty}       → {ok, sid, quote}         (비교 표·대안 창의 [+] — 창 안 목록에 담기)
  *
  * 인증: 기능 스위치(app/features.php FEATURE_AI_QUICK_CHAT) — 'staff' 면 관리자·직원만, 'off' 면 아무도(403).
  * 검증: msg 1~200자, sid 는 이 브라우저 세션이 발급받은 키만(rag_chat_key_allowed)·다른 회원 상담 쓰기 금지(rag_session_writable).
@@ -28,6 +33,7 @@ require __DIR__ . '/../../../app/bootstrap.php';
 require __DIR__ . '/../../../app/auth.php';
 require __DIR__ . '/../../../app/rag.php';
 require __DIR__ . '/../../../app/quick_photo.php';
+require __DIR__ . '/../../../app/compare_quote.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -136,6 +142,7 @@ function quick_chat_list_to_estimate(string $sid): array
 function quick_chat_user_text(string $content): string
 {
     $c = trim($content);
+    if (str_starts_with($c, CMP_PREFIX)) { return '견적서 사진 1장'; }
     return str_starts_with($c, QUICK_PHOTO_PREFIX) ? "견적서 사진 — 읽은 품목\n" . trim(substr($c, strlen(QUICK_PHOTO_PREFIX))) : $c;
 }
 
@@ -189,7 +196,7 @@ function quick_chat_load(string $sid, int $uid): ?array
         }
         if ($role !== 'assistant') { continue; }
         $ev = array_values(array_filter($turnEvents[$i] ?? [], static fn($e) =>
-            in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'estimate_moved'], true)));
+            in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'estimate_moved', 'compare_quote', 'compare_vat_ask'], true)));
         foreach ($ev as $e) { if (($e['type'] ?? '') === 'quote_draft') { $lastQuote = $e; } }
         if (trim($text) === '' && !$ev) { continue; }
         $msgs[] = ['role' => 'ai', 'text' => $text, 'events' => $ev];
@@ -242,6 +249,27 @@ function quick_chat_estimate_text(array $m): string
         . ($skip !== '' ? "\n" . $skip : '');
 }
 
+/**
+ * 비교견적 결과를 대화에 남기고 응답한다 — 표(compare_quote)는 창에 그대로, 상담 로그에는 너무 크면(events_json TEXT) 대안을 빼고 남긴다.
+ * 가격은 읽기만(app/pricing.php effective_unit_price — 이 회원 등급).
+ */
+function quick_cmp_reply(string $sid, ?int $uid, string $userMsg, array $parsed, string $vatMode, string $vatBasis): void
+{
+    $tier = price_tier() === 'customer' ? 'customer' : 'corporate';   // 로그인 회원만 오므로 guest 없음, internal 은 기업가
+    $ev   = cmp_build($parsed, $vatMode, $tier, 'quick_match_find', 'cmp_find_candidates', 'cmp_price_of');
+    $text = cmp_summary($ev, $vatBasis);
+    $history   = rag_load_session($sid);
+    $history[] = ['role' => 'user',      'content' => $userMsg];
+    $history[] = ['role' => 'assistant', 'content' => $text];
+    rag_save_session($sid, array_slice($history, -40));
+    $logEv = $ev;
+    if (strlen((string) json_encode($logEv, JSON_UNESCAPED_UNICODE)) > 60000) {
+        foreach (['rows', 'miss'] as $k) { foreach ($logEv[$k] as &$r) { $r['alts'] = []; } unset($r); }
+    }
+    rag_log_chat($sid, $userMsg, $text, [$logEv], '', $uid);
+    echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]], JSON_UNESCAPED_UNICODE);
+}
+
 $body   = json_decode((string) file_get_contents('php://input'), true);
 $body   = is_array($body) ? $body : [];
 $action = (string) ($body['action'] ?? '');
@@ -268,7 +296,7 @@ if ($action === 'history' || $action === 'load') {
     echo json_encode($loaded === null ? ['ok' => false, 'error' => '대화를 찾을 수 없습니다.'] : ['ok' => true, 'sid' => $req, 'msgs' => $loaded], JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (!in_array($action, ['ask', 'photo', 'to_estimate', 'list', 'qty', 'remove', 'region'], true)) {
+if (!in_array($action, ['ask', 'photo', 'compare_vat', 'cmp_add', 'to_estimate', 'list', 'qty', 'remove', 'region'], true)) {
     echo json_encode(['ok' => false, 'error' => '잘못된 요청입니다.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -329,6 +357,105 @@ if ($action === 'region') {
         exit;
     }
     echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// 비교견적(마스터님 결정 2026-12-07~09): 로그인 회원만 — 비회원은 화면에서 '회원 전용 기능입니다' 창, 서버도 막는다
+$compareOn = ai_quick_photo_enabled() && ai_compare_quote_enabled();
+if ($compareOn && in_array($action, ['photo', 'compare_vat', 'cmp_add'], true) && $quickGuest) {
+    echo json_encode(['ok' => false, 'sid' => $sid, 'login_required' => true, 'error' => '회원 전용 기능입니다. 회원가입이나 로그인을 해주세요.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if (!$compareOn && in_array($action, ['compare_vat', 'cmp_add'], true)) {
+    echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '사진 비교견적은 지금 사용할 수 없습니다.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// 비교 표·대안 창의 [+]: 판매 중 상품만, 견적서 수량(올림)으로 창 안 목록에 담는다(이미 있으면 그 수량으로, 수량 모르면 0 = 미정)
+if ($action === 'cmp_add') {
+    $pid = (int) ($body['product_id'] ?? 0);
+    $qty = max(0, min(999, (int) ceil((float) ($body['qty'] ?? 0))));
+    if ($pid <= 0 || !cart_fetch_items([$pid => 1])) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 상품입니다.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $list = cart_session_read();
+    $list[$pid] = $qty > 0 ? $qty : ($list[$pid] ?? 0);
+    cart_session_write($list);
+    echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// 부가세 묻기 답: 이 대화에 남겨 둔 읽은 품목(세션 — 사진·OCR 글은 없음)으로 비교 표
+if ($action === 'compare_vat') {
+    $ans = (string) ($body['answer'] ?? '');
+    if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
+    $parsed = $_SESSION['qc_cmp_' . $sid] ?? null;
+    unset($_SESSION['qc_cmp_' . $sid]);
+    session_write_close();
+    if (!in_array($ans, ['in', 'ex'], true) || !is_array($parsed)) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '비교할 견적서를 찾지 못했습니다. 사진을 다시 올려 주세요.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    set_time_limit(60);
+    quick_cmp_reply($sid, $uid, $ans === 'in' ? '네, 부가세 포함 금액이에요' : '아니요, 부가세 별도 금액이에요', $parsed, $ans, 'answer');
+    exit;
+}
+// 견적서 사진 → CLOVA OCR(표 추출) → gpt-4o-mini 1회 → 부가세 판단 → 비교 표(또는 부가세 묻기). 사진·OCR 글은 이 요청 메모리에서만
+if ($action === 'photo' && $compareOn) {
+    $img = quick_photo_decode((string) ($body['image'] ?? ''));
+    unset($body);
+    if (!$img['ok']) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => $img['error']], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    set_time_limit(150);
+    $readFail = '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.';
+    $fail = null;
+    $raw  = cmp_clova_read($img['bytes'], $img['mime'], $fail);
+    unset($img);
+    $ocr  = $raw === null ? null : cmp_clova_text($raw);
+    unset($raw);
+    $json = null;
+    if ($ocr !== null && trim($ocr['text']) !== '') {
+        $json = cmp_llm_items($ocr, $fail);
+    } elseif ($ocr !== null) {
+        $fail = null;   // 글이 없는 사진 — 오류 아님
+    }
+    $parsed = $json === null ? null : cmp_parse($json);
+    if ($parsed !== null) {   // 견적서에 없는 부가세 문구·합계(AI 가 지어내거나 계산한 값)는 버림 — ×1.1 계산·묻기로
+        $parsed = cmp_keep_seen($parsed, $ocr['text'] . "\n" . implode("\n", $ocr['tables']));
+    }
+    unset($ocr);
+    if ($parsed === null) {
+        $msg = $fail ? $readFail : '견적서에서 품목을 찾지 못했습니다. 품목이 잘 보이게 다시 찍어 올려 주세요.';
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+        if ($fail) {   // 원인은 로그 파일에만(사진·읽은 글은 남기지 않음)
+            $pf = rag_fail($fail[0], '비교견적 사진 읽기 — ' . $fail[1], false, $fail[2]);
+            $pf['error'] = $readFail;
+            rag_log_fail($sid, '[비교견적 사진 올리기]', $pf, $uid);
+        }
+        exit;
+    }
+    if (!$parsed['items']) {
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '견적서에서 품목을 찾지 못했습니다. 품목이 잘 보이게 다시 찍어 올려 주세요.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $userMsg = cmp_user_text($parsed);
+    $vat = cmp_vat_decide($parsed);
+    if ($vat['mode'] === 'ask') {
+        if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
+        $_SESSION['qc_cmp_' . $sid] = $parsed;   // 읽은 품목만(사진·OCR 글 없음) — 답을 받으면 지움
+        session_write_close();
+        $text = '견적서에서 품목 ' . count($parsed['items']) . '개를 읽었습니다. 견적서 단가가 부가세가 포함된 금액인가요?';
+        $ev   = ['type' => 'compare_vat_ask', 'options' => [['answer' => 'in', 'label' => '네, 부가세 포함 금액이에요'], ['answer' => 'ex', 'label' => '아니요, 부가세 별도 금액이에요']]];
+        $history   = rag_load_session($sid);
+        $history[] = ['role' => 'user',      'content' => $userMsg];
+        $history[] = ['role' => 'assistant', 'content' => $text];
+        rag_save_session($sid, array_slice($history, -40));
+        rag_log_chat($sid, $userMsg, $text, [$ev], '', $uid);
+        echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    quick_cmp_reply($sid, $uid, $userMsg, $parsed, $vat['mode'] === 'none' ? 'ex' : $vat['mode'], $vat['basis']);
     exit;
 }
 
