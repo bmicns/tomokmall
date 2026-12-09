@@ -105,7 +105,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:4px;padding:0 8px;font-size:12px}
 .fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:0;background:#fff}
 .fr-sg[hidden]{display:none}
-.fr-sg button{display:block;width:100%;text-align:left;padding:8px 12px;border:none;background:none;font-size:12px;cursor:pointer}
+.fr-sg button{display:block;width:100%;text-align:left;padding:8px 12px;border:none;border-radius:0;background:none;font-size:12px;cursor:pointer}
 .fr-sg button:hover{background:#f5f5f5}
 .fr-btn{height:30px;padding:0 12px;border:1px solid #003580;border-radius:4px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
 .fr-btn.primary{background:#003580;color:#fff}

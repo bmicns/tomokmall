@@ -95,7 +95,7 @@ render_header('견적 요청');
 .est-fsg[hidden]{display:none}
 .est-fsg li{border-bottom:1px solid #EEEEEE}
 .est-fsg li:last-child{border-bottom:none}
-.est-fsg button{display:block;width:100%;height:34px;text-align:left;padding:0 12px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-fsg button{display:block;width:100%;height:34px;text-align:left;padding:0 12px;border:none;border-radius:0;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-fsg button:hover{background:#F5F5F5}
 .est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
 .est-fvia input{width:16px;height:16px;margin:0;accent-color:var(--color-primary)}

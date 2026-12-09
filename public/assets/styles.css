@@ -201,7 +201,7 @@ a { color: inherit; text-decoration: none; }
 /* 로그인/회원가입 모달 */
 .auth-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;align-items:center;justify-content:center;}
 .auth-overlay.open{display:flex;}
-.auth-modal{background:#fff;border:1px solid var(--color-border);width:100%;max-width:400px;padding:32px 28px;position:relative;margin:16px;max-height:90vh;overflow-y:auto;}
+.auth-modal{background:#fff;border:1px solid var(--color-border);border-radius:8px;width:100%;max-width:400px;padding:32px 28px;position:relative;margin:16px;max-height:90vh;overflow-y:auto;}
 .auth-modal-close{position:absolute;top:12px;right:14px;background:none;border:none;font-size:22px;color:var(--color-text-secondary);cursor:pointer;line-height:1;padding:0;}
 .auth-modal-title{font-size:18px;font-weight:700;margin-bottom:4px;}
 .auth-modal-sub{font-size:12px;color:var(--color-text-secondary);margin-bottom:20px;}
@@ -222,7 +222,7 @@ a { color: inherit; text-decoration: none; }
 .auth-modal-admin:hover{background:none;color:var(--color-primary);}
 @media (max-width:640px){.auth-modal-admin{min-height:44px;}}
 .auth-modal-tabs{display:flex;border-bottom:2px solid var(--color-border);margin-bottom:18px;gap:0;}
-.auth-modal-tab{flex:1;padding:9px 0;background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:13px;font-weight:500;color:var(--color-text-secondary);cursor:pointer;transition:color .15s,border-color .15s;font-family:var(--font);}
+.auth-modal-tab{flex:1;padding:9px 0;background:none;border:none;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:13px;font-weight:500;color:var(--color-text-secondary);cursor:pointer;transition:color .15s,border-color .15s;font-family:var(--font);}
 .auth-modal-tab.active{background:var(--color-primary);color:#fff;border-bottom-color:var(--color-primary);font-weight:700;}
 /* 회원가입 2안(케이토목 방식, 2026-11-30): 이용약관·처리방침 전문 스크롤 칸 + [필수] 동의 3개 + 모두 동의 */
 .auth-legal-divider{margin:18px 0 16px;}
@@ -745,6 +745,10 @@ button.btn-sm, .btn-sm { padding: 5px 12px; font-size: 13px; }
 button:disabled { background: var(--color-surface); color: var(--color-text-disabled); border: 1px solid var(--color-border); cursor: not-allowed; }
 
 /* ── 입력 필드 ───────────────────────────────────────────── */
+/* 모서리 가이드(12-09): 위 공통 규칙에 없는 입력칸도 4px — :where 로 우선순위 0(각 화면 규칙이 이김) */
+:where(input[type=password], input[type=tel], input[type=search], input[type=url]) { border-radius: 4px; }
+/* 펼친 목록(검색 자동완성·메가 메뉴) 안 버튼 줄은 직각 유지 — 칩 등 class 규칙이 있으면 그 값 */
+:where(.ac-box, .mega-panel) button { border-radius: 0; }
 input[type=text], input[type=email], input[type=date],
 input[type=number], select, textarea {
   background: var(--color-surface-2);

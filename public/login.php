@@ -27,8 +27,8 @@ $redirect = e($_GET['redirect'] ?? '/');
   .card{width:100%;max-width:380px;padding:36px 32px;border:1px solid var(--bdr);border-radius:8px;background:var(--surf);box-shadow:0 4px 16px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:24px;}
   h1{font-size:18px;font-weight:600;} .sub{font-size:12px;color:var(--muted);margin-top:4px;}
   .field{display:flex;flex-direction:column;gap:6px;} label{font-size:12px;color:var(--muted);}
-  input{background:#fff;border:1px solid var(--bdr);color:var(--txt);padding:10px 12px;font-size:13px;font-family:var(--font);outline:none;transition:border-color .15s;} input:focus{border-color:var(--pri);}
-  .btn-submit{background:var(--pri);color:#fff;border:none;padding:12px;font-size:14px;font-family:var(--font);font-weight:500;cursor:pointer;width:100%;} .btn-submit:disabled{opacity:.5;cursor:not-allowed;}
+  input{background:#fff;border:1px solid var(--bdr);border-radius:4px;color:var(--txt);padding:10px 12px;font-size:13px;font-family:var(--font);outline:none;transition:border-color .15s;} input:focus{border-color:var(--pri);}
+  .btn-submit{background:var(--pri);color:#fff;border:none;border-radius:4px;padding:12px;font-size:14px;font-family:var(--font);font-weight:500;cursor:pointer;width:100%;} .btn-submit:disabled{opacity:.5;cursor:not-allowed;}
   .error-msg{font-size:12px;color:var(--danger);display:none;} .back-link{font-size:12px;color:var(--muted);text-align:center;}
   .back-link a{color:var(--pri);}
 </style>

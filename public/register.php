@@ -26,9 +26,9 @@ if (is_logged_in()) {
   h1{font-size:18px;font-weight:600;} .sub{font-size:12px;color:var(--muted);margin-top:4px;}
   .field{display:flex;flex-direction:column;gap:6px;} label{font-size:12px;color:var(--muted);}
   .label-opt{color:#555;font-size:11px;margin-left:4px;}
-  input{background:#fff;border:1px solid var(--bdr);color:var(--txt);padding:10px 12px;font-size:13px;font-family:var(--font);outline:none;transition:border-color .15s;width:100%;}
+  input{background:#fff;border:1px solid var(--bdr);border-radius:4px;color:var(--txt);padding:10px 12px;font-size:13px;font-family:var(--font);outline:none;transition:border-color .15s;width:100%;}
   input:focus{border-color:var(--pri);}
-  .btn-submit{background:var(--pri);color:#fff;border:none;padding:12px;font-size:14px;font-family:var(--font);font-weight:500;cursor:pointer;width:100%;} .btn-submit:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-submit{background:var(--pri);color:#fff;border:none;border-radius:4px;padding:12px;font-size:14px;font-family:var(--font);font-weight:500;cursor:pointer;width:100%;} .btn-submit:disabled{opacity:.5;cursor:not-allowed;}
   .error-msg{font-size:12px;color:var(--danger);display:none;}
   .success-msg{font-size:13px;color:#2ecc71;display:none;text-align:center;}
   .back-link{font-size:12px;color:var(--muted);text-align:center;}
