@@ -324,24 +324,6 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     @rmdir($tmp);
 }
 
-echo "[점검 화면 묶음(12-09)]\n";
-$ev1 = ['type' => 'compare_quote', 'rows' => [
-        ['name' => '칼라 맨홀뚜껑', 'spec' => 'D648 우수', 'product_id' => 7, 'our_name' => '칼라맨홀뚜껑', 'our_spec' => 'D648_우수'],              // 옛 기록(score 없음) → 다시 계산 = 3
-        ['name' => 'U형 플륨관 (벤치종)', 'spec' => '310*275*2000', 'read' => 'U형 플륨관 (벤체종) | 310*275*2000', 'product_id' => 9, 'our_name' => 'U형플륨관(벤치1종)', 'our_spec' => '310*275*2000*32T', 'score' => 2],
-    ], 'miss' => [
-        ['name' => '배수매트', 'spec' => '1m*30m', 'alts' => []],
-        ['name' => '배수 매트', 'spec' => '1m*20m', 'alt_n' => 2, 'unclear' => true],
-    ]];
-$ev2 = ['type' => 'compare_quote', 'rows' => [
-        ['name' => 'U형 플륨관 (벤치종)', 'spec' => '310*275*2000', 'product_id' => 9, 'our_name' => 'U형플륨관(벤치1종)', 'our_spec' => '310*275*2000*32T', 'score' => 2],
-    ], 'miss' => [['name' => '흄관 분기구', 'spec' => '흄관*PE D300']]];
-$rv = cmp_review([['at' => '2026-12-09', 'ev' => $ev2], ['at' => '2026-12-08', 'ev' => $ev1], ['at' => '2026-12-08', 'ev' => ['type' => 'product_cards']]]);
-ok('장·줄·찾은 줄·이름 같음 수', $rv['sheets'] === 2 && $rv['lines'] === 6 && $rv['found'] === 3 && $rv['exact'] === 1 && $rv['unclear'] === 1, $rv);
-ok('못 찾은 품목: 띄어쓰기만 다른 품명은 한 묶음, 건수 많은 순, 규격 예·대안·애매 수', count($rv['missing']) === 2 && $rv['missing'][0]['count'] === 2
-    && $rv['missing'][0]['examples'] === ['1m*30m', '1m*20m'] && $rv['missing'][0]['with_alts'] === 1 && $rv['missing'][0]['unclear'] === 1
-    && $rv['missing'][1]['name'] === '흄관 분기구', $rv['missing']);
-ok('비슷한 이름으로 찾은 줄: 같은 짝은 한 줄(2건, 최근 날짜)', count($rv['similar']) === 1 && $rv['similar'][0]['count'] === 2 && $rv['similar'][0]['last'] === '2026-12-09', $rv['similar']);
-ok('바로잡은 표기: 읽은 글 → 바꾼 글', count($rv['fixed']) === 1 && $rv['fixed'][0]['now'] === 'U형 플륨관 (벤치종) | 310*275*2000', $rv['fixed']);
 
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 ob_end_flush();

@@ -775,7 +775,6 @@ function render_quick_chat(): void
 <?php endif; ?>
                     <li><b>3</b><span>[견적 목록]에서 수량을 고치고 배송 지역을 고르면 운반비까지 계산돼요.</span></li>
                     <li><b>4</b><span>[견적 요청하기]를 누르면 사이트 견적 요청 화면으로 이어져요.</span></li>
-                    <li><b>5</b><span>상담 버튼과 창 윗부분을 끌어서 원하는 곳으로 옮길 수 있어요.<button type="button" class="qc-pos-reset" id="qc-pos-reset" hidden>처음 위치로</button></span></li>
                 </ol>
             </div>
 <?php if ($photo): ?>

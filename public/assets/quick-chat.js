@@ -23,7 +23,6 @@
   const PHOTO_MAX_SIDE = 1600;
   const THUMB_SIDE = 480;   // 말풍선 사진(화면 160px 안팎, 선명하게 3배)
   const PHOTO_NAMES = ['견적서 사진 1장', '견적서 사진을 보냈어요'];
-  const photoFull = new Map();   // 작은 사진 → 보낸 사진(크게 보기, 페이지를 옮기면 사라짐)
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
   const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
@@ -67,7 +66,7 @@
   const slimEvent = e => e.type === 'product_cards'
     ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
     : { type: e.type, url: e.url };
-  // 보낸 견적서 사진은 작은 사진(img, 긴 변 THUMB_SIDE)만 이 탭에 남김 — 서버에는 저장하지 않음(A10). 크게 보기용 원본은 이 페이지 메모리에만
+  // 보낸 견적서 사진은 작은 사진(img, 긴 변 THUMB_SIDE)만 이 탭에 남김 — 서버에는 저장하지 않음(A10)
   const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, img: m.img || undefined, error: m.error || undefined,
     events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'].includes(e.type) || (PICK && e.type === 'product_cards'))
       .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : (e.type === 'weak_match' ? { type: e.type } : e)) }));
@@ -183,12 +182,11 @@
           u.classList.add('qc-u-img');
           u.firstChild.textContent = '보낸 견적서 사진';
           if (m.img) {
-            const b = document.createElement('button');
-            b.type = 'button'; b.className = 'qc-u-thumb'; b.setAttribute('aria-label', '보낸 견적서 사진 크게 보기');
+            const b = document.createElement('span');
+            b.className = 'qc-u-thumb';
             const img = document.createElement('img');
             img.src = m.img; img.alt = '보낸 견적서 사진';
             b.appendChild(img);
-            b.addEventListener('click', () => photoView(photoFull.get(m.img) || m.img, b));
             u.appendChild(b);
           } else {
             u.insertAdjacentHTML('beforeend', '<span class="qc-u-nophoto" aria-hidden="true"></span>');
@@ -750,26 +748,6 @@
       img.src = src;
     });
   }
-  // 말풍선 사진을 누르면 화면 전체에서 크게(닫기 = X·바깥·Esc, 닫으면 사진으로 돌아감)
-  function photoView(src, opener) {
-    const wrap = document.createElement('div');
-    wrap.className = 'qc-photo-view';
-    wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '보낸 견적서 사진');
-    wrap.innerHTML = '<button type="button" class="qc-photo-x" aria-label="닫기">' + SVG_X.replace(/18/g, '24') + '</button>';
-    const img = document.createElement('img');
-    img.src = src; img.alt = '보낸 견적서 사진';
-    wrap.appendChild(img);
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); if (opener && document.body.contains(opener)) opener.focus(); };
-    const onKey = e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
-      else if (e.key === 'Tab') { e.preventDefault(); wrap.querySelector('button').focus(); }
-    };
-    wrap.addEventListener('click', e => { if (e.target !== img) close(); });
-    document.addEventListener('keydown', onKey, true);
-    document.body.appendChild(wrap);
-    wrap.querySelector('button').focus();
-  }
-
   // 사진 올리기 시트(안내를 본 상태)에서 고르거나 끌어다 놓은 사진 → 바로 보냄
   async function usePhoto(f) {
     if (!f || busy) return;
@@ -780,7 +758,7 @@
     try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
     closeSheet(false);
     let thumb = '';
-    try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); photoFull.set(thumb, image); } catch (e) {}
+    try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); } catch (e) {}
     if (COMPARE_ON) {
       request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
       return;
@@ -1063,16 +1041,14 @@
 
   // ── 끌어서 옮기기(12-09 마스터님 — 우측 하단이 불편한 분을 위해) ──────────
   // 상담 버튼·창 머리 빈 곳을 끌면 그 자리로(이 기기 localStorage 에 기억, 화면 밖으로는 못 나감). 모바일(640px 이하) 창은 화면 전체라 버튼만.
-  // 버튼을 옮기면 창은 버튼과 가까운 모서리에 맞춰 열림. 도움말의 [처음 위치로]로 되돌림
+  // 버튼을 옮기면 창은 버튼과 가까운 모서리에 맞춰 열림
   const POS_KEY = 'tomok.quickChat.pos';
   const isMobile = () => window.matchMedia('(max-width: 640px)').matches;
-  const posReset = $('qc-pos-reset');
   let pos = {};
   try { pos = JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch (e) {}
   let fabDragged = false;
   function savePos() {
     try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (e) {}
-    if (posReset) posReset.hidden = !pos.fab && !pos.panel;
   }
   function place(el, p) {
     if (!p) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; return; }
@@ -1129,10 +1105,6 @@
   draggable(fab, fab, 'fab');
   draggable(panel.querySelector('.qc-head'), panel, 'panel');
   window.addEventListener('resize', layout);
-  if (posReset) {
-    posReset.addEventListener('click', () => { pos = {}; savePos(); layout(); $('qc-sheet-close').focus(); });
-    posReset.hidden = !pos.fab && !pos.panel;
-  }
 
   // ── 이벤트 연결 ────────────────────────────────────
   fab.addEventListener('click', () => { if (fabDragged) { fabDragged = false; return; } setOpen(true); });
