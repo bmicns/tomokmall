@@ -2878,14 +2878,9 @@ function rag_natural_phrases(string $text): string
         return $noun . ($jong ? '이' : '가');
     };
     // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'
-    $text = (string) preg_replace_callback(
+    return (string) preg_replace_callback(
         '/(?:같은|동일한)\s*(예상\s*자재비|가격|금액|단가)(?:을|를)\s*(?:갖고|가지고)\s*있(습니다|어요|으며|고)/u',
         static fn(array $m): string => $subj($m[1]) . ' ' . ['습니다' => '동일합니다', '어요' => '같아요', '으며' => '동일하며', '고' => '동일하고'][$m[2]],
-        $text);
-    // '동일한 예상 자재비로 가장 경제적입니다' → '예상 자재비가 같아 가장 경제적입니다'
-    return (string) preg_replace_callback(
-        '/(?:같은|동일한)\s*(예상\s*자재비|가격|금액|단가)(?:으로|로)(?=\s)/u',
-        static fn(array $m): string => $subj($m[1]) . ' 같아',
         $text);
 }
 
@@ -2940,7 +2935,7 @@ function rag_quick_pick_tidy(string $text): string
         }
     }
     $out = implode("\n", $joined);
-    $out = (string) preg_replace('/\s*(?:(?:원하시는|가장\s*적합한|마음에\s*드는)\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
+    $out = (string) preg_replace('/\s*(?:원하시는\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
     $out = trim((string) preg_replace("/\n{3,}/", "\n\n", $out));
     return $out !== '' ? $out : '조건에 맞는 제품을 찾았습니다.';
 }
