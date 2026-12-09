@@ -83,19 +83,19 @@ render_header('견적 요청');
 .est-final-row{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:14px 14px;background:var(--color-bg-secondary);font-size:15px;font-weight:700;border-top:2px solid var(--color-border);margin-bottom:32px}
 .est-final-row span:last-child{font-size:20px;color:var(--color-primary)}
 /* 배송 지역·예상 운임 */
-.est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:12px 14px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
-.est-freight-grid{display:grid;grid-template-columns:auto 130px 150px 40px;align-items:center;column-gap:10px;row-gap:8px;font-size:14px;font-weight:700}
+.est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:14px 14px 11px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
+.est-freight-grid{width:420px;display:grid;grid-template-columns:1fr 130px 150px 40px;align-items:center;column-gap:10px;row-gap:8px;font-size:14px;font-weight:700}
 /* 배송 지역 = 시·도 + 시·군·구 + 돋보기 검색 + 경유지(시안 FreightEstAfter 12-07, public/assets/freight-region.js) */
 .est-freight-grid .est-fr-val{grid-column:2 / 5}
 .est-fic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);background:#fff;color:#555;cursor:pointer;font-size:12px;font-weight:400;font-family:var(--font);padding:0}
 .est-fqw{grid-column:2 / 4;position:relative;display:flex}
 .est-fq{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid var(--color-border);font-size:14px;font-weight:400;font-family:var(--font);color:var(--color-text-primary);background:#fff}
 .est-fq:focus{outline:none;border-color:var(--color-primary)}
-.est-fsg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:224px;overflow-y:auto;border:1px solid var(--color-border);background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08);font-weight:400;text-align:left}
+.est-fsg{position:absolute;left:0;right:0;top:100%;z-index:100;list-style:none;margin:2px 0 0;padding:0;max-height:282px;overflow-y:auto;border:1px solid var(--color-border);background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08);font-weight:400;text-align:left}
 .est-fsg[hidden]{display:none}
 .est-fsg li{border-bottom:1px solid #EEEEEE}
 .est-fsg li:last-child{border-bottom:none}
-.est-fsg button{display:block;width:100%;text-align:left;padding:8px 14px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-fsg button{display:block;width:100%;height:34px;text-align:left;padding:0 14px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-fsg button:hover{background:#F5F5F5}
 .est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
 .est-fvia input{width:16px;height:16px;margin:0;accent-color:var(--color-primary)}
@@ -109,13 +109,43 @@ render_header('견적 요청');
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
 .est-freight-val.is-pending{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
-.est-freight-note{margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5;white-space:pre-line}
+.est-freight-note{width:420px;margin:0;font-size:12px;color:var(--color-text-secondary);text-align:right;line-height:1.5;white-space:pre-line}
+.est-freight-note[hidden],.est-fd[hidden]{display:none}
+/* 품목 줄 단위중량(시안 12-08) */
+.est-wk{display:block;font-size:12px;font-weight:400;color:var(--color-text-secondary);margin-top:4px;line-height:1.4}
+/* 운임 계산 내용 = 이름표 + 값 줄, 업체가 여러 곳이면 업체마다 + 업체별 운임 합계(시안 12-09) */
+.est-fd{width:420px;margin:2px 0 0;padding:10px 0 0;border-top:1px solid var(--color-border);display:grid;grid-template-columns:72px 1fr;column-gap:12px;row-gap:4px;font-size:13px;line-height:1.5}
+.est-fd dt{color:var(--color-text-secondary)}
+.est-fd dd{margin:0;text-align:right;color:var(--color-text-primary);overflow-wrap:anywhere}
+.est-fd dd b{font-weight:600}
+.est-fleg{display:flex;justify-content:flex-end;gap:12px}
+.est-fph{grid-column:1 / 3;margin-top:8px;font-weight:600;color:var(--color-text-primary)}
+.est-fph:first-child{margin-top:0}
+.est-fsum{grid-column:1 / 3;display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #E5E5E5;font-weight:600;color:var(--color-text-primary)}
+/* 금액 모음: 상품 합계 > 예상 운임비 > 부가세 > 최종 예상 결제금액(시안 12-08) */
+.est-sum{display:flex;flex-direction:column;align-items:flex-end;padding:12px 14px 14px;background:var(--color-bg-secondary);border-top:2px solid var(--color-border);border-bottom:1px solid var(--color-border)}
+.est-sr{width:420px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:4px 0;font-size:14px;color:var(--color-text-primary)}
+.est-sr small{font-size:12px;font-weight:400;color:var(--color-text-secondary)}
+.est-sv,.est-fv{font-size:16px;font-weight:700;color:var(--color-text-primary);white-space:nowrap}
+.est-fv.is-pending{font-size:14px;font-weight:600;color:var(--color-text-secondary)}
+.est-sr-vat{font-size:13px;color:var(--color-text-secondary)}
+.est-sr-fin{margin-top:6px;padding-top:10px;border-top:1px solid var(--color-border);font-size:15px;font-weight:700}
+.est-sr-fin .a{font-size:20px;color:var(--color-primary);white-space:nowrap}
+.est-sr-fin small{margin-left:4px;font-size:13px;font-weight:600}
+.est-note{list-style:none;margin:0 0 32px;padding:6px 14px 0;text-align:left;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
 .est-vat-row small{font-size:12px;font-weight:400}
 .est-final-row .est-amt-suffix{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
 .est-final-note{text-align:right;font-size:12px;color:var(--color-text-secondary);padding:6px 14px 0;line-height:1.6}
 @media (max-width:600px){
   .est-freight-row{align-items:stretch}
-  .est-freight-grid{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) 44px}
+  .est-freight-grid{width:100%;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) 44px}
+  .est-fic,.est-fq{height:44px}
+  .est-fic{width:44px}
+  .est-fd,.est-freight-note{width:100%}
+  .est-sum{align-items:stretch}
+  .est-sr{width:100%}
+  .est-sr-fin{flex-wrap:wrap;gap:4px 16px}
+  .est-note{padding-bottom:0;margin-bottom:24px}
   .est-freight-grid select{height:44px;font-size:14px}
   .est-freight-note,.est-final-note{text-align:left}
   .est-final-note{padding-bottom:24px}   /* 안내문 바로 아래 '신청 정보' 제목이 붙어 보이던 간격 */
@@ -337,10 +367,11 @@ render_header('견적 요청');
                 </tr>
             </thead>
             <tbody id="items-body">
+            <?php $frInfos = freight_item_infos(db(), array_column($cartItems, 'product_id')); ?>
             <?php foreach ($cartItems as $item): ?>
             <?php $sp = parse_spec_field($item['spec'] ?? ''); ?>
             <tr data-pid="<?= (int)$item['product_id'] ?>" data-price="<?= (int)$item['unit_price'] ?>" data-spec="<?= e($sp['spec']) ?>" data-unit="<?= e(unit_display_label($sp['unit'])) ?>" data-spec-show="<?= e($sp['spec'] !== '' ? $sp['spec'] : (str_contains((string) ($item['spec'] ?? ''), ':') ? '' : trim((string) ($item['spec'] ?? '')))) ?>" data-synced="<?= (int)$item['quantity'] ?>">
-                <td><?= e($item['name']) ?></td>
+                <td><?= e($item['name']) ?><span class="est-wk"><?= e(freight_item_info_text($frInfos[(int) $item['product_id']] ?? [])) ?></span></td>
                 <td style="font-size:12px;color:#555"><?= e($sp['spec']) ?></td>
                 <td>
                     <div class="qty-cell">
@@ -355,33 +386,31 @@ render_header('견적 요청');
             <?php endforeach; ?>
             </tbody>
         </table>
-        <div class="est-total-row">
-            <span>상품 합계 (부가세 별도)</span>
-            <span id="total-display"><?= $totalText ?></span>
-        </div>
+        <!-- 시안 FreightEstAfter(12-08·09): 출발지·배송 지역·경유지 → 업체별 계산 내용 → 금액 모음 → 안내 3줄 -->
         <div class="est-freight-row">
             <div class="est-freight-grid">
                 <span class="est-from-l">출발지</span>
-                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_labels_for_ids(db(), array_column($cartItems, 'id')) as $ol): ?><span><?= htmlspecialchars($ol, ENT_QUOTES) ?></span><?php endforeach; ?></span>
+                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_labels_for_ids(db(), array_column($cartItems, 'product_id')) as $ol): ?><span><?= htmlspecialchars($ol, ENT_QUOTES) ?></span><?php endforeach; ?></span>
                 <label>배송 지역</label>
                 <span id="ship-region-box" class="est-slot"></span>
                 <label class="est-fvia"><input type="checkbox" id="ship-via-on">경유지 추가</label>
                 <span id="ship-via-label" hidden>경유지</span>
                 <span id="ship-via-box" class="est-slot" hidden></span>
-                <span>예상 운임비</span>
-                <span id="freight-display" class="est-freight-val est-fr-val is-pending" aria-live="polite">지역 선택 시 산출</span>
             </div>
-            <p id="freight-note" class="est-freight-note">배송 지역 선택에 따라 운임비가 달라집니다.</p>
+            <dl id="freight-detail" class="est-fd" hidden></dl>
+            <p id="freight-note" class="est-freight-note" hidden></p>
         </div>
-        <div class="est-vat-row">
-            <span>부가세 (10%) <small id="vat-basis">(상품 합계 기준, 운임 제외)</small></span>
-            <span id="vat-display"><?= $cartTotal > 0 ? number_format($sum0['vat']).'원' : '-' ?></span>
+        <div class="est-sum">
+            <div class="est-sr"><span>상품 합계 <small>(부가세 별도)</small></span><span id="total-display" class="est-sv"><?= $totalText ?></span></div>
+            <div class="est-sr"><span>예상 운임비</span><span id="freight-display" class="est-fv is-pending" aria-live="polite">지역 선택 시 산출</span></div>
+            <div class="est-sr est-sr-vat"><span>부가세 (10%) <small id="vat-basis">(상품 합계 기준, 운임 제외)</small></span><span id="vat-display"><?= $cartTotal > 0 ? number_format($sum0['vat']).'원' : '-' ?></span></div>
+            <div class="est-sr est-sr-fin"><span>최종 예상 결제금액</span><span><span id="final-display" class="a"><?= $cartTotal > 0 ? number_format($sum0['final']).'원' : '담당자 문의' ?></span><small id="final-suffix"><?= $cartTotal > 0 ? ' + 운임 별도'.($hasInquiry ? ' + 문의 품목' : '') : '' ?></small></span></div>
         </div>
-        <div class="est-final-row">
-            <span>최종 예상 결제금액</span>
-            <span><span id="final-display"><?= $cartTotal > 0 ? number_format($sum0['final']).'원' : '담당자 문의' ?></span><small id="final-suffix" class="est-amt-suffix"><?= $cartTotal > 0 ? ' + 운임 별도'.($hasInquiry ? ' + 문의 품목' : '') : '' ?></small></span>
-        </div>
-        <div id="final-note" class="est-final-note">※ 예상 운임비는 화물 시세 기준 참고 금액(부가세 별도·지게차 상하차·편도)이며, 실제 운임은 담당자 확인 후 확정됩니다.</div>
+        <ul id="final-note" class="est-note">
+            <li>※ 예상 운반비는 부가세 별도, 지게차 상하차·편도 기준이며 담당자 확인 후 확정됩니다.</li>
+            <li>※ 크레인·수작업 하차 또는 대형차 진입이 어려운 현장은 추가 운반비가 발생할 수 있습니다.</li>
+            <li>※ 중량 미확인 품목은 예상 운반비에서 제외되며, 저상(로베드) 차량이 필요한 화물과 함께 운반비를 별도 안내드립니다.</li>
+        </ul>
         <?php else: ?>
         <div class="est-empty">
             견적에 담긴 품목이 없습니다.<br>
@@ -447,7 +476,8 @@ render_header('견적 요청');
     </form>
 </div>
 
-<script src="/assets/freight-region.js?v=20261208"></script>
+<link rel="stylesheet" href="/assets/freight-region.css?v=20261209">
+<script src="/assets/freight-region.js?v=20261209"></script>
 <?php if ($directPay): ?><script src="https://cdn.portone.io/v2/browser-sdk.js"></script><?php endif; ?>
 <script>
 var DIRECT_PAY = <?= $directPay ? 'true' : 'false' ?>;
@@ -623,33 +653,18 @@ function amountTexts(unit) {
         none:      '지역 선택 시 산출',
         loading:   '계산 중…',
         ok:        fOk ? fmtWon(FR.amount, unit) : '',
-        missing:   '운임 별도 확인 필요',
-        negotiate: '별도 협의',
+        missing:   '별도 문의',
+        negotiate: '별도 문의',
         error:     '운임 별도 확인 필요'
     }[FR.state];
-    if (FR.state === 'ok') {
-        const d  = FR.data;
-        const n = [];
-        const og = d.origins || [];
-        if (og.length > 1) {
-            // 업체가 여러 곳: 업체(출발지)마다 따로 계산해 더함 — 줄마다 출발지·거리·차량·운임
-            og.forEach(o => n.push(o.label + ' → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(o.km).toLocaleString() + 'km, 차량 ' + o.trucks + ', ' + fmtWon(o.freight, unit)));
-            n.push('총중량 ' + fmtKg(d.total_kg));
-        } else {
-            n.push((og[0] ? og[0].label : '') + ' → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
-            n.push('차량 ' + d.trucks);
-        }
-        (d.lines || []).concat(d.why || []).forEach(x => n.push(x));
-        if (d.missing > 0) n.push('중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.');
-        t.freightNote = n.join('\n');
-    } else if (FR.state === 'missing') {
-        t.freightNote = '중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.';
+    // 계산 내용(업체별 경로·거리·총중량·차량·운임 내역)은 frDetail(), 여기 글은 계산 못 한 이유 한 줄
+    t.freightNote = '';
+    if (FR.state === 'ok' || FR.state === 'loading') {
+        if (FR.needVia) t.freightNote = '경유지를 선택해 주세요.';
     } else if (FR.state === 'negotiate') {
         t.freightNote = FR.msg || '운반비를 따로 안내해 드립니다.';
     } else if (FR.state === 'error') {
         t.freightNote = (FR.msg || '운임을 계산하지 못했습니다.') + ' 담당자 확인 후 안내드립니다.';
-    } else {
-        t.freightNote = '배송 지역 선택에 따라 운임비가 달라집니다.';
     }
 
     t.vatBasis = fOk ? '(상품 합계 + 예상 운임비)' : '(상품 합계 기준, 운임 제외)';
@@ -660,6 +675,12 @@ function amountTexts(unit) {
     t.notes.push('※ 예상 운임비는 화물 시세 기준 참고 금액(부가세 별도·지게차 상하차·편도)이며, 실제 운임은 담당자 확인 후 확정됩니다.');
     if (goods > 0 && !fOk) t.notes.push('※ 최종 예상 결제금액에 운임이 포함되지 않았습니다.');
     if (hasInquiry)        t.notes.push("※ '문의' 품목은 금액에 포함되지 않았으며, 담당자가 별도로 안내드립니다.");
+    t.screenNotes = [
+        '※ 예상 운반비는 부가세 별도, 지게차 상하차·편도 기준이며 담당자 확인 후 확정됩니다.',
+        '※ 크레인·수작업 하차 또는 대형차 진입이 어려운 현장은 추가 운반비가 발생할 수 있습니다.',
+        '※ 중량 미확인 품목은 예상 운반비에서 제외되며, 저상(로베드) 차량이 필요한 화물과 함께 운반비를 별도 안내드립니다.'
+    ];
+    if (hasInquiry) t.screenNotes.push("※ '문의' 품목은 금액에 포함되지 않았으며, 담당자가 별도로 안내드립니다.");
     return t;
 }
 
@@ -675,12 +696,53 @@ function recalcTotal() {
     const fd = document.getElementById('freight-display');
     fd.textContent = t.freight;
     fd.classList.toggle('is-pending', t.freightPending);
-    document.getElementById('freight-note').textContent = t.freightNote;
+    const fn = document.getElementById('freight-note');
+    fn.textContent = t.freightNote;
+    fn.hidden = !t.freightNote;
+    frDetail();
     document.getElementById('vat-basis').textContent    = t.vatBasis;
     document.getElementById('vat-display').textContent  = t.vat;
     document.getElementById('final-display').textContent = t.final;
     document.getElementById('final-suffix').textContent  = t.finalSuffix;
-    setNotes(document.getElementById('final-note'), t.notes);
+    const ul = document.getElementById('final-note');
+    ul.textContent = '';
+    t.screenNotes.forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
+}
+
+// 운임 계산 내용(시안 FreightEstAfter 12-09): 업체(출발지)마다 경로·거리·총중량·차량·운임 내역, 여러 업체면 업체 이름 줄 + 업체별 운임 합계
+function frDetail() {
+    const dl = document.getElementById('freight-detail');
+    if (!dl) return;
+    dl.textContent = '';
+    const og = FR.state === 'ok' ? (FR.data.origins || []) : [];
+    dl.hidden = !og.length;
+    if (!og.length) return;
+    const d = FR.data, multi = og.length > 1;
+    const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; dl.appendChild(e); return e; };
+    const pair = (name, val, bold) => { add('dt', '', name); const dd = add('dd', ''); if (bold) { const b = document.createElement('b'); b.textContent = val; dd.appendChild(b); } else dd.textContent = val; return dd; };
+    og.forEach(o => {
+        if (multi) add('dt', 'est-fph', o.vendor || o.label);
+        pair('경로', (o.from || o.label) + ' → ' + (d.via ? d.via + ' → ' : '') + d.dest);
+        pair('거리', '약 ' + Math.round(o.km).toLocaleString() + 'km');
+        pair('총중량', fmtKg(o.kg || 0));
+        pair('차량', o.trucks, true);
+        const rows = o.rows || [];
+        if (rows.length) {
+            const dd = pair('운임 내역', '');
+            rows.forEach(r => {
+                const line = document.createElement('div'); line.className = 'est-fleg';
+                const n = document.createElement('span'); n.textContent = r.name;
+                const v = document.createElement('span'); v.textContent = fmtWon(r.amount, '원');
+                line.appendChild(n); line.appendChild(v); dd.appendChild(line);
+            });
+        }
+    });
+    if (multi) {
+        const sum = add('div', 'est-fsum');
+        const n = document.createElement('span'); n.textContent = '업체별 운임 합계';
+        const v = document.createElement('span'); v.textContent = fmtWon(FR.amount, '원');
+        sum.appendChild(n); sum.appendChild(v);
+    }
 }
 
 // 지금은 없는 상품 빼기: 세션에서만 지움(금액·운임 계산에는 처음부터 없음)

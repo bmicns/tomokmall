@@ -2,7 +2,8 @@
  * 운반비 계산 지역 선택(시·도 + 시·군 + 돋보기 검색) — 상품 상세 운반비 계산기·견적 요청 화면 공통.
  * 시안: 토목몰 홈 디자인 '피드백' FreightDetailAfter·FreightEstAfter(12-07). 지역 자료 = app/freight.php freight_region_js_data().
  *
- * var r = FreightRegion(host, { data, cls:{sel,ic,qw,q,sg}, name:'도착지', value:'경기 수원', onChange:function(key){} });
+ * 시·도·시·군 목록 모양 = public/assets/freight-region.css (.dd·.dd-btn·.dd-list — 두 화면 공통)
+ * var r = FreightRegion(host, { data, cls:{ic,qw,q,sg}, name:'도착지', value:'경기 수원', onChange:function(key){} });
  * r.get() → 지역 키(없으면 '')
  */
 (function () {
@@ -20,29 +21,62 @@
     data.sidos.forEach(function (s) { (data.gus[s] || []).forEach(function (g) { if (g[1].indexOf(q) >= 0 || (s + g[1]).indexOf(q) >= 0) add(g[0], ''); }); });
     return out;
   }
+  var openDd = null;   // 열려 있는 목록 닫기 함수(한 번에 하나만 열림)
+  document.addEventListener('click', function (e) { if (openDd && !(e.target.closest && e.target.closest('.dd'))) openDd(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openDd) openDd(true); });
   window.FreightRegion = function (host, opt) {
     var data = opt.data, c = opt.cls, key = opt.value || '', sido = key ? key.slice(0, key.indexOf(' ')) : '';
     function setKey(k) { key = k; if (opt.onChange) opt.onChange(key); }
+    // 시·도·시·군 = 직접 만든 목록(시안 12-08: 한 번에 8개 보이고 나머지는 스크롤, 모서리 직각, 포커스 파란 테두리 없음)
+    function dd(label, ph, items, cur, onPick) {
+      var w = el('span', { 'class': 'dd' });
+      var curItem = items.filter(function (it) { return it[0] === cur; })[0];
+      var b = el('button', { type: 'button', 'class': 'dd-btn' + (curItem ? '' : ' ph'), 'aria-label': label, 'aria-haspopup': 'listbox', 'aria-expanded': 'false', text: curItem ? curItem[1] : ph });
+      var ul = el('ul', { 'class': 'dd-list', role: 'listbox', 'aria-label': label }); ul.hidden = true;
+      items.forEach(function (it) {
+        var li = el('li', {}), o = el('button', { type: 'button', role: 'option', 'aria-selected': it[0] === cur ? 'true' : 'false', text: it[1] });
+        if (it[0] === cur) o.className = 'on';
+        o.onclick = function () { close(true); onPick(it[0]); };
+        li.appendChild(o); ul.appendChild(li);
+      });
+      function opts() { return Array.prototype.slice.call(ul.querySelectorAll('button')); }
+      function open() {
+        if (openDd && openDd !== close) openDd();
+        ul.hidden = false; b.setAttribute('aria-expanded', 'true'); b.classList.add('open'); openDd = close;
+        var on = ul.querySelector('.on'); if (on) ul.scrollTop = on.parentNode.offsetTop - ul.clientHeight / 2 + 17;
+      }
+      function close(focusBtn) {
+        if (ul.hidden) return;
+        ul.hidden = true; b.setAttribute('aria-expanded', 'false'); b.classList.remove('open');
+        if (openDd === close) openDd = null;
+        if (focusBtn === true) b.focus();
+      }
+      b.onclick = function () { if (ul.hidden) open(); else close(); };
+      b.onkeydown = function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); var o = ul.querySelector('.on') || opts()[0]; if (o) o.focus(); }
+      };
+      ul.onkeydown = function (e) {
+        var list = opts(), i = list.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); if (list[i + 1]) list[i + 1].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); if (i > 0) list[i - 1].focus(); else close(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+        else if (e.key === 'Tab') { close(); }
+      };
+      w.appendChild(b); w.appendChild(ul);
+      return w;
+    }
     function pick() {
       host.innerHTML = '';
-      var s1 = el('select', { 'aria-label': opt.name + ' 시·도' }); if (c.sel) s1.className = c.sel;
-      s1.appendChild(el('option', { value: '', text: '시·도' }));
-      data.sidos.forEach(function (s) { var o = el('option', { value: s, text: s }); if (s === sido) o.selected = true; s1.appendChild(o); });
-      var s2 = el('select', { 'aria-label': opt.name + ' 시·군·구' }); if (c.sel) s2.className = c.sel;
-      function fill() {
-        s2.innerHTML = ''; s2.appendChild(el('option', { value: '', text: '시·군·구' }));
-        (data.gus[sido] || []).forEach(function (g) { var o = el('option', { value: g[0], text: g[1] }); if (g[0] === key) o.selected = true; s2.appendChild(o); });
-      }
-      fill();
-      s1.onchange = function () {
-        sido = s1.value; var gs = data.gus[sido] || [];
-        fill();
-        if (gs.length === 1) { s2.value = gs[0][0]; setKey(gs[0][0]); } else { setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름
-      };
-      s2.onchange = function () { setKey(s2.value); };
+      var d1 = dd(opt.name + ' 시·도', '시·도', data.sidos.map(function (s) { return [s, s]; }), sido, function (v) {
+        sido = v; var gs = data.gus[sido] || [];
+        if (gs.length === 1) { key = gs[0][0]; pick(); setKey(key); } else { key = ''; pick(); setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름
+      });
+      var d2 = dd(opt.name + ' 시·군·구', '시·군·구', (data.gus[sido] || []).map(function (g) { return [g[0], g[1]]; }), key, function (v) {
+        key = v; pick(); setKey(v);
+      });
       var b = el('button', { type: 'button', 'class': c.ic, 'aria-label': opt.name + ' 지역 검색', html: SVG });
       b.onclick = srch;
-      host.appendChild(s1); host.appendChild(s2); host.appendChild(b);
+      host.appendChild(d1); host.appendChild(d2); host.appendChild(b);
     }
     function srch() {
       host.innerHTML = '';

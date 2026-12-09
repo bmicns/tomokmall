@@ -217,6 +217,21 @@ ok('PHC파일이 있으면 별도 문의', $r['status'] === 'negotiate' && $r['m
 ok('지역 이름: 부산 부산 → 부산, 경기 수원 그대로', freight_region_label('부산 부산') === '부산' && freight_region_label('경기 수원') === '경기 수원');
 ok('지역 목록: 육로 163곳 + 배편 4곳', count(FREIGHT_REGIONS) === 163 && count(freight_region_options()) === 167);
 
+echo "[견적 화면 업체별 운임 내역·품목 작은 글 (12-09 시안)]\n";
+$fe = freight_estimate_lines([
+    ['unit_kg' => 275.0, 'qty' => 10, 'origin' => '경기 평택', 'group' => 'syccrt', 'len_m' => 0.0],
+    ['unit_kg' => 45.0, 'qty' => 10, 'origin' => '경기 화성', 'group' => 'vendor-7', 'len_m' => 6.0],
+], '부산 부산', '대전 대전');
+$pv = freight_parts_view($fe['parts'], ['syccrt' => ['key' => '경기 평택', 'label' => '경기도 평택시', 'vendor' => '상용콘크리트']]);
+eq('업체별 운임 내역 = 출발 → 경유 구간·경유 → 도착 구간', array_column($pv[0]['rows'], 'name'), ['경기 평택 → 대전', '대전 → 부산']);
+eq('업체별 운임 내역 합계 = 그 업체 운임', array_sum(array_column($pv[0]['rows'], 'amount')), $pv[0]['freight']);
+eq('업체별 총중량·출발 지역 이름', [$pv[0]['kg'], $pv[0]['from'], $pv[1]['from']], [2750.0, '경기 평택', '경기 화성']);
+ok('경유 구간 글에 출발 지역 이름(예전 \'경기 →\' 아님)', $fe['lines'][0] === '경기 평택 → 대전 구간 운임 ' . number_format($pv[0]['rows'][0]['amount']) . '원');
+$fs = freight_estimate_lines([['unit_kg' => 275.0, 'qty' => 2, 'origin' => '경기 평택', 'group' => 'syccrt']], '부산 부산');
+eq('경유 없으면 운임 내역 = 기본 운임 한 줄', array_column($fs['parts'][0]['rows'], 'name'), ['기본 운임']);
+eq('품목 작은 글', [freight_item_info_text(['kg' => 275, 'len' => 0]), freight_item_info_text(['kg' => 45, 'len' => 6]), freight_item_info_text([]), freight_item_info_text(['kg' => 1.5, 'len' => 0])],
+    ['단위중량 275kg', '단위중량 45kg, 길이 6m', '중량 정보 없음', '단위중량 1.5kg']);
+
 echo "[업체 출발지 — freight_product_origin·freight_origin_label (12-09)]\n";
 $vo = ['syccrt' => ['key' => '경기 평택', 'label' => '경기도 평택시', 'vendor' => '상용콘크리트'],
        'ktomok' => ['key' => '경기 수원', 'label' => '경기도 수원시 권선구', 'vendor' => '케이토목'],

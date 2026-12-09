@@ -94,6 +94,11 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fr-calc-t{font-weight:600;color:#333;margin-bottom:6px}
 .fr-calc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;position:relative}
 .fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 6px;background:#fff}
+/* 지역 목록 = 고객 화면과 같은 직접 만든 목록(public/assets/freight-region.css), 이 화면 크기에 맞춤 */
+.fr-calc-row .dd{flex:1}
+.fr-calc-row .dd .dd-btn,.fr-calc-row .dd .dd-btn:hover{height:30px;padding:0 24px 0 8px;border-color:#e8eaed;border-radius:5px;font-size:12px;background-position:right 8px center}
+.fr-calc-row .dd-list{max-height:242px}
+.fr-calc-row .dd-list button{height:30px;font-size:12px;padding:0 8px}
 .fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right}
 .fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:11px;padding:0}
 .fr-qw{flex:1;position:relative;display:flex;min-width:0}
@@ -383,7 +388,8 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 </div>
 </div><!-- /.est-layout -->
 
-<script src="/assets/freight-region.js?v=20261208"></script>
+<link rel="stylesheet" href="/assets/freight-region.css?v=20261209">
+<script src="/assets/freight-region.js?v=20261209"></script>
 <script>
 // 운반비 자동 계산(견적 요청 화면과 같은 계산, /api/freight-cart.php) + 담당자 할증 → 운임비 칸. 저장은 기존 '저장' 버튼
 (function () {

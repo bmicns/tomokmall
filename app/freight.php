@@ -365,11 +365,15 @@ function freight_quote(string $origin, string $dest, ?string $via, float $totalK
         $base   = $fares[0];
         $viaFee = $via !== null ? array_sum(array_map(fn($x) => FREIGHT_TRUCKS[$x['i']]['via'] * $x['count'], $list)) : 0;
         if ($via !== null) { $lines[] = '기본 운임 ' . number_format($base) . '원 + 경유비 ' . number_format($viaFee) . '원'; }
+        $rows  = [['name' => '기본 운임', 'amount' => $base]];
+        if ($via !== null) { $rows[] = ['name' => '경유비', 'amount' => $viaFee]; }
         $total = $base + $viaFee;
         $why   = $via !== null ? ['경유지가 도착지와 같은 시·군이라 경유비만 추가됩니다.'] : [];
     } else {
-        $lines[] = '경기 → ' . freight_region_label($via) . ' 구간 운임 ' . number_format($fares[0]) . '원';
+        $lines[] = freight_region_label($origin) . ' → ' . freight_region_label($via) . ' 구간 운임 ' . number_format($fares[0]) . '원';
         $lines[] = freight_region_label($via) . ' → ' . freight_region_label($dest) . ' 구간 운임 ' . number_format($fares[1]) . '원';
+        $rows  = [['name' => freight_region_label($origin) . ' → ' . freight_region_label($via), 'amount' => $fares[0]],
+                  ['name' => freight_region_label($via) . ' → ' . freight_region_label($dest), 'amount' => $fares[1]]];
         $total = $fares[0] + $fares[1];
         $why   = ['경유지가 다른 시·군이라 구간별 운임을 더해 계산합니다.'];
     }
@@ -383,6 +387,7 @@ function freight_quote(string $origin, string $dest, ?string $via, float $totalK
         'trucks' => freight_trucks_text($list),
         'by_len' => $pk['by_len'],
         'lines'  => $lines,
+        'rows'   => $rows,   // 운임 내역 줄(이름·금액) — 견적 화면 업체별 표시(12-09 시안)
         'why'    => $why,
         'source' => $source,
         'dest'   => $dest,
@@ -453,7 +458,7 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
         if ($from === null) { return ['status' => 'invalid']; }
         $q = freight_quote($from, $destKey, $via, $kg, $lenByOrigin[$group]);
         if ($q['status'] !== 'ok') { return $q + ['missing' => $missing]; }
-        $parts[] = ['group' => (string) $group, 'from' => $from, 'freight' => $q['total'], 'km' => $q['km'], 'trucks' => $q['trucks'], 'kg' => $kg];
+        $parts[] = ['group' => (string) $group, 'from' => $from, 'freight' => $q['total'], 'km' => $q['km'], 'trucks' => $q['trucks'], 'kg' => $kg, 'rows' => $q['rows']];
         $total  += $q['total'];
         $totalKg += $kg;
         $maxKm   = max($maxKm, (float) $q['km']);
@@ -589,6 +594,45 @@ function freight_cart_lines(\PDO $pdo, array $qtyById): ?array
 }
 
 /**
+ * 견적 화면 품목 줄의 작은 글(시안 FreightEstAfter 12-08): 상품 id → ['kg' => 단위중량(0 = 모름), 'len' => 길이 규칙 길이(m, 대상 아니면 0)]
+ * @param list<int> $ids
+ * @return array<int, array{kg:float, len:float}>
+ */
+function freight_item_infos(?\PDO $pdo, array $ids): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$pdo || !$ids) { return []; }
+    try {
+        $st = $pdo->prepare(
+            'SELECT p.id, p.name, p.spec, p.dim_l, c.name AS cat_name, mid.name AS mid_name
+             FROM products p
+             JOIN categories c        ON c.id   = p.category_id
+             LEFT JOIN categories mid ON mid.id = c.parent_id
+             WHERE p.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+        );
+        $st->execute($ids);
+        $out = [];
+        foreach ($st->fetchAll() as $p) {
+            $len = freight_line_length((string) $p['name'], (string) ($p['cat_name'] ?? ''), $p['mid_name'] ?? null, $p['dim_l'] ?? null);
+            $out[(int) $p['id']] = ['kg' => freight_unit_kg(parse_spec_field((string) $p['spec'])['weight']), 'len' => (float) $len['len_m']];
+        }
+        return $out;
+    } catch (\Throwable $e) {
+        error_log('[freight-item-infos] ' . $e->getMessage());
+        return [];
+    }
+}
+
+/** 품목 줄 작은 글: '단위중량 275kg' · '단위중량 45kg, 길이 6m' · '중량 정보 없음' */
+function freight_item_info_text(array $info): string
+{
+    $kg  = (float) ($info['kg'] ?? 0);
+    $len = (float) ($info['len'] ?? 0);
+    $t   = $kg > 0 ? '단위중량 ' . rtrim(rtrim(number_format($kg, 1), '0'), '.') . 'kg' : '중량 정보 없음';
+    return $len > 0 ? $t . ', 길이 ' . rtrim(rtrim(number_format($len, 1), '0'), '.') . 'm' : $t;
+}
+
+/**
  * 업체 출발지 목록(마스터님 12-09): 출처 코드 → 지역 키·화면 이름·업체명.
  * 출처 코드 = vendors.source_code, 비면 'vendor-<id>'(상품 external_source 와 같은 값 — S25).
  * 지역(출발지)이 운반비 지역 목록에 없으면 빼고(그 업체 상품은 예전 기준 경기 화성), 조회 실패면 빈 배열.
@@ -666,9 +710,12 @@ function freight_parts_view(array $parts, array $vendorOrigins): array
         $out[] = [
             'label'   => $v['label'] ?? freight_origin_label('', (string) $pt['from']),
             'vendor'  => $v['vendor'] ?? '',
+            'from'    => freight_region_label((string) $pt['from']),   // 경로 줄의 출발 지역 이름('경기 평택')
             'freight' => (int) $pt['freight'],
             'trucks'  => (string) $pt['trucks'],
             'km'      => $pt['km'],
+            'kg'      => (float) ($pt['kg'] ?? 0),
+            'rows'    => array_map(fn($r) => ['name' => (string) $r['name'], 'amount' => (int) $r['amount']], $pt['rows'] ?? []),
         ];
     }
     return $out;
