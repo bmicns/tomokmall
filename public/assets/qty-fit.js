@@ -15,7 +15,9 @@
     var cs = getComputedStyle(el);
     ctx2d = ctx2d || document.createElement('canvas').getContext('2d');
     ctx2d.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-    var room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+    // 칸 바깥 폭에서 테두리·안쪽 여백을 뺀 글자 자리(입력칸의 clientWidth 는 브라우저마다 여백 포함이 달라 쓰지 않음)
+    var room = el.getBoundingClientRect().width - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth)
+      - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
     return ctx2d.measureText(el.value).width > room;
   }
   function fit(el) {
@@ -27,6 +29,7 @@
       size -= 0.5;
       el.style.fontSize = size + 'px';
     }
+    el.dataset.qtyFit = size;                     // 확인용(화면에는 영향 없음)
   }
   function fitAll(root) {
     (root && root.querySelectorAll ? root : document).querySelectorAll(SEL).forEach(fit);
@@ -49,6 +52,7 @@
     requestAnimationFrame(function () { pending = false; fitAll(); });
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   window.addEventListener('resize', function () { fitAll(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitAll(); });   // 글꼴을 받은 뒤 다시 잰다
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { fitAll(); });
   else fitAll();
 })();

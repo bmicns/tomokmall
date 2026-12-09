@@ -2871,17 +2871,21 @@ function rag_clean_answer_format(string $text): string
  */
 function rag_natural_phrases(string $text): string
 {
-    // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(받침이 있으면 '이' — 가격이·금액이)
-    return (string) preg_replace_callback(
+    // 받침이 있으면 '이'(가격이·금액이), 없으면 '가'(자재비가·단가가)
+    $subj = static function (string $noun): string {
+        $code = mb_ord(mb_substr($noun, -1, 1, 'UTF-8'), 'UTF-8');
+        $jong = ($code >= 0xAC00 && $code <= 0xD7A3) && (($code - 0xAC00) % 28) !== 0;
+        return $noun . ($jong ? '이' : '가');
+    };
+    // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'
+    $text = (string) preg_replace_callback(
         '/(?:같은|동일한)\s*(예상\s*자재비|가격|금액|단가)(?:을|를)\s*(?:갖고|가지고)\s*있(습니다|어요|으며|고)/u',
-        static function (array $m): string {
-            $noun = $m[1];
-            $last = mb_substr($noun, -1, 1, 'UTF-8');
-            $code = mb_ord($last, 'UTF-8');
-            $jong = ($code >= 0xAC00 && $code <= 0xD7A3) && (($code - 0xAC00) % 28) !== 0;
-            $tail = ['습니다' => '동일합니다', '어요' => '같아요', '으며' => '동일하며', '고' => '동일하고'][$m[2]];
-            return $noun . ($jong ? '이 ' : '가 ') . $tail;
-        },
+        static fn(array $m): string => $subj($m[1]) . ' ' . ['습니다' => '동일합니다', '어요' => '같아요', '으며' => '동일하며', '고' => '동일하고'][$m[2]],
+        $text);
+    // '동일한 예상 자재비로 가장 경제적입니다' → '예상 자재비가 같아 가장 경제적입니다'
+    return (string) preg_replace_callback(
+        '/(?:같은|동일한)\s*(예상\s*자재비|가격|금액|단가)(?:으로|로)(?=\s)/u',
+        static fn(array $m): string => $subj($m[1]) . ' 같아',
         $text);
 }
 
@@ -2918,14 +2922,25 @@ function rag_quick_pick_tidy(string $text): string
     }
     $flush();
     // 권장 수량·필요 개수 문장은 표의 '권장 N개'가 보여 주므로 뺀다(마스터님 12-09 — '권장 수량은 총 20개입니다.')
-    $qty = '/권장\s*수량|(?:\d[\d,]*(?:\.\d+)?\s*(?:개|본|장|매|㎡|m²|m2|세트|EA)\s*(?:정도|가량)?\s*(?:가|이)?\s*(?:필요|사용|들어))/u';
+    $qty = '/권장\s*수량|수량[^.!?]*\d[\d,]*\s*(?:개|본|장|매|세트|EA)|(?:\d[\d,]*(?:\.\d+)?\s*(?:개|본|장|매|㎡|m²|m2|세트|EA)\s*(?:정도|가량)?\s*(?:가|이)?\s*(?:필요|사용|들어))/u';
     foreach ($keep as $k => $line) {
         if ($line === '') { continue; }
         $sents = preg_split('/(?<=[.!?])\s+/u', $line) ?: [$line];
         $keep[$k] = trim(implode(' ', array_filter($sents, static fn(string $x): bool => !preg_match($qty, $x))));
     }
-    $out = implode("\n", $keep);
-    $out = (string) preg_replace('/\s*(?:원하시는\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
+    // 문장만 남은 줄들은 한 문단으로 붙인다('…있습니다.\n\n사람만 다니는 …' → 한 문단, 마스터님 12-09)
+    $joined = [];
+    foreach ($keep as $line) {
+        if ($line === '') { continue; }
+        $last = count($joined) - 1;
+        if ($last >= 0 && preg_match('/[.!?]$/u', $joined[$last]) && preg_match('/[.!?]$/u', $line) && !preg_match('/^\s*(?:[-*•·]|\d+[.)])\s/u', $line)) {
+            $joined[$last] .= ' ' . $line;
+        } else {
+            $joined[] = $line;
+        }
+    }
+    $out = implode("\n", $joined);
+    $out = (string) preg_replace('/\s*(?:(?:원하시는|가장\s*적합한|마음에\s*드는)\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
     $out = trim((string) preg_replace("/\n{3,}/", "\n\n", $out));
     return $out !== '' ? $out : '조건에 맞는 제품을 찾았습니다.';
 }
