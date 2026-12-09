@@ -1061,6 +1061,9 @@ const RAG_FAIL_REASONS = [
     'no_key'       => 'OpenAI API 키 없음(설정 확인)',
     'no_answer'    => '답변 없이 끝남(도구 반복 한도 뒤 마지막 요청 실패)',
     'time_budget'  => '처리 시간 한도 도달(손님 화면 기다림 한도 전에 끊음)',
+    'client_cut'      => '화면이 답을 받지 못함(응답 끊김·서버 오류 화면 — 서버는 답을 만들었을 수 있음)',
+    'client_timeout'  => '화면 기다림 한도 초과(손님 화면이 먼저 끊음)',
+    'client_recovered'=> '응답이 끊겼지만 저장된 답을 다시 받아 보여 줌(실패 아님 — 끊김 기록)',
 ];
 
 /** 서버가 한 턴에 쓰는 시간 한도(초) — 화면 기다림 한도(AI 상담 85초·빠른 상담 95초)보다 짧게 두어 화면이 먼저 끊기지 않게 한다 */
@@ -1193,7 +1196,7 @@ const RAG_QUICK_PICK_SWAP = [
     '- 고객이 자재를 말하면 되묻지 말고 search_products 로 찾고, 같은 응답에서 조건에 가장 알맞은 1개를 add_to_cart 로 바로 담는다. quantity = 고객이 말한 개수, 설치 길이·면적만 말했으면 권장 수량 suggested_qty, 수량·길이·면적이 하나도 없으면 0(수량 미정 — 답 끝에서 필요한 수량을 묻는다). 담기 전에 묻지 않는다.'
         => '- 고객이 자재를 말하면 되묻지 말고 search_products 로 찾는다. 찾은 제품은 답 아래 추천 제품 표로 보이고, 고객이 표에서 골라 [담기]로 견적 목록에 직접 담는다. add_to_cart 는 고객이 \'이걸로 담아 줘\'·\'○○ 넣어 줘\'처럼 특정 제품을 담아 달라고 말했을 때만 호출한다(quantity = 고객이 말한 개수, 설치 길이·면적만 말했으면 suggested_qty, 없으면 0). 고객이 담아 달라고 하기 전에는 add_to_cart 를 호출하지 않는다.',
     '- 담은 뒤 첫 줄: 무엇을 왜 골랐는지 한 줄(\'차량이 다니는 주차장 배수로라 중하중 300×1000 규격을 담았습니다.\'), 이어서 줄 기준(run_basis)과 수량 근거 한 줄(\'한 줄 20m 기준: 20m ÷ 1m = 20개\'·\'10m×2줄: 한 줄 10개 × 2줄 = 20개\'). 일반 규격으로 골랐으면 \'우선 가장 일반적인 규격으로 담아 드렸습니다.\''
-        => '- 추천 답 첫 줄: 조건에 가장 알맞은 제품과 그 근거 한 줄(\'차량이 다니는 주차장 배수로라 중하중 300×1000 규격을 추천합니다.\'), 이어서 줄 기준(run_basis)과 권장 수량 근거 한 줄(\'한 줄 20m 기준: 20m ÷ 1m = 20개\'·\'10m×2줄: 한 줄 10개 × 2줄 = 20개\'). 담지 않았으므로 \'담았습니다\'라고 쓰지 않는다. 일반 규격으로 골랐으면 \'가장 일반적인 규격을 먼저 보여 드립니다.\' 답 글은 이 두 줄로 끝낸다 — 표에 있는 제품을 하나씩 나열(- 제품명: 설명)하거나 장단점·경제성을 비교하지 않고(추천 제품 표가 보여 줌), \'원하시는 제품을 선택해 주세요\'·\'선택이 필요하시면 알려 주세요\' 같은 끝맺음 말도 쓰지 않는다. 예(보도블록 500㎡, 보행자): \'사람만 다니는 공원 보도라 두께 60mm 인터로킹i2형블럭을 추천합니다.\' 다음 줄 \'면적 500㎡ 기준으로 500㎡(블록 약 25,380장)가 필요합니다.\' — 이 두 줄 외에 제품 이름·치수를 더 나열하지 않는다.',
+        => '- 추천 답은 한두 문장: 조건에 가장 알맞은 제품과 그 근거(\'차량이 다니는 주차장 배수로라 중하중 300×1000 규격을 추천합니다.\'). 권장 수량·필요 개수·면적 계산·줄 기준(run_basis)은 글에 쓰지 않는다(추천 제품 표의 \'권장 N개\'와 수량 안내가 보여 줌). 담지 않았으므로 \'담았습니다\'라고 쓰지 않는다. 일반 규격으로 골랐으면 \'가장 일반적인 규격을 먼저 보여 드립니다.\' 표에 있는 제품을 하나씩 나열(- 제품명: 설명)하거나 장단점·경제성을 비교하지 않고, \'원하시는 제품을 선택해 주세요\'·\'선택이 필요하시면 알려 주세요\' 같은 끝맺음 말도 쓰지 않는다. 예(보도블록 500㎡, 보행자): \'사람만 다니는 공원 보도라 두께 60mm 인터로킹i2형블럭을 추천합니다.\'',
     '- 안전에 꼭 필요한 조건(그레이팅·블록의 차량 통행 여부 등 필수 항목)이 말에 없을 때: 고객이 품명과 규격을 직접 말했으면 그 상품을 먼저 담고(수량 모르면 0) 그 조건 하나만 한 줄로 묻는다 — 답을 듣고 맞지 않으면 update_cart 로 빼고 맞는 제품을 담는다. 품명만 말했으면 담기 전에 그 하나만 한 줄로 묻는다. 차량·하중·두께·공공도로 규칙은 위 규칙 그대로 지킨다.'
         => '- 안전에 꼭 필요한 조건(그레이팅·블록의 차량 통행 여부 등 필수 항목)이 말에 없을 때: 고객이 품명과 규격을 직접 말했으면 그 상품을 찾아 보여 주고 그 조건 하나만 한 줄로 묻는다 — 답을 듣고 맞지 않으면 맞는 제품으로 다시 찾아 보여 준다. 품명만 말했으면 검색 전에 그 하나만 한 줄로 묻는다. 차량·하중·두께·공공도로 규칙은 위 규칙 그대로 지킨다.',
     '- 배송 지역(시·도)을 고객이 말하면 add_to_cart·get_cart 의 region 에 넣는다. 아직 모르면 마지막 줄에 \'현재는 상품 금액만 먼저 계산했습니다. 정확한 견적을 위해 수량 확인과 현장 지역(시·도)을 알려 주시면 운반비까지 계산해 드립니다.\' 한 줄.'
@@ -1210,7 +1213,7 @@ const RAG_NO_REGION_ASK_SWAP = [
 function rag_quick_pick_format(string $system): string
 {
     return (string) preg_replace('/  ② 제품마다 한 줄씩[^\n]*\n  ③ 마지막 문단[^\n]*\n/u',
-                "  ② (빠른 견적 창) 제품을 하나씩 나열하지 않는다 — 추천 제품 표가 보여 준다. 조건에 가장 알맞은 1개와 제품 쪽 근거 한 줄, 권장 수량 한 줄로 끝낸다. '원하시는 제품을 선택해 주세요'는 쓰지 않는다.\n", $system, 1);
+                "  ② (빠른 견적 창) 제품을 하나씩 나열하지 않는다 — 추천 제품 표가 보여 준다. 조건에 가장 알맞은 1개와 제품 쪽 근거 한 줄로 끝낸다(권장 수량은 표에 보이므로 글에 쓰지 않음). '원하시는 제품을 선택해 주세요'는 쓰지 않는다.\n", $system, 1);
 }
 
 /**
@@ -2720,7 +2723,7 @@ function rag_tie_note(string $text, array $addedIds, array $turnCards, array $re
         if (isset($tied[$id])) {
             $others = array_values(array_unique(array_diff_key($tied, [$id => true])));
             $others = array_values(array_diff($others, [$tied[$id]])) ?: $others;   // 같은 이름(색상만 다름)이면 이름 그대로
-            return "\n\n참고: 같은 예상 자재비의 " . implode(', ', $others) . '도 있습니다. 바꾸시려면 말씀해 주세요.';
+            return "\n\n참고: 예상 자재비가 동일한 " . implode(', ', $others) . '도 있습니다. 바꾸시려면 말씀해 주세요.';
         }
     }
     return '';
@@ -2864,6 +2867,34 @@ function rag_clean_answer_format(string $text): string
 }
 
 /**
+ * 어색한 번역투 표현을 쇼핑몰에서 쓰는 말로(순수 함수, 마스터님 12-09 — '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'). 두 상담 공통
+ */
+function rag_natural_phrases(string $text): string
+{
+    // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(받침이 있으면 '이' — 가격이·금액이)
+    return (string) preg_replace_callback(
+        '/(?:같은|동일한)\s*(예상\s*자재비|가격|금액|단가)(?:을|를)\s*(?:갖고|가지고)\s*있(습니다|어요|으며|고)/u',
+        static function (array $m): string {
+            $noun = $m[1];
+            $last = mb_substr($noun, -1, 1, 'UTF-8');
+            $code = mb_ord($last, 'UTF-8');
+            $jong = ($code >= 0xAC00 && $code <= 0xD7A3) && (($code - 0xAC00) % 28) !== 0;
+            $tail = ['습니다' => '동일합니다', '어요' => '같아요', '으며' => '동일하며', '고' => '동일하고'][$m[2]];
+            return $noun . ($jong ? '이 ' : '가 ') . $tail;
+        },
+        $text);
+}
+
+/**
+ * 제품 추천이 약한 턴인지(순수 함수, 12-09): 제품 검색을 했는데 표가 비었거나, 맞는 규격이 없어 유사 제품 표·대체품 표를 보였을 때.
+ * 화면은 이 때 답 아래에 카카오톡 채널 1:1 상담 안내를 띄운다(로그인 계정만 — 비회원은 안내 스크립트가 없음, A3).
+ */
+function rag_weak_match(bool $searched, int $cards, int $similars, int $substitutes): bool
+{
+    return $searched && ($cards === 0 || $similars > 0 || $substitutes > 0);
+}
+
+/**
  * 빠른 상담 추천 표(12-09)가 보이는 답 글 다듬기(순수 함수): 표가 제품을 보여 주므로 글의 제품 나열 줄('- 제품명: …'·'1. …')과
  * 마침표 없이 2줄 넘게 이어진 조각 줄('500㎡ 기준 블록 약 25,380장 필요' 반복), '원하시는 제품을 선택해 주세요' 같은 끝맺음을 뺀다.
  * 다 빠지면 '조건에 맞는 제품을 찾았습니다.' 한 줄.
@@ -2886,6 +2917,13 @@ function rag_quick_pick_tidy(string $text): string
         $keep[] = $t;
     }
     $flush();
+    // 권장 수량·필요 개수 문장은 표의 '권장 N개'가 보여 주므로 뺀다(마스터님 12-09 — '권장 수량은 총 20개입니다.')
+    $qty = '/권장\s*수량|(?:\d[\d,]*(?:\.\d+)?\s*(?:개|본|장|매|㎡|m²|m2|세트|EA)\s*(?:정도|가량)?\s*(?:가|이)?\s*(?:필요|사용|들어))/u';
+    foreach ($keep as $k => $line) {
+        if ($line === '') { continue; }
+        $sents = preg_split('/(?<=[.!?])\s+/u', $line) ?: [$line];
+        $keep[$k] = trim(implode(' ', array_filter($sents, static fn(string $x): bool => !preg_match($qty, $x))));
+    }
     $out = implode("\n", $keep);
     $out = (string) preg_replace('/\s*(?:원하시는\s*제품을\s*선택해\s*주세요|선택이\s*필요하시(?:면|다면)\s*(?:알려|말씀해)\s*주세요)[.!]?/u', '', $out);
     $out = trim((string) preg_replace("/\n{3,}/", "\n\n", $out));
@@ -3286,6 +3324,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     // 두 상담 같은 단위 규칙(사용자 결정 11-26, A14): 길이·설치 길이만 m, 폭·높이·두께 등은 mm('폭 0.3m' → '폭 300mm'), 예시 붙은 질문의 '(mm)' 표시 빼기
     if (function_exists('quick_reply_units')) { $responseText = quick_reply_units($responseText); }
     if ($style === 'quick') { $responseText = quick_reply_tidy($responseText); }
+    $responseText = rag_natural_phrases($responseText);   // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(12-09)
     if (ai_quick_pick_table_enabled()) { $responseText = rag_strip_region_ask($responseText); }
     if ($style === 'quick' && ai_quick_pick_table_enabled() && in_array('product_cards', array_column($events, 'type'), true)) { $responseText = rag_quick_pick_tidy($responseText); }   // 추천 표가 보이면 글의 제품 나열 빼기(12-09)   // 답 글의 배송 지역·운임 묻기 빼기(마스터님 12-09, 두 상담)   // '견적서는 화면에 이미 표시되고 있으며' 같은 화면 안내 말 빼기(운영 시험 11-24)
     if ($turnCards && !array_filter($turnCards, static fn($c) => (int) ($c['price_member'] ?? $c['price_b2c'] ?? 0) > 0)) {
@@ -3298,6 +3337,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     // 확인된 자료(프롬프트·도구 결과·고객 발화)에 없는 KS 번호 → 답 끝에 확인 필요 안내(본문은 고치지 않음)
     $ks = rag_guard_unverified_ks($responseText, $known);
     $responseText = $ks['text'];
+    // 제품을 제대로 찾지 못한 턴(검색했는데 표가 없음·맞는 규격 없어 유사 제품·찾은 품목이 없어 대체품) → 답 아래 카카오톡 1:1 상담 안내(마스터님 12-09, 로그인 계정만 화면에 보임 — A3)
+    if (rag_weak_match(in_array('search_products', array_column($toolLog, 'name'), true), count($turnCards), count($similars), count($substitutes))) {
+        $events[] = ['type' => 'weak_match'];
+    }
 
     return ['ok' => true, 'text' => $responseText, 'events' => $events, 'category' => $categoryKey, 'tools' => $toolLog, 'unverified_ks' => $ks['unknown']];
 }

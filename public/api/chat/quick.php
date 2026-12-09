@@ -197,7 +197,7 @@ function quick_chat_load(string $sid, int $uid): ?array
         }
         if ($role !== 'assistant') { continue; }
         $ev = array_values(array_filter($turnEvents[$i] ?? [], static fn($e) =>
-            in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'estimate_moved', 'compare_quote', 'compare_vat_ask'], true)));
+            in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'], true)));
         foreach ($ev as $e) { if (($e['type'] ?? '') === 'quote_draft') { $lastQuote = $e; } }
         if (trim($text) === '' && !$ev) { continue; }
         $msgs[] = ['role' => 'ai', 'text' => $text, 'events' => $ev];
@@ -595,7 +595,7 @@ rag_log_chat($sid, $userMsg, (string) ($result['text'] ?? ''), $result['events']
 
 // 창에 쓰는 이벤트만(견적 표·추천 제품 이름). 담기는 창 안 목록이라 사이트 견적서 갱신(cart_update)은 보내지 않음
 $events = array_values(array_filter($result['events'] ?? [], static fn($e) =>
-    in_array($e['type'] ?? '', ['quote_draft', 'product_cards'], true)));
+    in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'weak_match'], true)));
 try {
     $events = quick_chat_quote_media($events);
 } catch (Throwable $e) {

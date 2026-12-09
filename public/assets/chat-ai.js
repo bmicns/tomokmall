@@ -379,6 +379,10 @@ function processEvent(event, content) {
         renderConsultCta(content);
       }
       break;
+    case 'weak_match':
+      // 제품을 제대로 찾지 못한 답(검색 결과 없음·유사 제품·대체품) 아래 카카오톡 1:1 상담 안내(12-09, 로그인 계정만)
+      if (typeof renderConsultCta === 'function' && content && !content.querySelector('.consult-cta')) renderConsultCta(content);
+      break;
     case 'cart_update':
       refreshEstPanel();
       break;
@@ -508,6 +512,7 @@ async function send() {
   const stopWaiting = () => { clearInterval(waitTimer); cursor.remove(); };
   bubble.appendChild(cursor);
 
+  const askStarted = Date.now();
   try {
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 85000);
@@ -546,6 +551,12 @@ async function send() {
   } catch (err) {
     stopWaiting();
     // 기다림 한도(85초)·연결 끊김·서버 오류 모두 같은 고객 문구 — 원인은 서버 로그 파일에 남김
+    // 화면에서 생긴 실패도 기록(마스터님 12-09 'AI 실패는 항상 기록' — 서버가 답을 만들었어도 화면이 못 받은 경우)
+    try {
+      fetch('/api/chat/fail-log.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ where: 'consult', sid: window.SID, msg: String(msg || '').slice(0, 200), code: err && err.name === 'AbortError' ? 'client_timeout' : 'client_cut',
+          http: (String(err && err.message || '').match(/HTTP (\d+)/) || [])[1] || 0, ms: Date.now() - askStarted, detail: String(err && err.message || '').slice(0, 100) }) }).catch(() => {});
+    } catch (e) {}
     bubble.textContent = aiFailText();
     consultCtaForText(bubble.textContent, content);
   }
