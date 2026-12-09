@@ -11,7 +11,7 @@ declare(strict_types=1);
  * 서버 검증:
  *   - action whitelist
  *   - product_id: 양의 정수 + DB 존재 + is_active = 1
- *   - quantity: 1~999 (update 는 0 허용 — 삭제 처리)
+ *   - quantity: 1~99999 (update 는 0 허용 — 삭제 처리)
  *
  * 오류 응답: 검증 실패(action·product_id·수량·상품 없음)도 HTTP 200 + {"ok":false,"error":…}
  *           (닷홈 Apache 가 4xx 본문을 HTML 오류 페이지로 바꿔 JSON 문구가 사라짐 — quote.php 와 같은 방식)
@@ -79,8 +79,8 @@ if ($productId <= 0) {
 }
 
 $minQty = ($action === 'update') ? 0 : 1;
-if ($quantity < $minQty || $quantity > 999) {
-    echo json_encode(['ok' => false, 'error' => "수량은 {$minQty}~999 범위여야 합니다."]);
+if ($quantity < $minQty || $quantity > 99999) {
+    echo json_encode(['ok' => false, 'error' => "수량은 {$minQty}~99,999 범위여야 합니다."]);
     exit;
 }
 
@@ -101,8 +101,8 @@ if (!$stmt->fetch()) {
 }
 
 if ($action === 'add') {
-    if (($cart[$productId] ?? 0) + $quantity > 999) {   // 이미 담긴 수량과 합쳐도 999 이하
-        echo json_encode(['ok' => false, 'error' => '수량은 1~999 범위여야 합니다.']);
+    if (($cart[$productId] ?? 0) + $quantity > 99999) {   // 이미 담긴 수량과 합쳐도 999 이하
+        echo json_encode(['ok' => false, 'error' => '수량은 1~99999 범위여야 합니다.']);
         exit;
     }
     $cart[$productId] = ($cart[$productId] ?? 0) + $quantity;

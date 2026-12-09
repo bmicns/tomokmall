@@ -208,6 +208,7 @@ function render_header(string $title, string $mode = 'normal'): void
     <link rel="stylesheet" href="<?= e($assetV('/assets/corp-home.css')) ?>">
     <?php endif; ?>
     <script src="<?= e($assetV('/assets/search-suggest.js')) ?>" defer></script>
+    <script src="<?= e($assetV('/assets/qty-fit.js')) ?>" defer></script>
     <script>
     // 깨진/누락 이미지 → 브라우저 기본 깨진아이콘 대신 중립 플레이스홀더로 대체
     window.addEventListener('error', function (e) {

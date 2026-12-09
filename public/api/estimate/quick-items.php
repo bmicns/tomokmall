@@ -75,8 +75,8 @@ if ($action === 'clear') {
         unset($items[$productId]);
         $_SESSION['quick_items'] = $items;
     } else {
-        if ($quantity < 1 || $quantity > 999) {
-            echo json_encode(['ok' => false, 'error' => 'quantity는 1~999 범위여야 합니다.']);
+        if ($quantity < 1 || $quantity > 99999) {
+            echo json_encode(['ok' => false, 'error' => 'quantity는 1~99,999 범위여야 합니다.']);
             exit;
         }
 

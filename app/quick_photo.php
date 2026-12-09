@@ -110,7 +110,7 @@ function quick_photo_items_text(string $json): array
 
 /**
  * 사진 품목 → 같은 상품 찾기(품명+규격, app/quick_match.php). 읽기 애매한 줄·규격 없는 줄·못 찾은 줄은 '확인 필요'로.
- * 수량: 사진 수량(소수는 올림, 999 까지), 없으면 0(미정). 가격은 보지 않는다(사진 속 단가 안 씀).
+ * 수량: 사진 수량(소수는 올림, 99999 까지), 없으면 0(미정). 가격은 보지 않는다(사진 속 단가 안 씀).
  * @param callable(string,string):?array $find 품명·규격 → 상품 행(id·name·spec) — 시험에서는 바꿔 넣는다
  * @return array{add:array<int,int>, missing:list<string>}  add = 상품 id => 수량
  */
@@ -121,9 +121,9 @@ function quick_photo_match(array $items, callable $find): array
     foreach ($items as $it) {
         $row = $it['unclear'] ? null : $find($it['name'], $it['spec']);
         if (!$row) { $missing[] = quick_photo_item_line($it); continue; }
-        $qty = $it['qty'] !== null ? min(999, (int) ceil($it['qty'])) : 0;
+        $qty = $it['qty'] !== null ? min(99999, (int) ceil($it['qty'])) : 0;
         $id  = (int) $row['id'];
-        $add[$id] = isset($add[$id]) ? min(999, $add[$id] + $qty) : $qty;
+        $add[$id] = isset($add[$id]) ? min(99999, $add[$id] + $qty) : $qty;
     }
     return ['add' => $add, 'missing' => $missing];
 }

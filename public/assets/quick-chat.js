@@ -24,6 +24,7 @@
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
   const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
+  const QTY_MAX = 99999;   // 견적 목록·장바구니·견적 요청 수량 상한(api/cart.php 와 같게)
 
   const $ = id => document.getElementById(id);
   const fab = $('qc-fab');
@@ -64,8 +65,8 @@
     ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
     : { type: e.type, url: e.url };
   const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, error: m.error || undefined,
-    events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask'].includes(e.type) || (PICK && e.type === 'product_cards'))
-      .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : e) }));
+    events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'].includes(e.type) || (PICK && e.type === 'product_cards'))
+      .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : (e.type === 'weak_match' ? { type: e.type } : e)) }));
   function save() {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ sid: state.sid, open: state.open, tab: state.tab, msgs: slim(state.msgs),
@@ -82,7 +83,18 @@
 
   async function post(payload, opts) {
     const r = await fetch(API, Object.assign({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, opts || {}));
-    return r.json();
+    try { return await r.json(); } catch (e) {   // 호스팅 오류 화면·끊긴 응답 — 실패 기록용으로 HTTP 코드를 붙임(12-09)
+      const err = new Error('응답 읽기 실패'); err.http = r.status; throw err;
+    }
+  }
+
+  // 화면에서 생긴 실패(응답 끊김·기다림 한도)를 서버 기록(app/logs/ai-fail.log)에 남김 — 마스터님 12-09 'AI 실패는 항상 기록'. 고객 화면에는 영향 없음
+  function logFail(code, msg, startedAt, err) {
+    try {
+      fetch('/api/chat/fail-log.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ where: 'quick', sid: state.sid, msg: String(msg || '').slice(0, 200), code, http: (err && err.http) || 0,
+          ms: Date.now() - startedAt, detail: err ? String(err.name === 'AbortError' ? '기다림 한도' : (err.message || '')).slice(0, 100) : '' }) }).catch(() => {});
+    } catch (e) {}
   }
 
   function toast(text) {
@@ -176,7 +188,8 @@
       if (picks && (picks.products || []).length) row.querySelector('.qc-a-body').appendChild(pickTable(picks.products));
       if (vask && m === state.msgs[state.msgs.length - 1] && !busy) vatChips(row, vask);
       // '하단의 카카오톡 채널 1:1 상담' 안내가 있는 답 아래 카카오톡 안내(consult-request.js — 로그인한 계정에만 로드, 2026-11-30)
-      if (typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {   // 답을 받지 못한 안내(오류)에도 — 로그인 계정 끝말이 카카오톡 안내(11-30)
+      if (typeof renderConsultCta === 'function' && (consultCtaNeeded(m.text) || (m.events || []).some(e => e.type === 'weak_match'))) {   // 제품을 잘 못 찾은 답(weak_match)에도(12-09)
+          // 답을 받지 못한 안내(오류)에도 — 로그인 계정 끝말이 카카오톡 안내(11-30)
         renderConsultCta(row.querySelector('.qc-a-body'), { compact: true });
       }
       const moved = (m.events || []).find(e => e.type === 'estimate_moved');
@@ -204,7 +217,7 @@
       const blocked = state === 'stopped' || state === 'changed';
       const unit = p.unit || '개';
       const need = Math.floor(Number(p.suggested_qty) || 0);
-      const sq = need > 999 ? 0 : need;   // 목록 수량은 999까지 — 넘으면 수량 미정(0)으로 담고 목록에서 정함(권장 수량은 그대로 보임)
+      const sq = Math.min(QTY_MAX, need);   // 권장 수량 그대로 담기(목록 수량 상한까지 — 12-09 마스터님: 0개로 담기던 문제)
       const tip = need > 0 && typeof qtyTipRows === 'function' && p.qty_basis ? qtyTipRows(p.qty_basis) : null;
       const rec = tip ? qtyTipRec(tip) : (need > 0 ? num(need) + unit : '');
       const spec = String(p.spec_label || p.spec || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');
@@ -320,6 +333,7 @@
       // 호스팅 쪽에서 응답이 중간에 끊겨도(서버는 답을 만들어 대화에 저장함 — 12-09 운영 '공원 보도블록 500㎡') 저장된 답을 다시 받아 봄
       const saved = e.name !== 'AbortError' && payload.action === 'ask' ? await recoverReply(payload.msg, startedAt + timeoutMs) : null;
       reply = saved || { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
+      logFail(saved ? 'client_recovered' : (e.name === 'AbortError' ? 'client_timeout' : 'client_cut'), payload.msg || '[' + payload.action + ']', startedAt, e);
       if (saved) refreshList();
     }
     clearInterval(waitTimer);
@@ -424,7 +438,7 @@
             <div class="qc-stepper" role="group" aria-label="${esc(it.name)} 수량">
               <button type="button" class="qc-step" data-act="minus" data-key="minus-${pid}" aria-label="수량 줄이기"${qty <= 0 ? ' disabled' : ''}>−</button>
               <span class="qc-qty" aria-live="polite">${num(qty)}${esc(unitOf(it))}</span>
-              <button type="button" class="qc-step" data-act="plus" data-key="plus-${pid}" aria-label="수량 늘리기"${qty >= 999 ? ' disabled' : ''}>+</button>
+              <button type="button" class="qc-step" data-act="plus" data-key="plus-${pid}" aria-label="수량 늘리기"${qty >= QTY_MAX ? ' disabled' : ''}>+</button>
             </div>
             <span class="qc-sub${s.muted ? ' is-muted' : ''}">${s.text}</span>
           </div>
@@ -467,7 +481,7 @@
   function bumpQty(pid, delta) {
     const it = quote && (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
     if (!it) return;
-    const qty = Math.max(0, Math.min(999, (parseInt(it.quantity, 10) || 0) + delta));
+    const qty = Math.max(0, Math.min(QTY_MAX, (parseInt(it.quantity, 10) || 0) + delta));
     if (qty === (parseInt(it.quantity, 10) || 0)) return;
     it.quantity = qty;
     it.subtotal = (parseInt(it.unit_price, 10) || 0) * qty;

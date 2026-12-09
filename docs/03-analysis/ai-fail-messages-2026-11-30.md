@@ -15,3 +15,7 @@
 
 ## 운영 반영
 main `92aca07`, 원격 관리 `G261130-69WXU`(op 2725). 이번 시간 초과의 실제 원인은 예전 기록이 없어 확인 못 함.
+
+## 화면 쪽 실패도 기록 (2026-12-09, 마스터님 "AI 실패 사항은 항상 기록")
+서버 실패(rag_fail)뿐 아니라 화면이 답을 받지 못한 경우도 같은 로그 파일에 남긴다 — 화면이 `/api/chat/fail-log.php` 로 알림(type `client_error`, code `client_cut`·`client_timeout`·`client_recovered`, http 상태·걸린 시간). 두 상담 공통. 고객 문구는 그대로.
+
