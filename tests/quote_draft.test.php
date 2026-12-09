@@ -122,7 +122,7 @@ $d = json_decode(tool_update_cart(['product_id' => $b, 'quantity' => 0], 'test')
 ok('빼기(0) → 1개 남음', !empty($d['removed']) && count(sse_quote($d)['items']) === 1 && !isset(cart_session_read()[$b]));
 $d = json_decode(tool_update_cart(['product_id' => $b, 'quantity' => 1], 'test'), true);
 ok('담기지 않은 상품은 바꾸지 않음', isset($d['error']) && !isset(cart_session_read()[$b]));
-$d = json_decode(tool_update_cart(['product_id' => $a, 'quantity' => 1000], 'test'), true);
+$d = json_decode(tool_update_cart(['product_id' => $a, 'quantity' => 100000], 'test'), true);
 ok('수량 범위 밖 거부', isset($d['error']) && cart_session_read()[$a] === 3);
 
 echo "[중량 없는 품목]\n";

@@ -388,12 +388,12 @@ render_header($p['name']);
             $unitKg = freight_unit_kg((string) ($sp['weight'] ?? '')); // '2,640kg' 천단위 쉼표 허용
             $frUnit = $sp['unit'] ?: '개';
             ?>
-            <!-- 견적 수량: '견적에 넣기'로 담을 수량. 운반비 계산기 수량(frQty)과 양방향 동기화. 범위는 장바구니 API와 같은 1~999 -->
+            <!-- 견적 수량: '견적에 넣기'로 담을 수량. 운반비 계산기 수량(frQty)과 양방향 동기화. 범위는 장바구니 API와 같은 1~99999 -->
             <div class="pd-qty-row">
                 <span class="pd-qty-label" id="pdQtyLabel">견적 수량</span>
                 <div class="pd-qty-stepper" role="group" aria-labelledby="pdQtyLabel">
                     <button type="button" class="pd-qty-btn" id="pdQtyMinus" aria-label="견적 수량 줄이기" disabled>&minus;</button>
-                    <input type="number" class="pd-qty-input" id="pdQty" value="1" min="1" max="999" step="1" inputmode="numeric" aria-label="견적 수량">
+                    <input type="number" class="pd-qty-input" id="pdQty" value="1" min="1" max="99999" step="1" inputmode="numeric" aria-label="견적 수량">
                     <button type="button" class="pd-qty-btn" id="pdQtyPlus" aria-label="견적 수량 늘리기">+</button>
                 </div>
                 <?php if ($sp['unit']): ?><span class="pd-qty-unit"><?= e($sp['unit']) ?></span><?php endif; ?>
@@ -460,7 +460,7 @@ render_header($p['name']);
             <?php $frOrigin = freight_product_origin($p['external_source'] ?? null, freight_vendor_origins(db())); ?>
             <div class="pd-freight" data-pid="<?= (int) $p['id'] ?>" data-unitkg="<?= $unitKg ?>">
                 <div class="pd-freight-title pf-t"><svg class="pf-tic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18H9"></path><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path><circle cx="17" cy="18" r="2"></circle><circle cx="7" cy="18" r="2"></circle></svg>물량·운반비 계산기</div>
-                <div class="pf-in"><label for="frQty">수량</label><input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()"><span class="pf-u"><?= e($frUnit) ?></span></div>
+                <div class="pf-in"><label for="frQty">수량</label><input type="number" id="frQty" min="1" max="99999" value="1" oninput="updateFreightWeight()"><span class="pf-u"><?= e($frUnit) ?></span></div>
                 <div class="pf-from"><span class="pf-lb">출발지</span><span class="pf-from-v" id="frFrom"><?= e($frOrigin['label']) ?></span></div>
                 <div class="pf-dest"><span class="pf-lb">도착지</span><span id="frDestBox" style="display:contents"></span></div>
                 <label class="pf-via"><input type="checkbox" id="frViaOn">경유지 추가</label>
@@ -687,11 +687,11 @@ function setGallery(url, el) {
     document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
     el.classList.add('active');
 }
-// 견적 수량(pdQty) ↔ 운반비 계산기 수량(frQty) 양방향 동기화. 범위 1~999(장바구니 API 범위)
+// 견적 수량(pdQty) ↔ 운반비 계산기 수량(frQty) 양방향 동기화. 범위 1~99999(장바구니 API 범위)
 // - 루프 방지: 값은 .value 대입으로만 바꾸고(프로그램 대입은 input/change 이벤트를 발생시키지 않음) dispatchEvent 하지 않음
-// - 커서 튐 방지: 입력 중(input)에는 상대 칸만 갱신하고, 입력 중인 칸은 확정(change·blur) 때 보정. 999 초과만 즉시 999로
+// - 커서 튐 방지: 입력 중(input)에는 상대 칸만 갱신하고, 입력 중인 칸은 확정(change·blur) 때 보정. 99999 초과만 즉시 99999로
 // - 보정: 빈 값·0·음수·숫자 아님 → 1 (기존 견적 수량 정책)
-const PD_QTY_MIN = 1, PD_QTY_MAX = 999;
+const PD_QTY_MIN = 1, PD_QTY_MAX = 99999;
 function pdQtyClamp(raw) {
     const n = parseInt(raw, 10);
     return isNaN(n) ? PD_QTY_MIN : Math.min(PD_QTY_MAX, Math.max(PD_QTY_MIN, n));
@@ -738,7 +738,7 @@ function pdQtyValue() {
     input.addEventListener('input', function () { if (live(input, fr)) recalc(); });
     input.addEventListener('change', function () { setAll(pdQtyClamp(input.value)); });
     if (fr) {
-        // 계산기 칸의 총중량 갱신은 oninput="updateFreightWeight()"가 먼저 처리. 999 초과로 값이 바뀐 경우만 다시 갱신
+        // 계산기 칸의 총중량 갱신은 oninput="updateFreightWeight()"가 먼저 처리. 99999 초과로 값이 바뀐 경우만 다시 갱신
         fr.addEventListener('input', function () {
             const before = fr.value;
             if (live(fr, input) && fr.value !== before) recalc();

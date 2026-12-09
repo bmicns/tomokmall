@@ -11,7 +11,7 @@
 
   var PROD_PER_PAGE = 10, FAV_PER_PAGE = 10, CART_PER_PAGE = 5;
   var HISTORY_FIRST = 2, HISTORY_STEP = 5;
-  var QTY_MAX = 999; // api/estimate/quick-items.php 수량 상한과 동일
+  var QTY_MAX = 99999; // api/estimate/quick-items.php 수량 상한과 동일
 
   var byParent = DATA.byParent || {};
   var regulars = Array.isArray(DATA.regulars) ? DATA.regulars : [];
@@ -282,7 +282,7 @@
   });
 
   function qtyCell(pid, qty, label) {
-    return '<input class="ch-qty" type="text" inputmode="numeric" maxlength="4" value="' + qty + '" data-qty="' + pid + '" aria-label="' + esc(label) + ' 수량">';
+    return '<input class="ch-qty" type="text" inputmode="numeric" maxlength="5" value="' + qty + '" data-qty="' + pid + '" aria-label="' + esc(label) + ' 수량">';
   }
   function addCell(pid, label) {
     return '<button type="button" class="ch-btn-add" data-add="' + pid + '" aria-label="' + esc(label) + ' 담기">+ 담기</button>';
@@ -410,7 +410,7 @@
       return '<tr data-cart-row="' + it.product_id + '">' +
         '<td class="t-left"><div class="ch-cart-item">' + thumbHtml(it.image_url) +
           '<div><div class="ch-name" title="' + esc(it.name) + '">' + esc(it.name) + '</div><div class="ch-spec" title="' + esc(size) + '">' + esc(size || '-') + '</div></div></div></td>' +
-        '<td><input class="ch-qty" type="text" inputmode="numeric" maxlength="4" value="' + it.quantity + '" data-cart-qty="' + it.product_id + '" data-prev="' + it.quantity + '" aria-label="' + esc(label) + ' 수량"></td>' +
+        '<td><input class="ch-qty" type="text" inputmode="numeric" maxlength="5" value="' + it.quantity + '" data-cart-qty="' + it.product_id + '" data-prev="' + it.quantity + '" aria-label="' + esc(label) + ' 수량"></td>' +
         '<td class="ch-amt">' + (it.unit_price > 0 ? esc(won(it.subtotal)) + '원' : '문의') + '</td>' +
         '<td><button type="button" class="ch-btn-del" data-del="' + it.product_id + '" aria-label="' + esc(label) + ' 삭제">' + ICON_X + '</button></td>' +
       '</tr>';
@@ -433,11 +433,11 @@
     }
   }
 
-  // 숫자만 입력(최대 4자리)
+  // 숫자만 입력(최대 5자리 — 수량 한도 99,999, 12-09)
   document.querySelector('.ch').addEventListener('input', function (e) {
     var t = e.target;
     if (t.classList && t.classList.contains('ch-qty')) {
-      var v = t.value.replace(/[^0-9]/g, '').slice(0, 4);
+      var v = t.value.replace(/[^0-9]/g, '').slice(0, 5);
       if (v !== t.value) t.value = v;
     }
   });

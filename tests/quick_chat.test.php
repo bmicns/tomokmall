@@ -128,8 +128,8 @@ $pok('사진 품목 전부 찾아 담기: 사진 수량(소수 올림) · 못 �
 $ptext = quick_photo_reply_text(4, 2, $pmatch['missing'], false);
 $pok('사진 안내 글: 목록에 담음 · 사진 단가 안 씀 · 확인 필요 · 지역 묻기', str_contains($ptext, '4개 품목을 읽어 2개를 이 창의 목록에 담았습니다')
     && str_contains($ptext, '사진 속 단가가 아닌') && str_contains($ptext, "확인 필요") && str_contains($ptext, '현장 지역(시·도)') && !str_contains($ptext, '견적서에 담'));
-$pok('견적 목록 탭 수량 −/+·빼기: 목록에 있는 상품만, 0~999, 새 상품은 안 담음', cart_quick_list_edit([5 => 0, 6 => 3], 5, 4) === [5 => 4, 6 => 3]
-    && cart_quick_list_edit([5 => 2], 5, 5000) === [5 => 999] && cart_quick_list_edit([5 => 2], 5, -3) === [5 => 0]
+$pok('견적 목록 탭 수량 −/+·빼기: 목록에 있는 상품만, 0~99999, 새 상품은 안 담음', cart_quick_list_edit([5 => 0, 6 => 3], 5, 4) === [5 => 4, 6 => 3]
+    && cart_quick_list_edit([5 => 2], 5, 19070) === [5 => 19070] && cart_quick_list_edit([5 => 2], 5, 200000) === [5 => 99999] && cart_quick_list_edit([5 => 2], 5, -3) === [5 => 0]
     && cart_quick_list_edit([5 => 2, 6 => 1], 5, null) === [6 => 1] && cart_quick_list_edit([5 => 2], 7, 3) === null && cart_quick_list_edit([5 => 2], 0, null) === null);
 $pok('운영 기본값: 사진 첨부 켬', FEATURE_AI_QUICK_PHOTO === true && ai_quick_photo_enabled());
 
@@ -182,6 +182,16 @@ ok('켜면 기본 상담도 배송 지역 묻는 문장 없음, 끄면 반영 �
 ai_quick_pick_table_enabled(FEATURE_AI_QUICK_PICK_TABLE);
 ok('추천 표가 보이면 글의 제품 나열 줄·조각 줄 빼기', rag_quick_pick_tidy("공원에 적합한 제품입니다.\n\n- 인터로킹: 설명입니다.\n500㎡ 기준 약 25,380장 필요\n500㎡ 기준 약 20,662장 필요") === '공원에 적합한 제품입니다.'
     && rag_quick_pick_tidy("중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개") === "중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개");
+// 12-09 마스터님: 권장 수량은 표(권장 N개)가 보여 주므로 글에서 뺌
+ok('추천 표가 보이면 권장 수량 문장 빼기', rag_quick_pick_tidy("공원 보도라 60mm 블록을 추천합니다. 권장 수량은 총 20개입니다.") === '공원 보도라 60mm 블록을 추천합니다.'
+    && rag_quick_pick_tidy("중하중을 추천합니다. 약 25,380장이 필요합니다.") === '중하중을 추천합니다.'
+    && rag_quick_pick_tidy("폭 300mm 제품을 추천합니다.") === '폭 300mm 제품을 추천합니다.');
+ok("'동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(받침 따라 이/가)", rag_natural_phrases('두 제품은 동일한 예상 자재비를 갖고 있습니다.') === '두 제품은 예상 자재비가 동일합니다.'
+    && rag_natural_phrases('둘 다 같은 가격을 가지고 있으며 형태만 다릅니다.') === '둘 다 가격이 동일하며 형태만 다릅니다.'
+    && rag_natural_phrases('같은 단가를 갖고 있어요') === '단가가 같아요'
+    && rag_natural_phrases('가격이 같습니다.') === '가격이 같습니다.');
+ok('제품을 잘 못 찾은 턴(검색 결과 없음·유사·대체품)만 카카오톡 안내 표시', rag_weak_match(true, 0, 0, 0) && rag_weak_match(true, 3, 1, 0) && rag_weak_match(true, 3, 0, 1)
+    && !rag_weak_match(true, 3, 0, 0) && !rag_weak_match(false, 0, 0, 0));
 ok('답 글의 배송 지역·운임 묻기 문장 빼기', rag_strip_region_ask("중하중 그레이팅을 추천합니다. 한 줄에 10개가 필요합니다.\n\n현재 상품 금액만 계산되었으며, 정확한 운임 계산을 위해 배송 지역(시·도)을 알려 주시면 좋겠습니다.")
     === '중하중 그레이팅을 추천합니다. 한 줄에 10개가 필요합니다.'
     && rag_strip_region_ask('배송 일정은 견적 요청 후 담당자가 직접 확인하여 연락드립니다.') === '배송 일정은 견적 요청 후 담당자가 직접 확인하여 연락드립니다.'
@@ -351,8 +361,8 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
     $offId = (int) $pdo->query('SELECT id FROM products WHERE is_active = 0 ORDER BY id LIMIT 1')->fetchColumn();
     [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $offId ?: 999999999, 'qty' => 1], $cookie);
     ok('판매 중이 아닌 상품은 담지 않음', ($d['ok'] ?? null) === false && !isset($sess()['qc_list_' . $fsid][$offId ?: 999999999]));
-    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $pid, 'qty' => 1000], $cookie);
-    ok('수량 1000 거부', ($d['ok'] ?? null) === false);
+    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $pid, 'qty' => 100000], $cookie);
+    ok('수량 100000 거부', ($d['ok'] ?? null) === false);
     [$st, $d] = $post(['action' => 'load', 'sid' => $fsid], $cookie);
     ok('이전 대화 다시 열기에도 추천 표(응답이 끊겼을 때 다시 받기용)', ($d['ok'] ?? false) && in_array('product_cards', array_column((array) (end($d['msgs'])['events'] ?? []), 'type'), true), $d);
     }
@@ -509,8 +519,8 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
         && (int) ($d['quote']['items'][0]['unit_price'] ?? -1) === $unitBefore, $d);
     [$st, $d] = $post(['action' => 'qty', 'sid' => $lsid, 'product_id' => $pid + 999999, 'qty' => 3], $cookie);
     ok('목록에 없는 상품 수량 → 거부(새로 담지 않음)', ($d['ok'] ?? null) === false && !isset($sess()['qc_list_' . $lsid][$pid + 999999]), $d);
-    [$st, $d] = $post(['action' => 'qty', 'sid' => $lsid, 'product_id' => $pid, 'qty' => 1000], $cookie);
-    ok('수량 1000 → 거부', ($d['ok'] ?? null) === false && ($sess()['qc_list_' . $lsid][$pid] ?? 0) === 26, $d);
+    [$st, $d] = $post(['action' => 'qty', 'sid' => $lsid, 'product_id' => $pid, 'qty' => 100000], $cookie);
+    ok('수량 100000 → 거부', ($d['ok'] ?? null) === false && ($sess()['qc_list_' . $lsid][$pid] ?? 0) === 26, $d);
     [$st, $d] = $post(['action' => 'region', 'sid' => $lsid, 'region' => '경기'], $cookie);
     ok('배송 지역 경기 → 이 대화 지역·운반비 계산', ($d['ok'] ?? false) && ($sess()['qc_region_' . $lsid] ?? '') === '경기' && ($d['quote']['region'] ?? '') === '경기'
         && in_array($d['quote']['freight']['status'] ?? '', ['ok', 'missing_weight', 'error'], true), $d['quote']['freight'] ?? $d);

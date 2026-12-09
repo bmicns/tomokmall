@@ -5,7 +5,7 @@ declare(strict_types=1);
  * 견적 화면(여러 품목)의 예상 운임 산출 — 품목 총중량으로 1회 배차(상품별 운임 단순 합산 아님).
  *
  * 인증: 불필요(운임 시세·상품 중량은 민감정보 아님, 읽기 전용 — DB 변경 없음).
- * 검증: dest·via 는 지역 목록(FREIGHT_REGIONS·배편 지역)만, items 는 최대 50개·product_id 양의 정수·수량 1~9999·중복 금지.
+ * 검증: dest·via 는 지역 목록(FREIGHT_REGIONS·배편 지역)만, items 는 최대 50개·product_id 양의 정수·수량 1~99999·중복 금지.
  * 응답 status: ok(중량 없는 품목은 빼고 계산, missing 개수) | missing_weight(중량 있는 품목 없음) | negotiate(배편·400km 초과·10m 넘는 제품 → msg)
  * 출처: 화물중개 콜업체 공시 시세(신뢰도 中) — 부가세 별도·지게차 상하차·편도 기준 "예상(참고)".
  */
@@ -37,13 +37,13 @@ if (!$isRegion($dest) || ($via !== '' && !$isRegion($via))) {
 $qtyById = [];
 if ($rawItems !== '' && strlen($rawItems) <= 1000) {
     foreach (explode(',', $rawItems) as $pair) {
-        if (!preg_match('/^([1-9][0-9]{0,9}):([1-9][0-9]{0,3})$/', trim($pair), $m)) {
+        if (!preg_match('/^([1-9][0-9]{0,9}):([1-9][0-9]{0,4})$/', trim($pair), $m)) {
             $qtyById = [];
             break;
         }
         $pid = (int) $m[1];
         if (isset($qtyById[$pid])) { $qtyById = []; break; } // 중복 product_id 거부
-        $qtyById[$pid] = (int) $m[2];                         // 정규식으로 1~9999 보장
+        $qtyById[$pid] = (int) $m[2];                         // 정규식으로 1~99999 보장
     }
 }
 if (!$qtyById || count($qtyById) > FREIGHT_CART_MAX_ITEMS) {

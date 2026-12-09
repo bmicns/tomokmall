@@ -297,13 +297,15 @@ if ($boxN === 0) {
 }
 $r = $rKeep;
 
-echo "[견적 담기 수량 1~999 — AI add_to_cart]\n";
+echo "[견적 담기 수량 1~99999 — AI add_to_cart]\n";
 $pid = (int) ($r['products'][0]['id'] ?? 0);
 $add = static fn(int $q): array => json_decode(tool_add_to_cart(['product_id' => $pid, 'quantity' => $q], 'test'), true) ?: [];
 $_SESSION['cart'] = [];
-ok('1,000개는 담지 않음(1~999 안내)', ($add(1000)['error'] ?? '') === '수량은 1~999 범위여야 합니다.' && empty($_SESSION['cart'][$pid]));
-ok('999개는 담김', ($add(999)['quantity'] ?? 0) === 999);
-ok('이미 999개면 1개 더 담기 거부(합계 999 초과)', isset($add(1)['error']) && (cart_session_read()[$pid] ?? 0) === 999);
+ok('100,000개는 담지 않음(1~99,999 안내)', ($add(100000)['error'] ?? '') === '수량은 1~99,999 범위여야 합니다.' && empty($_SESSION['cart'][$pid]));
+ok('19,070개는 담김', ($add(19070)['quantity'] ?? 0) === 19070);
+$_SESSION['cart'] = [];
+$add(99999);
+ok('이미 99,999개면 1개 더 담기 거부(합계 99,999 초과)', isset($add(1)['error']) && (cart_session_read()[$pid] ?? 0) === 99999);
 $_SESSION['cart'] = [];
 
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
