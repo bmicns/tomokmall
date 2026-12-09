@@ -161,7 +161,7 @@ ok('블록과 함께면 면적 질문 그대로', rag_is_curb_only($u('보도블
 
 echo "[기능 스위치 FEATURE_AI_INSTALL_RUNS — 끄면 반영 전 그대로]\n";
 require_once __DIR__ . '/../app/install_runs_legacy.php';
-$allNew = $prompt['system'] . $quick['system'] . rag_build_prompt($u('보도블록 깔고 싶어요'))['system'];
+$allNew = $prompt['system'] . $quick['system'] . rag_build_prompt($u('보도블록 깔고 싶어요'))['system'] . RAG_QUICK_STYLE_PROMPT;   // 빠른 창 원문(추천 표 스위치 12-09 가 바꾸기 전 문장)
 $stale = array_filter(array_keys(INSTALL_RUNS_LEGACY_PROMPT), static fn($k) => !str_contains($allNew, $k));
 ok('되돌리기 표의 문장이 모두 지금 프롬프트에 있음(프롬프트를 고치고 표를 안 고친 곳 없음)', $stale === [], array_map(static fn($k) => mb_substr($k, 0, 40), array_values($stale)));
 ai_install_runs_enabled(false);

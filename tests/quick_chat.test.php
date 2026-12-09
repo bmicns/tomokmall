@@ -8,6 +8,7 @@ declare(strict_types=1);
  *  - 프롬프트: 기본 상담은 그대로, 빠른 창은 기본 + '빠른 견적 창 답변 방식' 구역만 덧붙음
  *  - API(/api/chat/quick.php): 비로그인 = 스위치대로('all' 이면 사용, 'staff' 이면 403), 직원 → 질문 → 검색·담기 도구 실행 → 견적 표(quote_draft) 돌려줌, 상담 키 'qc…', 대화 저장, 200자 초과 거부
  *  - 화면: 직원에게만 버튼·창 출력, AI 상담 화면(chat)에는 없음
+ *  - 추천 표·직접 담기(12-09, FEATURE_AI_QUICK_PICK_TABLE 켬): 강제로 담지 않고 추천 표 → [담기](action 'add'), 배송 지역 묻는 문장 빼기 / 끄면 아래(반영 전)
  *  - 케이토목처럼 바로 담기(A11): 찾고도 '골라 주세요'로 끝나면 담기 1회 강제, 확인 질문('?')이면 강제 안 함, 견적 표에 사진·상품목록·도면자료 연결
  *  - 창 안 목록(A11 11-24 결정): 담기·수량은 대화별 목록에만, 수량 미정 0, '견적서 만들어줘'·[견적 요청하기] 때 사이트 견적서로(두 배 안 됨)
  *  - 견적서 사진 첨부(A10): 사진 확인(jpg·png·10MB)·개인정보 모양 지우기·품목 글 만들기, 동의 없으면 거부(OpenAI 호출 없음),
@@ -166,7 +167,27 @@ $msgs = [['role' => 'user', 'content' => '마당 경계석 30m 차는 안 다녀
 $pc = rag_build_prompt($msgs, [], 'consult')['system'];
 $pq = rag_build_prompt($msgs, [], 'quick')['system'];
 ok('기본 = style 생략과 같음', $pc === rag_build_prompt($msgs)['system']);
-ok('빠른 창 = 기본 + 빠른 견적 창 구역', $pq === $pc . RAG_QUICK_STYLE_PROMPT && !str_contains($pc, '빠른 견적 창 답변 방식'));
+ok('빠른 창 = 기본 + 빠른 견적 창 구역', $pq === (FEATURE_AI_QUICK_PICK_TABLE ? rag_quick_pick_format($pc) . strtr(RAG_QUICK_STYLE_PROMPT, RAG_QUICK_PICK_SWAP) : $pc . RAG_QUICK_STYLE_PROMPT) && !str_contains($pc, '빠른 견적 창 답변 방식'));
+echo "[추천 표·직접 담기(12-09) — 프롬프트 문장 바꾸기·배송 지역 묻지 않기]\n";
+$pickSrc = strtr(RAG_QUICK_STYLE_PROMPT, RAG_QUICK_PICK_SWAP);
+ok('바꿀 빠른 창 문장 4개가 모두 원문에 있음(문장이 바뀌면 바꾸기가 조용히 빠지지 않게)', count(array_filter(array_keys(RAG_QUICK_PICK_SWAP), static fn($k) => str_contains(RAG_QUICK_STYLE_PROMPT, $k))) === 4);
+ok('빠른 창 형식: 제품마다 한 줄 나열 대신 추천 1개', rag_quick_pick_format($pc) !== $pc && str_contains(rag_quick_pick_format($pc), '(빠른 견적 창) 제품을 하나씩 나열하지 않는다'));
+ok('추천 표: 바로 담기·배송 지역 묻기 문장 없음, 고객이 말할 때만 담기', !str_contains($pickSrc, '같은 응답에서 조건에 가장 알맞은 1개를 add_to_cart 로 바로 담는다') && !str_contains($pickSrc, '운반비까지 계산해 드립니다') && str_contains($pickSrc, '[담기]'));
+ai_quick_pick_table_enabled(false);
+$pcOff = rag_build_prompt($msgs, [], 'consult')['system'];
+ok('스위치 끄면 빠른 창 = 원래 구역', rag_build_prompt($msgs, [], 'quick')['system'] === $pcOff . RAG_QUICK_STYLE_PROMPT);
+ai_quick_pick_table_enabled(true);
+$pcOn = rag_build_prompt($msgs, [], 'consult')['system'];
+ok('켜면 기본 상담도 배송 지역 묻는 문장 없음, 끄면 반영 전 문장', !str_contains($pcOn, '배송 지역(시·도)을 알려 주시면 예상 운임까지') && str_contains($pcOff, '배송 지역(시·도)을 알려 주시면 예상 운임까지'));
+ai_quick_pick_table_enabled(FEATURE_AI_QUICK_PICK_TABLE);
+ok('추천 표가 보이면 글의 제품 나열 줄·조각 줄 빼기', rag_quick_pick_tidy("공원에 적합한 제품입니다.\n\n- 인터로킹: 설명입니다.\n500㎡ 기준 약 25,380장 필요\n500㎡ 기준 약 20,662장 필요") === '공원에 적합한 제품입니다.'
+    && rag_quick_pick_tidy("중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개") === "중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개");
+ok('답 글의 배송 지역·운임 묻기 문장 빼기', rag_strip_region_ask("중하중 그레이팅을 추천합니다. 한 줄에 10개가 필요합니다.\n\n현재 상품 금액만 계산되었으며, 정확한 운임 계산을 위해 배송 지역(시·도)을 알려 주시면 좋겠습니다.")
+    === '중하중 그레이팅을 추천합니다. 한 줄에 10개가 필요합니다.'
+    && rag_strip_region_ask('배송 일정은 견적 요청 후 담당자가 직접 확인하여 연락드립니다.') === '배송 일정은 견적 요청 후 담당자가 직접 확인하여 연락드립니다.'
+    && rag_strip_region_ask('경기 운반비를 계산했습니다.') === '경기 운반비를 계산했습니다.');
+ok('다시 보내도 되는 연결 실패만(DNS·연결 — 응답 대기 시간 초과는 아님)', rag_curl_retryable(28, 'Resolving timed out after 10000 milliseconds') && rag_curl_retryable(6, 'Could not resolve host')
+    && rag_curl_retryable(7, '') && !rag_curl_retryable(28, 'Operation timed out after 45001 milliseconds with 0 bytes received') && !rag_curl_retryable(56, 'Recv failure'));
 
 echo "[화면 — 버튼·창 출력]\n";
 $html = static function (string $mode, ?array $user): string {
@@ -285,6 +306,32 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
         @unlink("{$tmp}/n");
         array_map('unlink', glob("{$tmp}/req-*.json") ?: []);
     };
+    if (!FEATURE_AI_QUICK_PICK_TABLE) {   // 추천 표·직접 담기를 끈 경우(반영 전 — AI 가 바로 담음)
+        $mockSeq([
+            $call('search_products', ['query' => '경계석'], 21),
+            $say('[테스트] 조건에 맞는 경계석입니다. 원하시는 제품을 선택해 주세요.'),
+            $call('add_to_cart', ['product_id' => $pid, 'quantity' => 10], 22),
+            $say('[테스트] 일반 경계석을 담았습니다.'),
+        ]);
+        [$st, $d] = $post(['action' => 'new'], $cookie);
+        $fsid = (string) ($d['sid'] ?? '');
+        [$st, $d] = $post(['action' => 'ask', 'sid' => $fsid, 'msg' => '경계석 10개'], $cookie);
+        $r3 = json_decode((string) @file_get_contents("{$tmp}/req-3.json"), true);
+        $q = null;
+        foreach ($d['events'] ?? [] as $e) { if (($e['type'] ?? '') === 'quote_draft') { $q = $e; } }
+        ok("'골라 주세요'로 끝나면 담기 1회 강제(tool_choice add_to_cart)", ($r3['tool_choice']['function']['name'] ?? '') === 'add_to_cart', $r3['tool_choice'] ?? null);
+        ok('강제 후 답 = 담은 뒤 답(골라 달라는 글은 버림)', ($d['ok'] ?? false) && str_contains((string) $d['text'], '담았습니다') && !str_contains((string) $d['text'], '선택해 주세요'), $d['text'] ?? null);
+        ok('견적 표 + 상품 사진·상품목록 연결(화면 표시용)', $q !== null && array_key_exists('image', $q['items'][0] ?? []) && ($q['items'][0]['category_id'] ?? 0) > 0
+            && array_key_exists('spec_image', $q['items'][0]), $q['items'][0] ?? null);
+        $mockSeq([
+            $call('search_products', ['query' => '그레이팅'], 31),
+            $say('[테스트] 차량이 다니는 곳인가요?'),
+        ]);
+        [$st, $d] = $post(['action' => 'ask', 'sid' => $fsid, 'msg' => '그레이팅 폭 300 20m'], $cookie);
+        ok("확인 질문('?')으로 끝나면 강제하지 않음", ($d['ok'] ?? false) && str_contains((string) $d['text'], '차량이 다니는') && !is_file("{$tmp}/req-3.json"), $d);
+        ok('기본 AI 상담(consult)은 강제 담기 없음 — 코드상 style 조건', str_contains((string) file_get_contents(__DIR__ . '/../app/rag.php'), "\$style === 'quick' && !ai_quick_pick_table_enabled() && !\$forcedAdd"));
+    } else {
+    echo "[API — 추천 표·직접 담기(12-09): AI 가 바로 담지 않고 표의 [담기]로]\n";
     $mockSeq([
         $call('search_products', ['query' => '경계석'], 21),
         $say('[테스트] 조건에 맞는 경계석입니다. 원하시는 제품을 선택해 주세요.'),
@@ -294,20 +341,21 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
     [$st, $d] = $post(['action' => 'new'], $cookie);
     $fsid = (string) ($d['sid'] ?? '');
     [$st, $d] = $post(['action' => 'ask', 'sid' => $fsid, 'msg' => '경계석 10개'], $cookie);
-    $r3 = json_decode((string) @file_get_contents("{$tmp}/req-3.json"), true);
-    $q = null;
-    foreach ($d['events'] ?? [] as $e) { if (($e['type'] ?? '') === 'quote_draft') { $q = $e; } }
-    ok("'골라 주세요'로 끝나면 담기 1회 강제(tool_choice add_to_cart)", ($r3['tool_choice']['function']['name'] ?? '') === 'add_to_cart', $r3['tool_choice'] ?? null);
-    ok('강제 후 답 = 담은 뒤 답(골라 달라는 글은 버림)', ($d['ok'] ?? false) && str_contains((string) $d['text'], '담았습니다') && !str_contains((string) $d['text'], '선택해 주세요'), $d['text'] ?? null);
-    ok('견적 표 + 상품 사진·상품목록 연결(화면 표시용)', $q !== null && array_key_exists('image', $q['items'][0] ?? []) && ($q['items'][0]['category_id'] ?? 0) > 0
-        && array_key_exists('spec_image', $q['items'][0]), $q['items'][0] ?? null);
-    $mockSeq([
-        $call('search_products', ['query' => '그레이팅'], 31),
-        $say('[테스트] 차량이 다니는 곳인가요?'),
-    ]);
-    [$st, $d] = $post(['action' => 'ask', 'sid' => $fsid, 'msg' => '그레이팅 폭 300 20m'], $cookie);
-    ok("확인 질문('?')으로 끝나면 강제하지 않음", ($d['ok'] ?? false) && str_contains((string) $d['text'], '차량이 다니는') && !is_file("{$tmp}/req-3.json"), $d);
-    ok('기본 AI 상담(consult)은 강제 담기 없음 — 코드상 style 조건', str_contains((string) file_get_contents(__DIR__ . '/../app/rag.php'), "\$style === 'quick' && !\$forcedAdd"));
+    ok('찾은 제품을 강제로 담지 않음(담기 강제 요청 없음)', !is_file("{$tmp}/req-3.json") && ($d['ok'] ?? false), $d['text'] ?? null);
+    ok('답에 추천 제품 표(product_cards)·견적 표 없음·목록 비어 있음', in_array('product_cards', array_column($d['events'] ?? [], 'type'), true)
+        && !in_array('quote_draft', array_column($d['events'] ?? [], 'type'), true) && empty($sess()['qc_list_' . $fsid] ?? []), $d['events'] ?? null);
+    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $pid, 'qty' => 12], $cookie);
+    ok('[담기] → 창 안 목록에 그 수량, 견적 표 돌려줌', ($d['ok'] ?? false) && ($sess()['qc_list_' . $fsid][$pid] ?? 0) === 12 && (($d['quote']['items'][0]['product_id'] ?? 0) === $pid), $d);
+    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $pid, 'qty' => 0], $cookie);
+    ok('[담기] 다시(수량 미정 0) → 있던 수량 그대로(더하지 않음)', ($d['ok'] ?? false) && ($sess()['qc_list_' . $fsid][$pid] ?? 0) === 12);
+    $offId = (int) $pdo->query('SELECT id FROM products WHERE is_active = 0 ORDER BY id LIMIT 1')->fetchColumn();
+    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $offId ?: 999999999, 'qty' => 1], $cookie);
+    ok('판매 중이 아닌 상품은 담지 않음', ($d['ok'] ?? null) === false && !isset($sess()['qc_list_' . $fsid][$offId ?: 999999999]));
+    [$st, $d] = $post(['action' => 'add', 'sid' => $fsid, 'product_id' => $pid, 'qty' => 1000], $cookie);
+    ok('수량 1000 거부', ($d['ok'] ?? null) === false);
+    [$st, $d] = $post(['action' => 'load', 'sid' => $fsid], $cookie);
+    ok('이전 대화 다시 열기에도 추천 표(응답이 끊겼을 때 다시 받기용)', ($d['ok'] ?? false) && in_array('product_cards', array_column((array) (end($d['msgs'])['events'] ?? []), 'type'), true), $d);
+    }
 
     echo "[API — 고객이 품명+규격을 말하면 바로 담기 · 같은 상품 다시 담아도 늘지 않음(운영 시험 11-24)]\n";
     $pr = $pdo->query("SELECT name, spec FROM products WHERE id = {$pid}")->fetch();
@@ -326,8 +374,12 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
         $rq = json_decode((string) file_get_contents($f), true);
         if (($rq['tool_choice']['function']['name'] ?? '') === 'add_to_cart' && str_contains((string) json_encode($rq['messages'], JSON_UNESCAPED_UNICODE), "id {$pid}")) { $forced = true; }
     }
+    if (!FEATURE_AI_QUICK_PICK_TABLE) {
     ok("품명+규격을 말하면 묻기 전에 그 상품을 담기 강제(질문 '?'로 끝나도)", $forced && ($sess()['qc_list_' . $nsid][$pid] ?? -1) === 0
         && str_contains((string) ($d['text'] ?? ''), '목록에 담았습니다'), ['text' => $d['text'] ?? null, 'list' => $sess()['qc_list_' . $nsid] ?? null]);
+    } else {
+    ok('추천 표 모드: 품명+규격을 말해도 강제로 담지 않음(묻는 답 그대로)', !$forced && !isset($sess()['qc_list_' . $nsid][$pid]) && str_contains((string) ($d['text'] ?? ''), '알려 주세요'), $d['text'] ?? null);   // 묻는 답(서버가 필수 항목 질문으로 고정할 수 있음)
+    }
     $broad = $pdo->query("SELECT id, name, spec FROM products WHERE is_active = 1 AND name LIKE '%그레이팅%' AND spec LIKE '%*1000*%' ORDER BY id DESC LIMIT 1")->fetch();
     if ($broad) {
         $bf = quick_match_find('그레이팅', quick_match_spec_text((string) $broad['spec']));

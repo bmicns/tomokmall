@@ -1,13 +1,16 @@
 /**
  * 우측 하단 'AI 빠른 상담' 창 (app/layout.php render_quick_chat, 사용자 결정 2026-11-23 — 지금 AI 상담과 비교용)
  * 화면: 'AI 빠른 상담 창(After)' 시안(2026-11-25 사용자 확정)
- * - [대화] 탭: AI 답은 글만(견적 표는 [견적 목록] 탭에), 첫 화면은 인사 + 질문 예시 칩 + 시작 타일(사진 올리기·이전 대화)
+ * - [대화] 탭: AI 답 글 + 추천 제품 표(줄마다 [담기] — 12-09, 스위치 FEATURE_AI_QUICK_PICK_TABLE)(견적 표는 [견적 목록] 탭에), 첫 화면은 인사 + 질문 예시 칩 + 시작 타일(사진 올리기·이전 대화)
  * - [견적 목록] 탭: 창 안 목록(대화마다 서버 세션) — 수량 −/+·빼기, 배송 지역 17개 시·도, 상품 합계·예상 운반비·부가세·예상 합계.
  *   설치 길이로 수량을 맞춘 품목은 '권장 N개' + 수량 안내 레이어(qty-tip.js, 12-01).
  *   금액은 모두 서버 계산(quote_draft) 그대로 표시만 한다. [견적 요청하기] = 사이트 견적서로 옮기고 견적 요청 화면으로
  * - 아래에서 올라오는 시트: 도움말 · 견적서 사진 올리기(A10 — 안내를 보고 사진을 고르면 보냄, 긴 변 1600px JPEG 로 줄임,
  *   사진은 브라우저에 남기지 않음) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
  * - 대화는 이 탭 동안(sessionStorage) 페이지를 옮겨도 이어짐
+ * - 비교견적(2026-12-09, 시안 'CompareQuoteAfter'): 로그인 회원이 올린 견적서 사진 → 서버가 읽어 토목몰 회원가와 비교한 표(compare_quote)
+ *   — 제품명·규격/수량/견적서 단가/구매 단가(차이 ↑↓)/[+], 일치 상품 없는 줄은 회색, '대안 상품 N개 >' 창, 금액 비교 상자, 카카오톡 상담.
+ *   부가세 포함 여부를 모르면 먼저 묻는 칩 2개(compare_vat_ask). 하중 등급이 낮은 대안은 ⓘ 말풍선 + 담기 전 확인 창. 비회원은 '회원 전용 기능입니다' 창
  */
 (function () {
   'use strict';
@@ -19,6 +22,7 @@
   const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
   const PHOTO_MAX_SIDE = 1600;
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
+  const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
 
   const $ = id => document.getElementById(id);
@@ -32,6 +36,9 @@
   const sheet = $('qc-sheet'), sheetTitle = $('qc-sheet-title'), hist = $('qc-hist');
   const file = $('qc-file'), drop = $('qc-drop');
   const PHOTO_ON = panel.dataset.photo === '1' && !!file;
+  // 추천 제품 표·직접 담기(마스터님 요청 12-09 — app/features.php FEATURE_AI_QUICK_PICK_TABLE): 답 아래 추천 표, 줄마다 [담기]
+  const PICK = panel.dataset.pick === '1';
+  const COMPARE_ON = PHOTO_ON && panel.dataset.compare === '1';
   let REGIONS = [];
   try { REGIONS = JSON.parse(panel.dataset.regions || '[]'); } catch (e) {}
 
@@ -51,8 +58,14 @@
     return { sid: '', open: false, tab: 'chat', msgs: [], prev: [] };
   }
   // 대화 글과 '견적서로 옮김' 바로가기만 남긴다(견적 표는 목록 탭이 서버에서 다시 받음)
+  // 추천 제품 표(PICK)는 다시 그릴 칸만 남긴다(가격은 그때 표에 보인 값 — 담을 때 금액은 서버가 다시 계산)
+  const PICK_KEYS = ['id', 'name', 'spec', 'spec_label', 'price_b2c', 'price_member', 'price_state', 'unit', 'image_url', 'suggested_qty', 'qty_basis'];
+  const slimEvent = e => e.type === 'product_cards'
+    ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
+    : { type: e.type, url: e.url };
   const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, error: m.error || undefined,
-    events: (m.events || []).filter(e => e.type === 'estimate_moved').map(e => ({ type: e.type, url: e.url })) }));
+    events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask'].includes(e.type) || (PICK && e.type === 'product_cards'))
+      .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : e) }));
   function save() {
     try {
       sessionStorage.setItem(STORE, JSON.stringify({ sid: state.sid, open: state.open, tab: state.tab, msgs: slim(state.msgs),
@@ -122,7 +135,9 @@
   function render() {
     log.textContent = '';
     const hello = aiRow('');
-    hello.querySelector('.qc-a-text').innerHTML = '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
+    hello.querySelector('.qc-a-text').innerHTML = PICK
+      ? '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 추천해 드리고, 설치 길이·면적을 알려 주시면 수량도 계산해 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)'
+      : '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
     if (!state.msgs.length) {
       const start = document.createElement('div');
       start.innerHTML = '<div class="qc-start-label">이렇게 물어보세요</div><div class="qc-chips"></div>';
@@ -145,11 +160,21 @@
         const u = document.createElement('div');
         u.className = 'qc-u';
         u.innerHTML = '<span class="qc-sr">내 질문: </span>';
+        if (m.text === '견적서 사진 1장') {
+          u.classList.add('qc-u-photo');
+          u.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>');
+        }
         u.appendChild(document.createTextNode(m.text));
         log.appendChild(u);
         return;
       }
+      const cmp = (m.events || []).find(e => e.type === 'compare_quote');
+      const vask = (m.events || []).find(e => e.type === 'compare_vat_ask');
+      if (cmp) { log.appendChild(cmpBlock(m.text, cmp)); return; }
       const row = aiRow(clean(m.text), m.error ? 'is-error' : '');
+      const picks = PICK ? (m.events || []).filter(e => e.type === 'product_cards').pop() : null;
+      if (picks && (picks.products || []).length) row.querySelector('.qc-a-body').appendChild(pickTable(picks.products));
+      if (vask && m === state.msgs[state.msgs.length - 1] && !busy) vatChips(row, vask);
       // '하단의 카카오톡 채널 1:1 상담' 안내가 있는 답 아래 카카오톡 안내(consult-request.js — 로그인한 계정에만 로드, 2026-11-30)
       if (typeof renderConsultCta === 'function' && consultCtaNeeded(m.text)) {   // 답을 받지 못한 안내(오류)에도 — 로그인 계정 끝말이 카카오톡 안내(11-30)
         renderConsultCta(row.querySelector('.qc-a-body'), { compact: true });
@@ -165,6 +190,69 @@
     });
     body.scrollTop = body.scrollHeight;   // 세로 뒤집힌 칸: 브라우저마다 맨 아래 값이 달라 둘 다 맞춤
     body.scrollTop = 0;
+  }
+
+  // ── 추천 제품 표(12-09) ── 줄마다 사진·제품명·규격·가격·권장 수량 + [담기](글자는 바뀌지 않음, 담았다는 알림 없음 — 11-30 결정)
+  const PRICE_STATE = { inquiry: '가격 문의', stopped: '판매 중지', changed: '판매 상품 변경', unknown: '가격 확인 불가' };
+  function pickTable(products) {
+    const box = document.createElement('div');
+    box.className = 'qc-picks';
+    const rows = products.slice(0, 6).map(p => {
+      const pid = parseInt(p.id, 10) || 0;
+      const price = p.price_member != null ? Number(p.price_member) : Number(p.price_b2c);
+      const state = p.price_state || (Number(p.price_b2c) > 0 ? 'ok' : 'inquiry');
+      const blocked = state === 'stopped' || state === 'changed';
+      const unit = p.unit || '개';
+      const need = Math.floor(Number(p.suggested_qty) || 0);
+      const sq = need > 999 ? 0 : need;   // 목록 수량은 999까지 — 넘으면 수량 미정(0)으로 담고 목록에서 정함(권장 수량은 그대로 보임)
+      const tip = need > 0 && typeof qtyTipRows === 'function' && p.qty_basis ? qtyTipRows(p.qty_basis) : null;
+      const rec = tip ? qtyTipRec(tip) : (need > 0 ? num(need) + unit : '');
+      const spec = String(p.spec_label || p.spec || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');
+      const img = safeUrl(p.image_url);
+      return `<li class="qc-pick" data-pid="${pid}" data-qty="${sq}">
+          <a class="qc-pick-img" href="/product.php?id=${pid}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</a>
+          <div class="qc-pick-info">
+            <a class="qc-pick-name" href="/product.php?id=${pid}" target="_blank" rel="noopener" title="${esc(p.name)}">${esc(p.name)}</a>
+            ${spec ? `<div class="qc-pick-spec">${esc(spec)}</div>` : ''}
+            <div class="qc-pick-price">${state === 'ok' ? won(price) + '<span>/' + esc(unit) + '</span>' : esc(PRICE_STATE[state] || PRICE_STATE.unknown)}</div>
+            ${rec && !blocked ? `<div class="qc-rec">권장 ${esc(rec)}${tip ? `<button type="button" class="qc-rec-info" data-act="tip" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button>` : ''}</div>` : ''}
+          </div>
+          <button type="button" class="qc-pick-add" data-act="add"${blocked ? ' disabled' : ''} aria-label="${esc(p.name)} 담기">담기</button>
+        </li>`;
+    }).join('');
+    box.innerHTML = `<div class="qc-picks-title">추천 제품</div><ul class="qc-picks-list">${rows}</ul>`;
+    box.addEventListener('click', e => {
+      const b = e.target.closest('button[data-act]');
+      if (!b) return;
+      const li = b.closest('[data-pid]');
+      const pid = parseInt(li.dataset.pid, 10) || 0;
+      if (b.dataset.act === 'tip') {
+        const p = products.find(x => (parseInt(x.id, 10) || 0) === pid);
+        const tip = p && typeof qtyTipRows === 'function' ? qtyTipRows(p.qty_basis) : null;
+        if (tip) { e.stopPropagation(); openQtyTip(b, tip); }
+        return;
+      }
+      addPick(pid, parseInt(li.dataset.qty, 10) || 0, b);
+    });
+    return box;
+  }
+
+  // [담기] → 창 안 목록(권장 수량, 없으면 수량 미정 0). 목록 탭 숫자만 바뀜
+  async function addPick(pid, qty, btn) {
+    if (!pid || btn.disabled) return;
+    btn.disabled = true;
+    if (!state.sid) await ensureSid();
+    const d = await listChange({ action: 'add', product_id: pid, qty }, '담지 못했어요. 잠시 후 다시 시도해 주세요.');
+    btn.disabled = false;
+    if (d && d.ok) save();
+  }
+
+  async function ensureSid() {
+    try {
+      const d = await post({ action: 'new' });
+      if (d.ok && d.sid) { state.sid = d.sid; save(); }
+    } catch (e) {}
+    return state.sid;
   }
 
   function tile(paths, label, onClick) {
@@ -206,13 +294,20 @@
     const waitTimer = setInterval(() => { dots = dots % 3 + 1; typingEl.textContent = typingText + '.'.repeat(dots); }, 500);
     body.scrollTop = 0;
     let reply;
+    const startedAt = Date.now();
+    if (!state.sid) await ensureSid();   // 응답이 끊겨도 같은 대화에서 저장된 답을 다시 받을 수 있게 먼저 대화 번호를 받음(12-09)
     try {
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), timeoutMs);
       const d = await post(Object.assign({ sid: state.sid }, payload), { signal: ctrl.signal });
       clearTimeout(tid);
       if (d.sid) state.sid = d.sid;
-      if (d.ok && d.asked) mine.text = '견적서 사진 — 읽은 품목\n' + String(d.asked).replace(PHOTO_PREFIX, '').trim();
+      if (d.ok && d.asked) {
+        const asked = String(d.asked);
+        if (asked.startsWith(CMP_PREFIX)) mine.text = '견적서 사진 1장';
+        else if (asked.startsWith(PHOTO_PREFIX)) mine.text = '견적서 사진 — 읽은 품목\n' + asked.replace(PHOTO_PREFIX, '').trim();
+      }
+      if (!d.ok && d.login_required) { mine.text = '견적서 사진 1장'; guestModal(); }
       reply = d.ok ? { role: 'ai', text: d.text || '', events: d.events || [] }
                    : { role: 'ai', text: d.error || failText(), error: true };
       const q = (d.events || []).filter(e => e.type === 'quote_draft').pop();
@@ -222,13 +317,33 @@
       }
       if ((d.events || []).some(e => e.type === 'cart_update') && typeof refreshEstPanel === 'function') refreshEstPanel();
     } catch (e) {
-      reply = { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
+      // 호스팅 쪽에서 응답이 중간에 끊겨도(서버는 답을 만들어 대화에 저장함 — 12-09 운영 '공원 보도블록 500㎡') 저장된 답을 다시 받아 봄
+      const saved = e.name !== 'AbortError' && payload.action === 'ask' ? await recoverReply(payload.msg, startedAt + timeoutMs) : null;
+      reply = saved || { role: 'ai', text: e.name === 'AbortError' && timeoutText ? timeoutText : failText(), error: true };   // 원인은 서버 로그 파일에 남김
+      if (saved) refreshList();
     }
     clearInterval(waitTimer);
     state.msgs.push(reply);
     save(); render();
     setBusy(false);
     input.focus();
+  }
+
+  // 끊긴 질문의 답을 서버에 저장된 이 대화(action 'load')에서 찾는다 — 마지막 질문이 같고 그 뒤에 답이 있을 때만. 기다림 한도까지 8초마다
+  async function recoverReply(msg, until) {
+    if (!state.sid) return null;
+    while (Date.now() + 8000 < until) {
+      await new Promise(r => setTimeout(r, 8000));
+      let d = null;
+      try { d = await post({ action: 'load', sid: state.sid }); } catch (e) {}
+      const ms = d && d.ok && Array.isArray(d.msgs) ? d.msgs : [];
+      const last = ms[ms.length - 1], prev = ms[ms.length - 2];
+      if (last && prev && last.role === 'ai' && prev.role === 'user' && String(prev.text).trim() === String(msg).trim()) {
+        return { role: 'ai', text: last.text || '', events: (last.events || []).filter(e => e.type === 'product_cards' || e.type === 'estimate_moved') };
+      }
+      if (d && !d.ok) return null;   // 남의 대화·기록 없음(비회원 쿠키 없음 등) — 기다리지 않음
+    }
+    return null;
   }
 
   function ask(text) {
@@ -415,6 +530,7 @@
   // ── 시트(도움말·사진 올리기·이전 대화) ─────────────────
   function openSheet(name, opener) {
     if (name === 'photo' && !PHOTO_ON) return;
+    if (name === 'photo' && COMPARE_ON && window.TM_GUEST) { guestModal(opener); return; }   // 비교견적은 회원 전용(12-07 결정)
     sheetOpener = opener || document.activeElement;
     let title = '';
     sheet.querySelectorAll('.qc-sheet-part').forEach(p => {
@@ -587,6 +703,10 @@
     let image = '';
     try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
     closeSheet(false);
+    if (COMPARE_ON) {
+      request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
+      return;
+    }
     request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
   }
 
@@ -603,6 +723,7 @@
     panel.addEventListener('dragenter', e => {
       if (!isFileDrag(e)) return;
       e.preventDefault();
+      if (COMPARE_ON && window.TM_GUEST) return;
       if (sheet.dataset.open !== 'photo' && !busy) openSheet('photo');
       drop.classList.add('is-over');
     });
@@ -614,6 +735,252 @@
       drop.classList.remove('is-over');
       if (sheet.dataset.open === 'photo') usePhoto(e.dataTransfer.files && e.dataTransfer.files[0]);
     });
+  }
+
+  // ── 비교견적(2026-12-09) ─────────────────────────────
+  const CMP_LO = '#004EA1', CMP_HI = '#222222', CMP_HI_D = '#777777';   // 토목몰이 싸면 파랑, 비싸면 검정·회색(12-09 확정)
+  const CMP_WHY = { same: '동일 규격의 타사 상품', near: '가장 가까운 규격', up: '하중 등급 높음', grade: '하중 등급 낮음' };
+  const SVG_UP = '<svg class="cq-ar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>';
+  const SVG_DN = '<svg class="cq-ar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>';
+  const SVG_PLUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const SVG_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const SVG_NEXT = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  const SVG_TIP = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg>';
+  const qtyText = (q, u) => q == null ? '-' : (Math.round(q * 100) / 100).toLocaleString('ko-KR') + (u || '');
+  const priceOr = n => n == null ? '-' : won(n);
+  const specX = t => String(t || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');   // 300*1000 → 300×1000(화면만)
+  const fgOf = d => d != null && d < 0 ? CMP_LO : CMP_HI;
+  const dfgOf = d => d != null && d < 0 ? CMP_LO : CMP_HI_D;
+  // 차이 줄: 'N원 ↓'(저렴)·'N원 ↑'(높음)·'같음', 화면 읽기 프로그램에는 '저렴'·'높음'
+  function diffHtml(d) {
+    if (d == null) return '';
+    if (d === 0) return `<div class="cq-df" style="color:${CMP_HI_D}">같음</div>`;
+    return `<div class="cq-df" style="color:${dfgOf(d)}"><span>${won(Math.abs(d))}</span><span class="qc-sr">${d < 0 ? ' 저렴' : ' 높음'}</span>${d < 0 ? SVG_DN : SVG_UP}</div>`;
+  }
+  function addBtn(label, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cq-add'; b.title = '견적 목록에 담기';
+    b.setAttribute('aria-label', label + ' 견적 목록에 담기');
+    b.innerHTML = SVG_PLUS;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  // 제품명: 한 줄 + 말줄임(PC 마우스 올리면 전체), 누르면 그 행 펼침
+  function nameCell(name, spec, muted) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="cq-nm${muted ? ' is-muted' : ''}"><span class="cq-nt" role="button" tabindex="0" aria-expanded="false" title="${esc(name)}">${esc(name)}</span></div><div class="cq-sp">${esc(specX(spec))}</div>`;
+    const nt = wrap.querySelector('.cq-nt');
+    const tog = () => { const on = nt.classList.toggle('is-open'); wrap.querySelector('.cq-sp').classList.toggle('is-open', on); nt.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+    nt.addEventListener('click', tog);
+    nt.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } });
+    return wrap;
+  }
+  function altLink(n, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cq-alt';
+    b.innerHTML = `<span>대안 상품 ${n}개</span>${SVG_NEXT}`;
+    b.addEventListener('click', e => onClick(e.currentTarget));
+    return b;
+  }
+
+  // 비교 결과 한 덩어리: AI 안내 글 → 표 → 금액 비교 상자 → 카카오톡 상담 → 작은 안내
+  function cmpBlock(text, ev) {
+    const box = document.createElement('div');
+    box.className = 'cq';
+    const head = aiRow(clean(text));
+    log.removeChild(head);
+    box.appendChild(head);
+    const rows = ev.rows || [], miss = ev.miss || [];
+    const tb = document.createElement('table');
+    tb.className = 'cq-tb';
+    tb.innerHTML = '<thead><tr><th scope="col">제품명 / 규격</th><th scope="col" class="cq-qt">수량</th><th scope="col" class="cq-pc">견적서 단가</th><th scope="col" class="cq-pc">구매 단가</th><th scope="col" class="cq-ac"><span class="qc-sr">담기</span></th></tr></thead>';
+    const tbody = document.createElement('tbody');
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      const d = r.theirs == null ? null : r.ours - r.theirs;
+      const c1 = document.createElement('td');
+      c1.appendChild(nameCell(r.our_name || r.name, r.our_spec || r.spec, false));
+      if ((r.alts || []).length) c1.appendChild(altLink(r.alts.length, op => altModal(r, true, op)));
+      tr.appendChild(c1);
+      tr.insertAdjacentHTML('beforeend', `<td class="cq-qt">${esc(qtyText(r.qty, r.unit))}</td><td class="cq-pc">${esc(priceOr(r.theirs))}</td>`
+        + `<td class="cq-pc"><div style="font-weight:${d != null && d < 0 ? 700 : 400};color:${fgOf(d)}">${esc(won(r.ours))}</div>${diffHtml(d)}</td>`);
+      const c5 = document.createElement('td');
+      c5.className = 'cq-ac';
+      c5.appendChild(addBtn((r.our_name || r.name) + ' ' + (r.our_spec || ''), () => cmpAdd(r.product_id, r.qty)));
+      tr.appendChild(c5);
+      tbody.appendChild(tr);
+    });
+    miss.forEach(m => {
+      const tr = document.createElement('tr');
+      tr.className = 'is-miss';
+      const c1 = document.createElement('td');
+      c1.appendChild(nameCell(m.name, m.spec, true));
+      if ((m.alts || []).length) c1.appendChild(altLink(m.alts.length, op => altModal(m, false, op)));
+      tr.appendChild(c1);
+      tr.insertAdjacentHTML('beforeend', `<td class="cq-qt">${esc(qtyText(m.qty, m.unit))}</td><td class="cq-pc">${esc(priceOr(m.theirs))}</td><td class="cq-pc cq-none">일치 상품 없음</td><td class="cq-ac"></td>`);
+      tbody.appendChild(tr);
+    });
+    tb.appendChild(tbody);
+    box.appendChild(tb);
+
+    const t = ev.totals || {};
+    if ((t.their || 0) > 0) {
+      const gap = t.gap || 0;
+      const label = ev.vat === 'in' ? '견적서 상품 금액(부가세 별도)' : miss.length ? '견적서 상품 금액 (일치 상품 기준)' : '견적서 상품 금액';
+      const pct = Number(t.pct || 0).toFixed(1);
+      const sec = document.createElement('section');
+      sec.className = 'cq-sum';
+      sec.setAttribute('aria-label', '금액 비교');
+      sec.innerHTML = `<div class="cq-sum-row"><span>${esc(label)}</span><span class="cq-sum-v">${esc(won(t.their))}</span></div>`
+        + `<div class="cq-sum-row is-our"><span>구매 상품 금액</span><span>${esc(won(t.our))}</span></div>`
+        + `<div class="cq-sum-line"></div><div class="cq-sum-gap"><span>${gap < 0 ? '절감 금액' : gap > 0 ? '추가 금액' : '차액'}</span>`
+        + `<div><div class="cq-gap-v" style="color:${gap === 0 ? CMP_HI : fgOf(gap)}">${esc(won(Math.abs(gap)))}</div>`
+        + `<div class="cq-gap-s" style="color:${dfgOf(gap)}">${gap < 0 ? pct + '% 저렴' : gap > 0 ? pct + '% 높음' : '같음'}</div></div></div>`;
+      box.appendChild(sec);
+    }
+    if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });
+    const foot = document.createElement('p');
+    foot.className = 'cq-foot';
+    foot.textContent = '견적서 단가는 사진에서 읽은 값으로 실제와 다를 수 있습니다. 금액은 부가세 별도이며 운반비는 포함하지 않았습니다.';
+    box.appendChild(foot);
+    return box;
+  }
+
+  // 부가세를 모를 때: 누르면 답이 대화에 들어가고 비교 표가 나온다
+  function vatChips(row, ev) {
+    const wrap = document.createElement('div');
+    wrap.className = 'cq-chips';
+    (ev.options || []).forEach(o => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'qc-chip cq-chip'; b.textContent = o.label;
+      b.addEventListener('click', () => {
+        if (busy) return;
+        request({ action: 'compare_vat', answer: o.answer }, o.label, '견적서를 읽고 토목몰 가격과 비교하고 있어요', 70000, '');
+      });
+      wrap.appendChild(b);
+    });
+    row.querySelector('.qc-a-body').appendChild(wrap);
+  }
+
+  // [+]: 창 안 목록에 담기(견적서 수량) — 담았다는 알림은 띄우지 않고 견적 목록 숫자만 바뀜(11-30 결정)
+  async function cmpAdd(pid, qty) {
+    if (!pid) return;
+    const d = await listChange({ action: 'cmp_add', product_id: pid, qty: qty == null ? 0 : qty }, '담지 못했어요. 다시 시도해 주세요.');
+    if (d && d.login_required) guestModal();
+  }
+
+  // 창 안 가운데 창(대안·하중 확인·회원 전용) — 한 번에 하나
+  let cmpModalEl = null, cmpModalOpener = null;
+  function openCmpModal(inner, opener, role) {
+    closeCmpModal(false);
+    const wrap = document.createElement('div');
+    wrap.className = 'cq-modal-wrap';
+    const dlg = document.createElement('div');
+    dlg.className = 'cq-modal';
+    dlg.setAttribute('role', role || 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.appendChild(inner);
+    wrap.appendChild(dlg);
+    wrap.addEventListener('click', e => { if (e.target === wrap) closeCmpModal(); });
+    wrap.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const els = Array.from(dlg.querySelectorAll('button, [tabindex="0"]')).filter(el => !el.disabled && el.offsetParent !== null);
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    panel.appendChild(wrap);
+    cmpModalEl = wrap;
+    cmpModalOpener = opener || document.activeElement;
+    const f = dlg.querySelector('[data-focus]') || dlg.querySelector('button');
+    if (f) f.focus();
+    return dlg;
+  }
+  let cmpBack = null;   // 대안 창 위에 하중 확인 창을 띄웠을 때 — 닫으면 대안 창으로 돌아감
+  function closeCmpModal(restore) {
+    if (!cmpModalEl) return;
+    cmpModalEl.remove();
+    cmpModalEl = null;
+    if (cmpBack) {
+      const b = cmpBack;
+      cmpBack = null;
+      b.el.hidden = false; cmpModalEl = b.el; cmpModalOpener = b.opener;
+      const f = b.el.querySelector('.cq-x');
+      if (f) f.focus();
+      return;
+    }
+    if (restore !== false && cmpModalOpener && document.body.contains(cmpModalOpener)) cmpModalOpener.focus();
+    cmpModalOpener = null;
+  }
+  function xBtn() {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'qc-ib cq-x'; b.setAttribute('aria-label', '닫기');
+    b.innerHTML = SVG_X;
+    b.addEventListener('click', () => closeCmpModal());
+    return b;
+  }
+
+  // 비회원: 회원 전용 안내 창(닫기는 오른쪽 위 X) — 회원가입·로그인은 사이트 로그인 창(app/layout.php openAuthModal)
+  function guestModal(opener) {
+    const inner = document.createElement('div');
+    inner.className = 'cq-guest';
+    inner.innerHTML = '<p class="cq-guest-msg" id="cq-guest-msg">회원 전용 기능입니다.<br>회원가입이나 로그인을 해주세요.</p><div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="signup">회원가입</button><button type="button" class="qc-btn qc-pri" data-a="login">로그인</button></div>';
+    inner.prepend(xBtn());
+    inner.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+      closeCmpModal(false);
+      if (typeof window.openAuthModal === 'function') window.openAuthModal(b.dataset.a === 'signup' ? 'register' : 'login');
+      else location.href = '/login.php';
+    }));
+    const dlg = openCmpModal(inner, opener, 'alertdialog');
+    dlg.setAttribute('aria-labelledby', 'cq-guest-msg');
+  }
+
+  // 하중 등급이 낮은 대안: 같은 문구 + '견적 목록에 담으시겠습니까?' [취소]/[담기]
+  function warnModal(tip, onOk) {
+    const inner = document.createElement('div');
+    inner.className = 'cq-warn';
+    inner.innerHTML = `<p class="cq-warn-msg" id="cq-warn-msg">${esc(tip)}</p><p class="cq-warn-q">견적 목록에 담으시겠습니까?</p><div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="no">취소</button><button type="button" class="qc-btn qc-pri" data-a="ok">담기</button></div>`;
+    const back = cmpModalEl ? { el: cmpModalEl, opener: cmpModalOpener } : null;
+    if (back) { cmpModalEl.hidden = true; cmpModalEl = null; }
+    inner.querySelector('[data-a="no"]').addEventListener('click', () => closeCmpModal());
+    inner.querySelector('[data-a="ok"]').addEventListener('click', () => { closeCmpModal(); onOk(); });
+    const dlg = openCmpModal(inner, back ? null : document.activeElement, 'alertdialog');
+    cmpBack = back;
+    dlg.setAttribute('aria-labelledby', 'cq-warn-msg');
+  }
+
+  // 대안 상품 창: 견적서 상품(규격·수량 / 견적서 단가) → 구매 가능 상품 목록(왜 대안인지, 견적서 단가와 차이, [+])
+  function altModal(r, matched, opener) {
+    const inner = document.createElement('div');
+    inner.className = 'cq-altbox';
+    inner.appendChild(xBtn());
+    inner.insertAdjacentHTML('beforeend', '<h2 class="cq-alt-title" id="cq-alt-title">대안 상품</h2>'
+      + `<div class="cq-cur"><div class="cq-cur-label">견적서 상품</div><div class="cq-cur-name" title="${esc(r.name)}">${esc(r.name)}</div>`
+      + `<div class="cq-cur-row"><div class="cq-cur-meta"><div>${esc(specX(r.spec))}</div><div>수량 ${esc(qtyText(r.qty, r.unit))}</div></div>`
+      + `<div class="cq-cur-price"><div class="cq-cur-label">견적서 단가</div><div class="cq-cur-won">${esc(priceOr(r.theirs))}</div></div></div></div>`
+      + '<div class="cq-mg cq-mg-head"><span>구매 가능 상품</span><span>구매 단가</span><span></span></div>');
+    const list = document.createElement('div');
+    const altRow = (a) => {
+      const row = document.createElement('div');
+      row.className = 'cq-mg cq-mr';
+      const d = r.theirs == null ? null : a.price - r.theirs;
+      const why = a.kind === 'same' && a.same_product ? '동일 상품' : (CMP_WHY[a.kind] || '');
+      const left = document.createElement('div');
+      left.style.minWidth = '0';
+      left.appendChild(nameCell(a.name, a.spec, false));
+      left.insertAdjacentHTML('beforeend', `<div class="cq-why${a.kind === 'grade' ? ' is-low' : ''}">${esc(why)}${a.tip ? `<button type="button" class="cq-tip" aria-label="주의 안내: ${esc(a.tip)}">${SVG_TIP}<span class="cq-bub" role="tooltip">${esc(a.tip)}</span></button>` : ''}</div>`);
+      row.appendChild(left);
+      row.insertAdjacentHTML('beforeend', `<div class="cq-mp"><div style="font-size:13px;font-weight:700;color:${fgOf(d)}">${esc(won(a.price))}</div>${diffHtml(d)}</div>`);
+      row.appendChild(addBtn(a.name + ' ' + (a.spec || ''), () => a.tip ? warnModal(a.tip, () => cmpAdd(a.product_id, r.qty)) : cmpAdd(a.product_id, r.qty)));
+      list.appendChild(row);
+    };
+    if (matched) altRow({ product_id: r.product_id, name: r.our_name, spec: r.our_spec, price: r.ours, kind: 'same', same_product: true, tip: '' });
+    (r.alts || []).forEach(altRow);
+    inner.appendChild(list);
+    const dlg = openCmpModal(inner, opener, 'dialog');
+    dlg.classList.add('is-alt');
+    dlg.setAttribute('aria-labelledby', 'cq-alt-title');
   }
 
   // ── 이벤트 연결 ────────────────────────────────────
@@ -630,7 +997,7 @@
   }));
   panel.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!sheet.hidden) closeSheet(); else setOpen(false);
+    if (cmpModalEl) closeCmpModal(); else if (!sheet.hidden) closeSheet(); else setOpen(false);
   });
   input.addEventListener('input', () => { grow(); syncSend(); });
   input.addEventListener('keydown', e => {

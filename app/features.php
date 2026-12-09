@@ -55,6 +55,22 @@ function ai_quick_photo_enabled(?bool $set = null): bool
     return $override ?? FEATURE_AI_QUICK_PHOTO;
 }
 
+// 비교견적(마스터님 결정 2026-12-07~09, 시안 'CompareQuoteAfter') — '비교견적 해보기' 사진을 CLOVA OCR(표 추출)+gpt-4o-mini 로 읽어
+// 품목·규격·수량·단가를 토목몰 회원가와 비교(같은 제품·대안·부가세 기준 맞추기), 로그인 회원만. 담기는 표의 [+]로 고객이 직접.
+// false: 예전 사진 올리기(A10 — gpt-4o 로 품목만 읽어 견적 목록에 바로 담기, 비회원도)로 돌아간다.
+// 켜 두어도 CLOVA 키(CLOVA_OCR_URL·CLOVA_OCR_SECRET)가 없는 서버에서는 예전 사진 올리기로 동작한다
+const FEATURE_AI_COMPARE_QUOTE = true;
+
+/**
+ * 비교견적 켜짐 여부(사진 첨부 FEATURE_AI_QUICK_PHOTO 가 켜져 있을 때만 의미). 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다.
+ */
+function ai_compare_quote_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? (FEATURE_AI_COMPARE_QUOTE && trim((string) getenv('CLOVA_OCR_URL')) !== '' && trim((string) getenv('CLOVA_OCR_SECRET')) !== '');
+}
+
 // 설치 길이·질문 방식 개선(사용자 결정 2026-11-26 B안) — 여러 줄 설치 읽기('10m씩 2줄'·'10m, 15m'·'총 30m 3줄')·줄마다 수량 계산,
 // 공통 질문 방식 구역(안내형 질문·단위와 예시·한 번에 묻기), 경계석 = 설치 길이·흄관 = 관류 질문. 기존 AI 상담·빠른 상담 공통.
 // false: 반영 전처럼(한 줄 합계 계산, 반영 전 프롬프트 문장 — app/install_runs_legacy.php). 가격·단가 계산은 켜고 끄는 것과 관계없이 그대로
@@ -82,6 +98,19 @@ function ai_similar_products_enabled(?bool $set = null): bool
     static $override = null;
     if ($set !== null) { $override = $set; }
     return $override ?? FEATURE_AI_SIMILAR_PRODUCTS;
+}
+
+// 빠른 상담 추천 제품 표·직접 담기(마스터님 요청 2026-12-09) — 대화에서 제품을 추천하면 답 아래 추천 제품 표를 보이고,
+// 고객이 줄마다 [담기]를 눌러 견적 목록에 담는다(AI 가 바로 담지 않음 — 고객이 '담아 줘'라고 할 때만). 답 글에서 배송 지역(운임)을 묻지 않음(두 상담 공통).
+// 견적서 사진(비교견적)은 그대로 읽은 품목을 바로 담는다. false: 반영 전처럼(AI 가 1개를 바로 담고 글만, 배송 지역 묻는 한 줄)
+const FEATURE_AI_QUICK_PICK_TABLE = true;
+
+/** 빠른 상담 추천 표·직접 담기 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_quick_pick_table_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_QUICK_PICK_TABLE;
 }
 
 // 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)

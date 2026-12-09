@@ -716,6 +716,7 @@ function render_quick_chat(): void
 <link rel="stylesheet" href="/assets/quick-chat.css?v=<?= e($v) ?>">
 <?php
     $photo   = ai_quick_photo_enabled();
+    $compare = $photo && ai_compare_quote_enabled();   // 비교견적(12-09) — 사진을 토목몰 가격과 비교(회원 전용)
     $doc     = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
     $xIcon   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     $regions = freight_sido_list();   // 배송 지역 17개 시·도(견적 요청 화면과 같은 목록·순서)
@@ -724,7 +725,7 @@ function render_quick_chat(): void
     <?= sprintf($doc, 20) ?>
     <span>AI 빠른 상담</span>
 </button>
-<section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
+<section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" data-pick="<?= ai_quick_pick_table_enabled() ? '1' : '0' ?>" data-compare="<?= $compare ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
@@ -766,7 +767,11 @@ function render_quick_chat(): void
             <div class="qc-sheet-part" data-sheet="help" data-title="이렇게 쓰세요" hidden>
                 <ol class="qc-steps">
                     <li><b>1</b><span>현장·자재·규격·수량을 한 번에 적어 주세요. 예: 주차장 배수로 그레이팅 폭 300, 20m</span></li>
+<?php if (ai_quick_pick_table_enabled()): ?>
+                    <li><b>2</b><span>맞는 제품을 추천해 드려요. 원하는 제품의 [담기]를 누르면 견적 목록에 담겨요. 수량을 모르면 설치 길이·면적만 말해도 돼요.</span></li>
+<?php else: ?>
                     <li><b>2</b><span>맞는 제품을 찾아 견적 목록에 바로 담아요. 수량을 모르면 설치 길이·면적만 말해도 돼요.</span></li>
+<?php endif; ?>
                     <li><b>3</b><span>[견적 목록]에서 수량을 고치고 배송 지역을 고르면 운반비까지 계산돼요.</span></li>
                     <li><b>4</b><span>[견적 요청하기]를 누르면 사이트 견적 요청 화면으로 이어져요.</span></li>
                 </ol>
@@ -774,8 +779,14 @@ function render_quick_chat(): void
 <?php if ($photo): ?>
             <div class="qc-sheet-part" data-sheet="photo" data-title="비교견적 해보기" hidden>
                 <ul class="qc-guide">
+<?php if ($compare): ?>
+                    <li>다른 곳에서 받은 견적서 사진을 올리면 같은 제품을 토목몰 가격으로 비교해 드려요.</li>
+                    <li>사진 한 장에 품목 10개까지 읽어요. 10개가 넘으면 10개씩 나눠 찍어 올려 주세요.</li>
+                    <li>사진에서 품목·규격·수량·단가만 읽고, 상호·이름·연락처 같은 정보는 사용하지 않아요.</li>
+<?php else: ?>
                     <li>견적서·자재 목록 사진을 올리면 AI가 품목을 찾아 견적 목록에 바로 담아 드려요.</li>
                     <li>사진에서 품목·규격·수량만 읽고, 이름·연락처 같은 개인정보는 사용하지 않아요.</li>
+<?php endif; ?>
                     <li>jpg·png 형식, 10MB 이하 사진만 올릴 수 있어요.</li>
                 </ul>
                 <div class="qc-drop" id="qc-drop" role="button" tabindex="0" aria-label="사진을 끌어다 놓거나 눌러서 올리기">

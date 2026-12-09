@@ -2852,7 +2852,7 @@ function quote_tool_result(array $quote, ?string $regionError): array
             'has_inquiry'  => $quote['has_inquiry'],
         ],
         'quote_note' => '견적 카드가 화면에 보인다. 금액을 다시 나열하지 말 것.'
-            . ($quote['region'] === null ? ' 배송 지역이 없으니 시·도를 알려 주면 예상 운임까지 계산해 준다고 한 줄 안내.' : '')
+            . ($quote['region'] === null ? (ai_quick_pick_table_enabled() ? ' 배송 지역은 묻지 않는다(운임은 견적 목록·견적 요청 화면에서 고객이 지역을 골라 계산 — 12-09).' : ' 배송 지역이 없으니 시·도를 알려 주면 예상 운임까지 계산해 준다고 한 줄 안내.') : '')
             . ($f['status'] === 'missing_weight' ? ' 중량 정보가 없는 품목이 있어 운임은 담당자가 따로 확인한다.' : '')
             . ($f['status'] === 'negotiate' ? ' 이 지역 운임은 담당자와 별도 협의.' : ''),
     ];
