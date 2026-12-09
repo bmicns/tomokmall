@@ -156,7 +156,6 @@ render_header($p['name']);
 .pd-info-area > .pd-product-name{overflow-wrap:anywhere}
 /* 상품명 아래 줄: 왼쪽 상태 배지, 오른쪽 관심상품 버튼(배지가 없어도 버튼은 오른쪽 정렬) */
 .pd-badge-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
-.pd-badge-row .pd-badges{margin-top:0}
 .pd-badge-row .pd-fav-btn{margin-left:auto}
 /* 관심상품 버튼 — 전역 button:hover(진한 파랑 배경·흰 글자)·button:disabled(회색)가 덮지 않도록 상태별 색을 명시.
    글자 길이가 달라도(추가/추가됨) 크기가 변하지 않게 min-width 고정. focus-visible 은 전역 규칙 유지 */
@@ -174,11 +173,6 @@ render_header($p['name']);
 .pd-qty-stepper .pd-qty-input, .pd-qty-stepper .pd-qty-input:focus{width:64px;padding:0 4px;border:none;border-left:1px solid var(--color-border);border-right:1px solid var(--color-border);border-radius:0;background:#fff;font-size:15px;font-weight:600;color:var(--color-text-primary);text-align:center;-moz-appearance:textfield;appearance:textfield}
 .pd-qty-input::-webkit-outer-spin-button, .pd-qty-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pd-qty-unit{font-size:13px;color:var(--color-text-secondary)}
-.pd-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-.pd-bdg{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:6px}
-.pd-bdg-load{background:#EEF1F4;color:#5B6B7B}
-.pd-bdg-ks{background:#F0EDFA;color:#6B4FBF}
-.pd-bdg-stock{background:#E7F6ED;color:#1F9D57}
 .pd-divider{border:none;border-top:1px solid var(--color-border);margin:14px 0}
 /* 가격 */
 .pd-price-row{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
@@ -337,22 +331,7 @@ render_header($p['name']);
             <?php if (!empty($p['description'])): ?>
             <div class="pd-desc"><?= nl2br(e($p['description'])) ?></div>
             <?php endif; ?>
-            <?php
-            // 상품명·설명에서 상태 배지 도출
-            $pdBadges = [];
-            $pdNm = (string) $p['name'];
-            if (mb_strpos($pdNm, '안전중하중') !== false)      $pdBadges[] = ['load', '안전중하중'];
-            elseif (mb_strpos($pdNm, '중하중') !== false)       $pdBadges[] = ['load', '중하중'];
-            // KS 배지는 상품명의 KS 표기로만 — 설명에 '국가표준 KS F 4403 대상 종류' 같은 표준 안내가 들어가도 인증처럼 보이지 않게(2026-11-05 상품 설명 정비)
-            if (mb_stripos($pdNm, 'KS') !== false) $pdBadges[] = ['ks', 'KS'];
-            if ((int) ($p['stock_qty'] ?? 0) > 0)               $pdBadges[] = ['stock', '재고 보유'];
-            ?>
             <div class="pd-badge-row">
-                <?php if ($pdBadges): ?>
-                <div class="pd-badges">
-                    <?php foreach ($pdBadges as $b): ?><span class="pd-bdg pd-bdg-<?= $b[0] ?>"><?= e($b[1]) ?></span><?php endforeach; ?>
-                </div>
-                <?php endif; ?>
                 <button type="button" class="pd-fav-btn<?= $isFavorite ? ' is-added' : '' ?>" id="pd-fav-btn"
                         data-pid="<?= (int)$p['id'] ?>" data-logged-in="<?= $loggedIn ? '1' : '0' ?>"><?= $isFavorite ? '관심상품에 추가됨' : '관심상품에 추가' ?></button>
             </div>
