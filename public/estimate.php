@@ -70,8 +70,8 @@ render_header('견적 요청');
 
 /* 품목 테이블 */
 .est-items{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:0}
-.est-items th{background:var(--color-bg-secondary);padding:10px 14px;text-align:left;font-weight:600;border-bottom:2px solid var(--color-border)}
-.est-items td{padding:10px 14px;border-bottom:1px solid var(--color-border);vertical-align:middle}
+.est-items th{background:var(--color-bg-secondary);padding:8px 16px;text-align:left;font-weight:600;border-bottom:2px solid var(--color-border)}
+.est-items td{padding:12px 16px;border-bottom:1px solid var(--color-border);vertical-align:middle}
 .est-items .num{text-align:right;white-space:nowrap}   /* '14,300,000원'의 '원'이 다음 줄로 넘어가지 않게(사용자 피드백 11-25) */
 .est-items .qty-cell{display:flex;align-items:center;gap:6px;justify-content:center}
 .est-items input.qty-input{width:72px;height:32px;padding:0 4px;background:#fff;border:1px solid var(--color-border);text-align:center;font-size:13px;font-family:var(--font)}   /* 세 자리 수량(500)이 잘리지 않게 — 전역 입력창 여백·회색 배경 덮기(11-25) */
@@ -83,8 +83,8 @@ render_header('견적 요청');
 .est-final-row{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:14px 14px;background:var(--color-bg-secondary);font-size:15px;font-weight:700;border-top:2px solid var(--color-border);margin-bottom:32px}
 .est-final-row span:last-child{font-size:20px;color:var(--color-primary)}
 /* 배송 지역·예상 운임 */
-.est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:6px;padding:14px 14px 11px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
-.est-freight-grid{width:420px;display:grid;grid-template-columns:1fr 130px 150px 40px;align-items:center;column-gap:10px;row-gap:8px;font-size:14px;font-weight:700}
+.est-freight-row{display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding:16px 16px 12px;background:var(--color-bg-secondary);border-top:1px solid var(--color-border)}
+.est-freight-grid{width:420px;display:grid;grid-template-columns:1fr 130px 150px 40px;align-items:center;column-gap:8px;row-gap:8px;font-size:14px;font-weight:700}
 /* 배송 지역 = 시·도 + 시·군·구 + 돋보기 검색 + 경유지(시안 FreightEstAfter 12-07, public/assets/freight-region.js) */
 .est-freight-grid .est-fr-val{grid-column:2 / 5}
 .est-fic{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);background:#fff;color:#555;cursor:pointer;font-size:12px;font-weight:400;font-family:var(--font);padding:0}
@@ -95,9 +95,9 @@ render_header('견적 요청');
 .est-fsg[hidden]{display:none}
 .est-fsg li{border-bottom:1px solid #EEEEEE}
 .est-fsg li:last-child{border-bottom:none}
-.est-fsg button{display:block;width:100%;height:34px;text-align:left;padding:0 14px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-fsg button{display:block;width:100%;height:34px;text-align:left;padding:0 12px;border:none;background:none;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-fsg button:hover{background:#F5F5F5}
-.est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
+.est-fvia{grid-column:2 / 5;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--color-text-primary);cursor:pointer}
 .est-fvia input{width:16px;height:16px;margin:0;accent-color:var(--color-primary)}
 .est-slot{display:contents}
 .est-freight-grid [hidden],.est-freight-grid .est-slot[hidden]{display:none}
@@ -105,7 +105,7 @@ render_header('견적 요청');
 /* 출발지 = 상품 업체의 지역(고를 수 없음), 업체가 여러 곳이면 줄마다(12-09) */
 .est-from-l{font-weight:400;color:var(--color-text-secondary)}
 .est-from-v{grid-column:2 / 5;display:flex;flex-direction:column;gap:4px;font-weight:400;color:var(--color-text-primary)}
-.est-freight-grid select{height:40px;padding:0 10px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-freight-grid select{height:40px;padding:0 12px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
 .est-freight-val.is-pending{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
@@ -114,7 +114,7 @@ render_header('견적 요청');
 /* 품목 줄 단위중량(시안 12-08) */
 .est-wk{display:block;font-size:12px;font-weight:400;color:var(--color-text-secondary);margin-top:4px;line-height:1.4}
 /* 운임 계산 내용 = 이름표 + 값 줄, 업체가 여러 곳이면 업체마다 + 업체별 운임 합계(시안 12-09) */
-.est-fd{width:420px;margin:2px 0 0;padding:10px 0 0;border-top:1px solid var(--color-border);display:grid;grid-template-columns:72px 1fr;column-gap:12px;row-gap:4px;font-size:13px;line-height:1.5}
+.est-fd{width:420px;margin:2px 0 0;padding:12px 0 0;border-top:1px solid var(--color-border);display:grid;grid-template-columns:72px 1fr;column-gap:12px;row-gap:4px;font-size:13px;line-height:1.5}
 .est-fd dt{color:var(--color-text-secondary)}
 .est-fd dd{margin:0;text-align:right;color:var(--color-text-primary);overflow-wrap:anywhere}
 .est-fd dd b{font-weight:600}
@@ -123,16 +123,16 @@ render_header('견적 요청');
 .est-fph:first-child{margin-top:0}
 .est-fsum{grid-column:1 / 3;display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid #E5E5E5;font-weight:600;color:var(--color-text-primary)}
 /* 금액 모음: 상품 합계 > 예상 운임비 > 부가세 > 최종 예상 결제금액(시안 12-08) */
-.est-sum{display:flex;flex-direction:column;align-items:flex-end;padding:12px 14px 14px;background:var(--color-bg-secondary);border-top:2px solid var(--color-border);border-bottom:1px solid var(--color-border)}
+.est-sum{display:flex;flex-direction:column;align-items:flex-end;padding:12px 16px 16px;background:var(--color-bg-secondary);border-top:2px solid var(--color-border);border-bottom:1px solid var(--color-border)}
 .est-sr{width:420px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:4px 0;font-size:14px;color:var(--color-text-primary)}
 .est-sr small{font-size:12px;font-weight:400;color:var(--color-text-secondary)}
 .est-sv,.est-fv{font-size:16px;font-weight:700;color:var(--color-text-primary);white-space:nowrap}
 .est-fv.is-pending{font-size:14px;font-weight:600;color:var(--color-text-secondary)}
 .est-sr-vat{font-size:13px;color:var(--color-text-secondary)}
-.est-sr-fin{margin-top:6px;padding-top:10px;border-top:1px solid var(--color-border);font-size:15px;font-weight:700}
+.est-sr-fin{margin-top:8px;padding-top:12px;border-top:1px solid var(--color-border);font-size:15px;font-weight:700}
 .est-sr-fin .a{font-size:20px;color:var(--color-primary);white-space:nowrap}
 .est-sr-fin small{margin-left:4px;font-size:13px;font-weight:600}
-.est-note{list-style:none;margin:0 0 32px;padding:6px 14px 0;text-align:left;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.est-note{list-style:none;margin:0 0 32px;padding:8px 16px 0;text-align:left;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
 .est-vat-row small{font-size:12px;font-weight:400}
 .est-final-row .est-amt-suffix{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
 .est-final-note{text-align:right;font-size:12px;color:var(--color-text-secondary);padding:6px 14px 0;line-height:1.6}

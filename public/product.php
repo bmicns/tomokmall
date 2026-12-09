@@ -425,9 +425,9 @@ render_header($p['name']);
             /* 운반비 계산기(시안 FreightDetailAfter 12-07, 지역 = 시·군 + 검색 + 경유지) */
             .pf-in{display:flex;align-items:center;gap:8px}
             .pf-in label{width:38px;font-size:13px;color:#777777}
-            .pf-in input{width:90px;padding:6px 8px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;background:#F3F3F3}
+            .pf-in input{width:90px;padding:8px 8px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;background:#F3F3F3}
             .pf-u{font-size:13px;color:#777777}
-            .pf-dest{display:flex;align-items:center;gap:6px;margin-top:8px}
+            .pf-dest{display:flex;align-items:center;gap:8px;margin-top:8px}
             .pf-lb{flex-shrink:0;width:40px;font-size:13px;color:#777777}
             .pf-dest select{flex:1 1 0;min-width:0;height:40px;padding:0 32px 0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23777777' stroke-width='1.5'/></svg>") no-repeat right 12px center}
             .pf-dest select:focus,.pf-q:focus{outline:none;border-color:#004EA1}
@@ -438,25 +438,26 @@ render_header($p['name']);
             .pf-sg{position:absolute;left:0;right:0;top:100%;z-index:100;list-style:none;margin:2px 0 0;padding:0;max-height:282px;overflow-y:auto;border:1px solid #DDDDDD;border-radius:0;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08)}
             .pf-sg li{border-bottom:1px solid #EEEEEE}
             .pf-sg li:last-child{border-bottom:none}
-            .pf-sg button{display:block;width:100%;height:34px;text-align:left;padding:0 14px;border-radius:0;border:none;background:none;font-size:13px;font-family:inherit;color:#222222;cursor:pointer}
+            .pf-sg button{display:block;width:100%;height:34px;text-align:left;padding:0 12px;border-radius:0;border:none;background:none;font-size:13px;font-family:inherit;color:#222222;cursor:pointer}
             .pf-sg button:hover{background:#F5F5F5}
-            .pf-sg .none{padding:8px 14px;font-size:13px;color:#777777}
-            .pf-via{display:flex;align-items:center;gap:6px;margin:10px 0 0 46px;font-size:13px;color:#222222;cursor:pointer}
+            .pf-sg .none{padding:8px 12px;font-size:13px;color:#777777}
+            .pf-via{display:flex;align-items:center;gap:8px;margin:12px 0 0 48px;font-size:13px;color:#222222;cursor:pointer}
             .pf-via input{width:16px;height:16px;margin:0;accent-color:#004EA1}
-            .rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:2px 0 8px;padding:12px 0;border-top:1px solid #e2e8f4;border-bottom:1px solid #e2e8f4}
+            .rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;margin:2px 0 8px;padding:12px 0;border-top:1px solid #e2e8f4;border-bottom:1px solid #e2e8f4}
             .rt-i{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:#222222}
             .rt-b{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:#EEF4FB;border:1px solid #A9C4E4;color:#004EA1;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
             .rt-v{min-width:0;overflow-wrap:anywhere}
             .pf-wait{font-size:13px;color:#777777}
             .pf-calc{display:block;width:100%;height:44px;margin-top:12px;background:#004EA1;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
             .pf-calc:hover{background:#003A7A}
-            .pf-out{margin-top:10px;font-size:14px;color:#222222;line-height:1.6}
+            .pf-out{margin-top:12px;font-size:14px;color:#222222;line-height:1.6}
             .pf-out strong{color:#004EA1;font-weight:700}
             .pf-sub{font-size:12.5px;color:#777777}
+            .pd-freight{padding:16px}
             /* 예상 운임 = 이름 왼쪽, 금액 오른쪽 크게(시안 12-08) */
-            .pf-t{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;color:#222222;line-height:1.4;margin-bottom:10px}
+            .pf-t{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:#222222;line-height:1.4;margin-bottom:12px}
             .pf-tic{flex-shrink:0;color:#004EA1}
-            .pf-cost{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px;font-size:15px;font-weight:700;color:#222222}
+            .pf-cost{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-size:15px;font-weight:700;color:#222222}
             .pf-cost small{margin-left:4px;font-size:12px;font-weight:400;color:#777777}
             .pf-cost strong{color:#e12020;font-size:20px;font-weight:800;white-space:nowrap}
             .pf-ask{color:#222222;font-size:18px;font-weight:700}
@@ -469,12 +470,12 @@ render_header($p['name']);
             }
             .pf-sur{margin-top:4px;font-size:13px;color:#222222;line-height:1.6}
             .pf-sur b{font-weight:600}
-            .pf-note{margin:10px 0 0;padding:8px 0 0;border-top:1px solid #e2e8f4;list-style:none}
+            .pf-note{margin:12px 0 0;padding:8px 0 0;border-top:1px solid #e2e8f4;list-style:none}
             .pf-note li{position:relative;padding-left:0;font-size:12px;color:#777777;line-height:1.6}
             .pf-note a{color:#004EA1;text-decoration:underline}
             .pf-sg[hidden],.pf-dest[hidden]{display:none}
             /* 출발지 = 상품 업체의 지역(고를 수 없음, 시안 FreightDetailAfter 12-08) */
-            .pf-from{display:flex;align-items:center;gap:6px;margin-top:8px;min-height:24px}
+            .pf-from{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:24px}
             .pf-from-v{font-size:14px;color:#222222}
             </style>
             <?php $frOrigin = freight_product_origin($p['external_source'] ?? null, freight_vendor_origins(db())); ?>

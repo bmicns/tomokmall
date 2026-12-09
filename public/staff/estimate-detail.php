@@ -90,37 +90,37 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fee-field input{flex:1;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right;outline:none}
 .fee-field input:focus{border-color:#003580}
 /* 운반비 자동 계산 + 담당자 할증(12-08 결정: 기본 운반비는 T map 거리, 특수 지역·현장 할증은 담당자가 더함) */
-.fr-calc{margin:4px 0 12px;padding:10px;border:1px solid #e8eaed;border-radius:6px;background:#fafbfc;font-size:12px}
-.fr-calc-t{font-weight:600;color:#333;margin-bottom:6px}
-.fr-calc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;position:relative}
-.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 6px;background:#fff}
+.fr-calc{margin:4px 0 12px;padding:12px;border:1px solid #e8eaed;border-radius:6px;background:#fafbfc;font-size:12px}
+.fr-calc-t{font-weight:600;color:#333;margin-bottom:8px}
+.fr-calc-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;position:relative}
+.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 8px;background:#fff}
 /* 지역 목록 = 고객 화면과 같은 직접 만든 목록(public/assets/freight-region.css), 이 화면 크기에 맞춤 */
 .fr-calc-row .dd{flex:1}
 .fr-calc-row .dd .dd-btn,.fr-calc-row .dd .dd-btn:hover{height:30px;padding:0 24px 0 8px;border-color:#e8eaed;border-radius:5px;font-size:12px;background-position:right 8px center}
 .fr-calc-row .dd-list{max-height:242px}
 .fr-calc-row .dd-list button{height:30px;font-size:12px;padding:0 8px}
-.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right}
+.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:4px 8px;font-size:12px;text-align:right}
 .fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:11px;padding:0}
 .fr-qw{flex:1;position:relative;display:flex;min-width:0}
 .fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;padding:0 8px;font-size:12px}
 .fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:5px;background:#fff}
 .fr-sg[hidden]{display:none}
-.fr-sg button{display:block;width:100%;text-align:left;padding:6px 10px;border:none;background:none;font-size:12px;cursor:pointer}
+.fr-sg button{display:block;width:100%;text-align:left;padding:8px 12px;border:none;background:none;font-size:12px;cursor:pointer}
 .fr-sg button:hover{background:#f5f5f5}
-.fr-btn{height:30px;padding:0 10px;border:1px solid #003580;border-radius:5px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
+.fr-btn{height:30px;padding:0 12px;border:1px solid #003580;border-radius:5px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
 .fr-btn.primary{background:#003580;color:#fff}
-.fr-out{color:#555;line-height:1.6;white-space:pre-line;margin-bottom:6px}
-.fr-base{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#333;margin:2px 0 6px}
+.fr-out{color:#555;line-height:1.6;white-space:pre-line;margin-bottom:8px}
+.fr-base{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#333;margin:2px 0 8px}
 .fr-base[hidden]{display:none}
 .fr-base b{font-size:14px;color:#1a2035}
-.fr-warn{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;line-height:1.5}
+.fr-warn{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;line-height:1.5}
 .fr-warn[hidden]{display:none}
 .fr-warn svg{flex-shrink:0;margin-top:2px}
 .fr-warn-t{color:#c2410c;font-size:12px}
 .fr-warn-s{color:#666;font-size:11px}
-.fr-sur-t{color:#666;margin:6px 0 6px}
+.fr-sur-t{color:#666;margin:8px 0 8px}
 .fr-seg{display:inline-flex;gap:4px;margin-bottom:8px}
-.fr-seg button{border:none;background:none;border-radius:14px;padding:4px 10px;font-size:12px;color:#999;cursor:pointer}
+.fr-seg button{border:none;background:none;border-radius:14px;padding:4px 12px;font-size:12px;color:#999;cursor:pointer}
 .fr-seg button[aria-pressed=true]{background:#eef0f3;color:#1a2035;font-weight:600}
 .fr-seg small{font-size:10px}
 .fr-sur-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
