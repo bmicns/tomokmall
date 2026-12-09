@@ -30,6 +30,29 @@ const CMP_PROMPT = "아래는 건축·토목 자재 견적서 사진을 OCR 로 
     . "단가 칸이 없고 금액만 있으면 unit_price 는 금액÷수량. 운반비·운임·배송비·할인 줄은 품목이 아니다(빼기). "
     . "사람 이름·상호·회사명·전화번호·주소·이메일·사업자번호·계좌는 절대 적지 않는다. 숫자의 쉼표는 빼고 숫자로. 품목은 " . CMP_MAX_ITEMS . "개까지.";
 
+/**
+ * 손글씨·OCR 이 자주 잘못 읽는 표기 → 바른 표기 [정규식, 바꿀 글] (마스터님 12-09 — 잘못 읽은 줄을 모아 반복되는 것을 여기에 더함,
+ * 관리자 '비교견적 점검' 화면·주 1회 분석). 상품 용어로 뜻이 하나뿐인 것만 넣는다(추측해 채우지 않음).
+ */
+const CMP_READ_FIX_NAME = [
+    ['/벤체/u', '벤치'],                         // 손글씨 '치'→'체'(12-09 시험 견적서 4: '벤치1종' → '벤체종')
+    ['/벤치\s*[lI|]\s*종/u', '벤치1종'],        // 숫자 1 을 l·I·| 로
+];
+const CMP_READ_FIX_SPEC = [
+    ['/[øΦφ∅]/u', 'Ø'],
+    ['/(^|[\s*×xX(])[0$]([1-9]\d{2,3})(?!\d)/u', '$1Ø$2'],   // 손글씨 Ø 를 0·$ 로(앞자리 0 인 치수는 없음 — 12-01 실측)
+];
+
+/** 품명·규격의 잘못 읽은 표기를 바로잡음 (순수 함수) → [품명, 규격, 바꾼 것이 있으면 원래 '품명 | 규격'] */
+function cmp_read_fix(string $name, string $spec): array
+{
+    $n = $name;
+    foreach (CMP_READ_FIX_NAME as [$re, $to]) { $n = (string) preg_replace($re, $to, $n); }
+    $s = $spec;
+    foreach (CMP_READ_FIX_SPEC as [$re, $to]) { $s = (string) preg_replace($re, $to, $s); }
+    return [$n, $s, $n === $name && $s === $spec ? '' : trim($name . ' | ' . $spec, ' |')];
+}
+
 // ─────────────────────────────────────────────────────────── 사진 읽기
 
 /** CLOVA OCR 응답 JSON → 줄 글 + 표(행마다 칸 글) (순수 함수). 개인정보 모양은 지운다. */
@@ -142,9 +165,11 @@ function cmp_parse(string $json): ?array
         $name = mb_substr(quick_photo_scrub((string) ($it['name'] ?? '')), 0, 60);
         if ($name === '') { continue; }
         if (count($items) >= CMP_MAX_ITEMS) { $more = true; break; }
+        [$name, $spec, $read] = cmp_read_fix($name, mb_substr(quick_photo_scrub((string) ($it['spec'] ?? '')), 0, 60));
         $items[] = [
             'name'    => $name,
-            'spec'    => mb_substr(quick_photo_scrub((string) ($it['spec'] ?? '')), 0, 60),
+            'spec'    => $spec,
+            'read'    => $read,
             'qty'     => is_numeric($it['qty'] ?? null) && (float) $it['qty'] > 0 ? (float) $it['qty'] : null,
             'unit'    => mb_substr(quick_photo_scrub((string) ($it['unit'] ?? '')), 0, 8),
             'price'   => cmp_num($it['unit_price'] ?? null),
@@ -386,6 +411,9 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
         $q = cmp_ex_vat($it['price'], $vatMode);
         $qty = $it['qty'];
         $base = ['name' => $it['name'], 'spec' => $it['spec'], 'qty' => $qty, 'unit' => $it['unit'] !== '' ? $it['unit'] : '개', 'theirs' => $q];
+        // 점검 화면용(12-09): 바로잡기 전 읽은 글, 애매하게 읽은 줄
+        if (($it['read'] ?? '') !== '') { $base['read'] = $it['read']; }
+        if ($it['unclear']) { $base['unclear'] = true; }
         $row = $it['unclear'] ? null : $find($it['name'], $it['spec']);
         $list = $cands($it['name'], $it['spec']);
         if (!$row) {
@@ -394,6 +422,7 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
         }
         $ours = $priceOf($row);
         $rows[] = $base + ['product_id' => (int) $row['id'], 'ours' => $ours,
+            'score' => quick_match_name_score($it['name'], (string) $row['name']),   // 3 = 이름 같음, 그 밖 = 비슷한 이름으로 찾음(점검 화면)
             'our_name' => (string) $row['name'], 'our_spec' => quick_match_spec_text((string) ($row['spec'] ?? '')),
             'alts' => cmp_alts_matched($it, $row, $list, $q, $priceOf)];
         if ($q === null || $ours <= 0) { $noPrice++; continue; }
@@ -468,4 +497,65 @@ function cmp_find_candidates(string $name, string $spec): array
 function cmp_price_of(array $row): int
 {
     return effective_unit_price($row);
+}
+
+// ─────────────────────────────────────────────────────────── 점검(12-09 마스터님 — 잘못 읽은·잘못 찾은 줄 모으기)
+
+/**
+ * 비교견적 기록(chat_logs 의 compare_quote 이벤트) → 점검 화면 묶음 (순수 함수).
+ * 못 찾은 줄 = 품명(띄어쓰기·괄호 무시)마다, 비슷한 이름으로 찾은 줄 = (견적서 품명 → 찾은 상품)마다, 바로잡은 표기 = 원래 글마다 센다.
+ * 이전 기록(score·read 칸 없음)은 품명 점수를 다시 계산한다.
+ * @param list<array{at:string, ev:array}> $logs  최근 것부터
+ * @return array{sheets:int, lines:int, found:int, exact:int, similar:list<array>, missing:list<array>, fixed:list<array>, unclear:int}
+ */
+function cmp_review(array $logs): array
+{
+    $out = ['sheets' => 0, 'lines' => 0, 'found' => 0, 'exact' => 0, 'similar' => [], 'missing' => [], 'fixed' => [], 'unclear' => 0];
+    $add = static function (array &$bucket, string $key, array $base, string $at, string $example): void {
+        if (!isset($bucket[$key])) { $bucket[$key] = $base + ['count' => 0, 'last' => $at, 'examples' => []]; }
+        $bucket[$key]['count']++;
+        if ($example !== '' && count($bucket[$key]['examples']) < 3 && !in_array($example, $bucket[$key]['examples'], true)) {
+            $bucket[$key]['examples'][] = $example;
+        }
+    };
+    $sim = $miss = $fix = [];
+    foreach ($logs as $log) {
+        $ev = $log['ev'];
+        $at = (string) $log['at'];
+        if (($ev['type'] ?? '') !== 'compare_quote') { continue; }
+        $out['sheets']++;
+        foreach (array_merge($ev['rows'] ?? [], $ev['miss'] ?? []) as $r) {
+            $out['lines']++;
+            if (($r['read'] ?? '') !== '') {
+                $add($fix, (string) $r['read'], ['read' => (string) $r['read'], 'now' => trim($r['name'] . ' | ' . $r['spec'], ' |')], $at, '');
+            }
+        }
+        foreach ($ev['rows'] ?? [] as $r) {
+            $out['found']++;
+            $score = isset($r['score']) ? (int) $r['score'] : quick_match_name_score((string) $r['name'], (string) ($r['our_name'] ?? ''));
+            if ($score >= 3) { $out['exact']++; continue; }
+            $key = quick_match_name_key((string) $r['name']) . '|' . (string) ($r['spec'] ?? '') . '>' . (int) ($r['product_id'] ?? 0);
+            $add($sim, $key, ['name' => (string) $r['name'], 'spec' => (string) ($r['spec'] ?? ''),
+                'our_name' => (string) ($r['our_name'] ?? ''), 'our_spec' => (string) ($r['our_spec'] ?? ''), 'product_id' => (int) ($r['product_id'] ?? 0)], $at, '');
+        }
+        foreach ($ev['miss'] ?? [] as $r) {
+            if (!empty($r['unclear'])) { $out['unclear']++; }
+            $add($miss, quick_match_name_key((string) $r['name']), ['name' => (string) $r['name'], 'unclear' => 0, 'with_alts' => 0], $at, (string) ($r['spec'] ?? ''));
+            $k = quick_match_name_key((string) $r['name']);
+            if (!empty($r['unclear'])) { $miss[$k]['unclear']++; }
+            if (!empty($r['alts']) || !empty($r['alt_n'])) { $miss[$k]['with_alts']++; }
+        }
+    }
+    $byCount = static fn(array $b): array => array_values(cmp_sort_count($b));
+    $out['similar'] = $byCount($sim);
+    $out['missing'] = $byCount($miss);
+    $out['fixed']   = $byCount($fix);
+    return $out;
+}
+
+/** 묶음을 건수 많은 순(같으면 최근 순)으로 (순수 함수) */
+function cmp_sort_count(array $bucket): array
+{
+    uasort($bucket, static fn(array $a, array $b): int => [$b['count'], $b['last']] <=> [$a['count'], $a['last']]);
+    return $bucket;
 }

@@ -22,14 +22,101 @@ function quick_match_name_key(string $s): string
     return mb_strtolower((string) preg_replace('/[\s\(\)\[\]\{\}\-_·.,\/]+/u', '', $s));
 }
 
-/** 품명 닮음 점수: 3 같음, 2 한쪽이 다른 쪽을 품음, 1 글자 쌍이 60% 이상 겹침(사진 오타), 0 다름 (순수 함수) */
+/**
+ * 꼬리표(용도·장소·하중·투수·형식) — 견적서는 품명에 붙여 쓰고('주철 맨홀뚜껑 차도용') 우리 상품은 규격에 적는('600Ø*h70_차도용_우수') 말 (순수 함수).
+ * 묶음마다 값이 하나일 때만 돌려준다(상품명 '주철뚜껑(우수/오수/전기/통신)'처럼 여러 개면 그 묶음은 모름).
+ * @return array<string,string> 묶음(use·place·load·perm·form) → 값
+ */
+function quick_match_tags(string $text): array
+{
+    $groups = [
+        'use'   => '/우수|오수|전기|통신|정화조|제수변|소화전|가스/u',
+        'place' => '/(?<!보)(보도|차도)(?![가-힣a-z0-9])|(?<!보)(보도|차도)용/u',
+        'load'  => '/안전\s*중하중|중하중/u',
+        'perm'  => '/불투수|투수/u',
+        'form'  => '/(?<![a-z])[a-z]{1,2}\s*형/u',   // 형식 A형·B형·AN형·Z형(12-09 시험 견적서: 측구수로관 B형이 Z형으로 잡힘)
+    ];
+    $out = [];
+    foreach ($groups as $g => $re) {
+        if (!preg_match_all($re, mb_strtolower($text), $m)) { continue; }
+        $vals = array_values(array_unique(array_map(
+            static fn(string $v): string => (string) preg_replace('/\s+|용$/u', '', $v), $m[0])));
+        if (count($vals) === 1) { $out[$g] = $vals[0]; }
+    }
+    return $out;
+}
+
+/** 꼬리표 말을 뺀 품명 키 — '주철 맨홀뚜껑 차도용' → '주철맨홀뚜껑', '블럭' = '블록' (순수 함수) */
+function quick_match_core_key(string $name): string
+{
+    $s = (string) preg_replace('/안전\s*중하중|중하중|불투수|투수|우수|오수|전기|통신|정화조|(?<!보)(?:보도|차도)용|(?<!보)(?:보도|차도)(?![가-힣])/u', ' ', $name);
+    return str_replace('블럭', '블록', quick_match_name_key($s));
+}
+
+/** $short 의 글자가 $long 안에 차례대로 모두 있는지(사이에 다른 말이 끼어도 됨) (순수 함수) */
+function quick_match_in_order(string $short, string $long): bool
+{
+    $pos = 0;
+    foreach (mb_str_split($short) as $ch) {
+        $at = mb_strpos($long, $ch, $pos);
+        if ($at === false) { return false; }
+        $pos = $at + 1;
+    }
+    return true;
+}
+
+/**
+ * 품명 닮음 점수: 3 같음, 2 한쪽이 다른 쪽을 품음, 1 글자 쌍이 60% 이상 겹침(사진 오타)·한쪽 이름 사이에 말이 끼어 있음, 0 다름 (순수 함수).
+ * 꼬리표 말(차도용·우수 등)을 뺀 이름으로도 견준다 — 견적서가 품명에 붙여 쓴 용도·장소 말 때문에 못 찾던 문제(12-09 시험: '주철 맨홀뚜껑 차도용' ↔ '주철뚜껑').
+ */
 function quick_match_name_score(string $a, string $b): int
 {
-    $a = quick_match_name_key($a);
-    $b = quick_match_name_key($b);
+    $raw = quick_match_key_score(quick_match_name_key($a), quick_match_name_key($b));
+    if ($raw === 3) { return 3; }
+    return max($raw, quick_match_key_score(quick_match_core_key($a), quick_match_core_key($b)));
+}
+
+/** 비교 키 두 개의 닮음 점수(위 설명) (순수 함수) */
+/** 두 글이 한 글자 넣기·빼기·바꾸기로 같아지는지 (순수 함수) */
+function quick_match_edit1(string $a, string $b): bool
+{
+    $x = mb_str_split($a);
+    $y = mb_str_split($b);
+    if (abs(count($x) - count($y)) > 1) { return false; }
+    if (count($x) > count($y)) { [$x, $y] = [$y, $x]; }
+    $i = 0;
+    while ($i < count($x) && $x[$i] === $y[$i]) { $i++; }
+    $restX = array_slice($x, $i + (count($x) === count($y) ? 1 : 0));
+    return $restX === array_slice($y, $i + 1);
+}
+
+/** 이름 글 두 개의 닮은 정도 0~1(두 글자씩 겹치는 비율) — 같은 점수끼리 고를 때 (순수 함수) */
+function quick_match_name_sim(string $a, string $b): float
+{
+    $pairs = static function (string $s): array {
+        $c = mb_str_split(quick_match_core_key($s));
+        $p = [];
+        for ($i = 0; $i < count($c) - 1; $i++) { $p[] = $c[$i] . $c[$i + 1]; }
+        return $p;
+    };
+    $pa = $pairs($a);
+    $pb = $pairs($b);
+    if (!$pa || !$pb) { return 0.0; }
+    $common = 0;
+    foreach ($pa as $x) {
+        $k = array_search($x, $pb, true);
+        if ($k !== false) { $common++; unset($pb[$k]); }
+    }
+    return round(2 * $common / (count($pa) + count($pairs($b))), 3);
+}
+
+function quick_match_key_score(string $a, string $b): int
+{
     if ($a === '' || $b === '') { return 0; }
     if ($a === $b) { return 3; }
     if (str_contains($a, $b) || str_contains($b, $a)) { return 2; }
+    // 한 글자만 다름(손글씨가 숫자 하나를 빠뜨림 '벤치종' ↔ '벤치1종' — 12-09) — 4글자 이상일 때만
+    if (min(mb_strlen($a), mb_strlen($b)) >= 4 && quick_match_edit1($a, $b)) { return 2; }
     $pairs = static function (string $s): array {
         $c = mb_str_split($s);
         $p = [];
@@ -45,7 +132,11 @@ function quick_match_name_score(string $a, string $b): int
         $k = array_search($x, $left, true);
         if ($k !== false) { $common++; unset($left[$k]); }
     }
-    return (2 * $common / (count($pa) + count($pb))) >= 0.6 ? 1 : 0;
+    if ((2 * $common / (count($pa) + count($pb))) >= 0.6) { return 1; }
+    // 한쪽 이름 사이에 말을 끼워 쓴 경우('주철뚜껑' ↔ '주철맨홀뚜껑') — 짧은 쪽이 4글자 이상이고 긴 쪽의 60% 이상일 때만
+    [$short, $long] = mb_strlen($a) <= mb_strlen($b) ? [$a, $b] : [$b, $a];
+    $ls = mb_strlen($short);
+    return $ls >= 4 && $ls / mb_strlen($long) >= 0.6 && quick_match_in_order($short, $long) ? 1 : 0;
 }
 
 /** 상품 규격 글(‘규격: …’ 묶음이면 그 값) (순수 함수) */
@@ -63,25 +154,49 @@ function quick_match_pick(string $name, string $spec, array $rows): ?array
 {
     $want = quick_match_nums($spec);
     if (!$want || trim($name) === '') { return null; }
+    $wantTags  = quick_match_tags($name . ' ' . $spec);
+    $wantWords = quick_match_spec_words($spec);
     $best = null;
-    $bestKey = [0, 0];
+    $bestKey = [0, 0, 0, 0.0, 0];
     foreach ($rows as $r) {
         $specText = quick_match_spec_text((string) ($r['spec'] ?? ''));
         $have = quick_match_nums($specText);
         if (count($have) < count($want) || array_slice($have, 0, count($want)) !== $want) { continue; }
         $score = quick_match_name_score($name, (string) ($r['name'] ?? ''));
         if ($score === 0) { continue; }
-        // 품명이 더 닮은 것, 같으면 규격 글이 짧은 것(덧붙인 '_국산'·형식 글 없는 일반 제품 — 케이토목 '일반 제품' 담기)
-        $key = [$score, -mb_strlen($specText)];
+        // 꼬리표가 서로 다르면 같은 상품이 아니다('우수' ↔ '오수', '보도용' ↔ '차도용', '중하중' ↔ '안전중하중') — 12-09 시험에서 '우수'가 '오수' 상품으로 잡힘
+        $rowTags = quick_match_tags((string) ($r['name'] ?? '') . ' ' . $specText);
+        $hits = 0;
+        foreach ($wantTags as $g => $v) {
+            if (!isset($rowTags[$g])) { continue; }
+            if ($rowTags[$g] !== $v) { continue 2; }
+            $hits++;
+        }
+        // 규격에 적힌 글자가 같은 상품 먼저('흄관*PE D300' → '흄관*PE이중벽관D300', '흄관*PVC…' 아님)
+        $words = 0;
+        $specLow = mb_strtolower($specText);
+        foreach ($wantWords as $w) { if (str_contains($specLow, $w)) { $words++; } }
+        // 품명이 더 닮은 것 → 꼬리표가 같은 것 → 규격 글자가 같은 것 → 규격 글이 짧은 것(덧붙인 '_국산'·형식 글 없는 일반 제품 — 케이토목 '일반 제품' 담기)
+        $key = [$score, $hits, $words, quick_match_name_sim($name, (string) ($r['name'] ?? '')), -mb_strlen($specText)];
         if ($best === null || $key > $bestKey) { $best = $r; $bestKey = $key; }
     }
     return $best;
 }
 
+/** 규격 글에서 숫자·단위가 아닌 말(2글자 이상, 소문자) — 'D300'·'60T' 의 한 글자 표시는 뺀다 (순수 함수) */
+function quick_match_spec_words(string $spec): array
+{
+    preg_match_all('/[a-z가-힣]{2,}/u', mb_strtolower($spec), $m);
+    return array_values(array_unique(array_diff($m[0], ['mm', 'cm', 'kg'])));
+}
+
 /** 규격 숫자 차례를 찾는 MySQL REGEXP (순수 함수): [300,1000,32] → (^|[^0-9.])300[^0-9.]+1000[^0-9.]+32([^0-9.]|$) */
 function quick_match_spec_regexp(array $nums): string
 {
-    $parts = array_map(static fn($n) => str_replace('.', '[.]', (string) $n), $nums);
+    // 2.0 은 (string) 으로 '2' 가 되므로 정수 값은 뒤의 '.0' 도 받는다('D400*6000*2.0T' — 12-09 시험에서 파형강관을 못 찾음)
+    $parts = array_map(static fn($n) => (float) $n === floor((float) $n)
+        ? ((string) (int) $n) . '([.]0+)?'
+        : str_replace('.', '[.]', (string) $n), $nums);
     return '(^|[^0-9.])' . implode('[^0-9.]+', $parts) . '([^0-9.]|$)';
 }
 

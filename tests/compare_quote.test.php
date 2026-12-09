@@ -70,6 +70,15 @@ ok('부가세 문구·합계 읽음(VAT 포함 → included)', $pp !== null && $
 $many = cmp_parse(json_encode(['items' => array_fill(0, 13, ['name' => '블록', 'qty' => 1, 'unit_price' => 100])]));
 ok('10개까지만 + 더 있음 표시', $many !== null && count($many['items']) === CMP_MAX_ITEMS && $many['more'] === true);
 ok('JSON 아님 → null', cmp_parse('not json') === null && cmp_parse('{"x":1}') === null);
+ok('잘못 읽은 표기 바로잡기(12-09): 벤체종 → 벤치종·벤치l종 → 벤치1종, 규격 0600·$600·ø600 → Ø600, 바꾸기 전 글 남김',
+    cmp_read_fix('U형 플륨관 (벤체종)', '310*275*2000') === ['U형 플륨관 (벤치종)', '310*275*2000', 'U형 플륨관 (벤체종) | 310*275*2000']
+    && cmp_read_fix('U형플륨관(벤치l종)', '')[0] === 'U형플륨관(벤치1종)'
+    && cmp_read_fix('주철 맨홀뚜껑', '0600 차도용')[1] === 'Ø600 차도용' && cmp_read_fix('주철 맨홀뚜껑', '$600')[1] === 'Ø600'
+    && cmp_read_fix('주철 맨홀뚜껑', 'ø600*h80')[1] === 'Ø600*h80');
+ok('바로잡지 않음: 0.5·10600·D300·300*0600 아닌 보통 규격', cmp_read_fix('흄관', 'D300*2500')[2] === '' && cmp_read_fix('부직포', '0.5T')[2] === ''
+    && cmp_read_fix('관', '10600')[2] === '' && cmp_read_fix('그레이팅', '300*1000*50')[2] === '');
+$fx = cmp_parse(json_encode(['items' => [['name' => 'U형 플륨관 (벤체종)', 'spec' => '310*275*2000', 'qty' => 10, 'unit_price' => 36000]]], JSON_UNESCAPED_UNICODE));
+ok('cmp_parse 가 바로잡은 품명·읽은 글(read)을 줌', $fx !== null && $fx['items'][0]['name'] === 'U형 플륨관 (벤치종)' && $fx['items'][0]['read'] !== '', $fx);
 ok('cmp_num: 0·음수·빈 값 → null', cmp_num(0) === null && cmp_num('') === null && cmp_num(-5) === null && cmp_num('12,000원') === 12000);
 
 echo "[부가세 판단(12-09 결정)]\n";
@@ -314,6 +323,25 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     array_map('unlink', glob("{$tmp}/*") ?: []);
     @rmdir($tmp);
 }
+
+echo "[점검 화면 묶음(12-09)]\n";
+$ev1 = ['type' => 'compare_quote', 'rows' => [
+        ['name' => '칼라 맨홀뚜껑', 'spec' => 'D648 우수', 'product_id' => 7, 'our_name' => '칼라맨홀뚜껑', 'our_spec' => 'D648_우수'],              // 옛 기록(score 없음) → 다시 계산 = 3
+        ['name' => 'U형 플륨관 (벤치종)', 'spec' => '310*275*2000', 'read' => 'U형 플륨관 (벤체종) | 310*275*2000', 'product_id' => 9, 'our_name' => 'U형플륨관(벤치1종)', 'our_spec' => '310*275*2000*32T', 'score' => 2],
+    ], 'miss' => [
+        ['name' => '배수매트', 'spec' => '1m*30m', 'alts' => []],
+        ['name' => '배수 매트', 'spec' => '1m*20m', 'alt_n' => 2, 'unclear' => true],
+    ]];
+$ev2 = ['type' => 'compare_quote', 'rows' => [
+        ['name' => 'U형 플륨관 (벤치종)', 'spec' => '310*275*2000', 'product_id' => 9, 'our_name' => 'U형플륨관(벤치1종)', 'our_spec' => '310*275*2000*32T', 'score' => 2],
+    ], 'miss' => [['name' => '흄관 분기구', 'spec' => '흄관*PE D300']]];
+$rv = cmp_review([['at' => '2026-12-09', 'ev' => $ev2], ['at' => '2026-12-08', 'ev' => $ev1], ['at' => '2026-12-08', 'ev' => ['type' => 'product_cards']]]);
+ok('장·줄·찾은 줄·이름 같음 수', $rv['sheets'] === 2 && $rv['lines'] === 6 && $rv['found'] === 3 && $rv['exact'] === 1 && $rv['unclear'] === 1, $rv);
+ok('못 찾은 품목: 띄어쓰기만 다른 품명은 한 묶음, 건수 많은 순, 규격 예·대안·애매 수', count($rv['missing']) === 2 && $rv['missing'][0]['count'] === 2
+    && $rv['missing'][0]['examples'] === ['1m*30m', '1m*20m'] && $rv['missing'][0]['with_alts'] === 1 && $rv['missing'][0]['unclear'] === 1
+    && $rv['missing'][1]['name'] === '흄관 분기구', $rv['missing']);
+ok('비슷한 이름으로 찾은 줄: 같은 짝은 한 줄(2건, 최근 날짜)', count($rv['similar']) === 1 && $rv['similar'][0]['count'] === 2 && $rv['similar'][0]['last'] === '2026-12-09', $rv['similar']);
+ok('바로잡은 표기: 읽은 글 → 바꾼 글', count($rv['fixed']) === 1 && $rv['fixed'][0]['now'] === 'U형 플륨관 (벤치종) | 310*275*2000', $rv['fixed']);
 
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 ob_end_flush();

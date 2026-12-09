@@ -265,7 +265,7 @@ function quick_cmp_reply(string $sid, ?int $uid, string $userMsg, array $parsed,
     rag_save_session($sid, array_slice($history, -40));
     $logEv = $ev;
     if (strlen((string) json_encode($logEv, JSON_UNESCAPED_UNICODE)) > 60000) {
-        foreach (['rows', 'miss'] as $k) { foreach ($logEv[$k] as &$r) { $r['alts'] = []; } unset($r); }
+        foreach (['rows', 'miss'] as $k) { foreach ($logEv[$k] as &$r) { $r['alt_n'] = count($r['alts'] ?? []); $r['alts'] = []; } unset($r); }   // 대안 수는 점검 화면용으로 남김
     }
     rag_log_chat($sid, $userMsg, $text, [$logEv], '', $uid);
     echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]], JSON_UNESCAPED_UNICODE);

@@ -6,7 +6,7 @@
  *   설치 길이로 수량을 맞춘 품목은 '권장 N개' + 수량 안내 레이어(qty-tip.js, 12-01).
  *   금액은 모두 서버 계산(quote_draft) 그대로 표시만 한다. [견적 요청하기] = 사이트 견적서로 옮기고 견적 요청 화면으로
  * - 아래에서 올라오는 시트: 도움말 · 견적서 사진 올리기(A10 — 안내를 보고 사진을 고르면 보냄, 긴 변 1600px JPEG 로 줄임,
- *   사진은 브라우저에 남기지 않음) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
+ *   사진은 서버에 남기지 않음 — 말풍선용 작은 사진만 이 탭 sessionStorage, 12-09) · 이전 대화(로그인하면 서버의 내 대화 5개, 비로그인은 이 탭의 [새 대화] 전 대화 5개)
  * - 대화는 이 탭 동안(sessionStorage) 페이지를 옮겨도 이어짐
  * - 비교견적(2026-12-09, 시안 'CompareQuoteAfter'): 로그인 회원이 올린 견적서 사진 → 서버가 읽어 토목몰 회원가와 비교한 표(compare_quote)
  *   — 제품명·규격/수량/견적서 단가/구매 단가(차이 ↑↓)/[+], 일치 상품 없는 줄은 회색, '대안 상품 N개 >' 창, 금액 비교 상자, 카카오톡 상담.
@@ -21,6 +21,9 @@
   const PREV_MAX = 5;
   const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
   const PHOTO_MAX_SIDE = 1600;
+  const THUMB_SIDE = 480;   // 말풍선 사진(화면 160px 안팎, 선명하게 3배)
+  const PHOTO_NAMES = ['견적서 사진 1장', '견적서 사진을 보냈어요'];
+  const photoFull = new Map();   // 작은 사진 → 보낸 사진(크게 보기, 페이지를 옮기면 사라짐)
   const PHOTO_PREFIX = '[견적서 사진에서 읽은 품목]';
   const CMP_PREFIX = '[비교견적 사진]';
   const API = '/api/chat/quick.php';
@@ -64,7 +67,8 @@
   const slimEvent = e => e.type === 'product_cards'
     ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
     : { type: e.type, url: e.url };
-  const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, error: m.error || undefined,
+  // 보낸 견적서 사진은 작은 사진(img, 긴 변 THUMB_SIDE)만 이 탭에 남김 — 서버에는 저장하지 않음(A10). 크게 보기용 원본은 이 페이지 메모리에만
+  const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, img: m.img || undefined, error: m.error || undefined,
     events: (m.events || []).filter(e => ['estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'].includes(e.type) || (PICK && e.type === 'product_cards'))
       .map(e => e.type === 'estimate_moved' || e.type === 'product_cards' ? slimEvent(e) : (e.type === 'weak_match' ? { type: e.type } : e)) }));
   function save() {
@@ -109,6 +113,7 @@
     state.open = open;
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    layout();
     save();
     if (open) {
       setTab(state.tab === 'list' ? 'list' : 'chat', false);
@@ -172,9 +177,29 @@
         const u = document.createElement('div');
         u.className = 'qc-u';
         u.innerHTML = '<span class="qc-sr">내 질문: </span>';
-        if (m.text === '견적서 사진 1장') {
-          u.classList.add('qc-u-photo');
-          u.insertAdjacentHTML('beforeend', '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>');
+        // 견적서 사진: 아이콘·'견적서 사진 1장' 글자 대신 보낸 사진을 작게(12-09 마스터님) — 이전 대화처럼 사진이 없으면 빈 사진 자리만
+        const photo = m.img || PHOTO_NAMES.includes(m.text) || String(m.text).startsWith('견적서 사진 — ');
+        if (photo) {
+          u.classList.add('qc-u-img');
+          u.firstChild.textContent = '보낸 견적서 사진';
+          if (m.img) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'qc-u-thumb'; b.setAttribute('aria-label', '보낸 견적서 사진 크게 보기');
+            const img = document.createElement('img');
+            img.src = m.img; img.alt = '보낸 견적서 사진';
+            b.appendChild(img);
+            b.addEventListener('click', () => photoView(photoFull.get(m.img) || m.img, b));
+            u.appendChild(b);
+          } else {
+            u.insertAdjacentHTML('beforeend', '<span class="qc-u-nophoto" aria-hidden="true"></span>');
+          }
+          if (!PHOTO_NAMES.includes(m.text)) {
+            const t = document.createElement('span');
+            t.textContent = m.text;
+            u.appendChild(t);
+          }
+          log.appendChild(u);
+          return;
         }
         u.appendChild(document.createTextNode(m.text));
         log.appendChild(u);
@@ -293,10 +318,11 @@
   }
 
   // 질문·사진 공통: 서버에 보내고 답 글을 붙이고, 견적 표가 오면 목록 탭을 바꿈
-  async function request(payload, userText, typingText, timeoutMs, timeoutText) {
+  async function request(payload, userText, typingText, timeoutMs, timeoutText, img) {
     setBusy(true);
     if (state.tab !== 'chat') setTab('chat', false);
     const mine = { role: 'user', text: userText };
+    if (img) mine.img = img;
     state.msgs.push(mine);
     save(); render();
     // 기다리는 동안: '답변을 준비하고 있어요.' → '..' → '...' 반복(AI 상담 화면과 같게, 사용자 요청 2026-11-25)
@@ -708,6 +734,42 @@
     });
   }
 
+  // 보낸 사진(data URL) → 말풍선용 작은 사진
+  function shrinkData(src, side, q) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', q));
+      };
+      img.onerror = () => reject(new Error('decode'));
+      img.src = src;
+    });
+  }
+  // 말풍선 사진을 누르면 화면 전체에서 크게(닫기 = X·바깥·Esc, 닫으면 사진으로 돌아감)
+  function photoView(src, opener) {
+    const wrap = document.createElement('div');
+    wrap.className = 'qc-photo-view';
+    wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '보낸 견적서 사진');
+    wrap.innerHTML = '<button type="button" class="qc-photo-x" aria-label="닫기">' + SVG_X.replace(/18/g, '24') + '</button>';
+    const img = document.createElement('img');
+    img.src = src; img.alt = '보낸 견적서 사진';
+    wrap.appendChild(img);
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); if (opener && document.body.contains(opener)) opener.focus(); };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === 'Tab') { e.preventDefault(); wrap.querySelector('button').focus(); }
+    };
+    wrap.addEventListener('click', e => { if (e.target !== img) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    wrap.querySelector('button').focus();
+  }
+
   // 사진 올리기 시트(안내를 본 상태)에서 고르거나 끌어다 놓은 사진 → 바로 보냄
   async function usePhoto(f) {
     if (!f || busy) return;
@@ -717,11 +779,13 @@
     let image = '';
     try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
     closeSheet(false);
+    let thumb = '';
+    try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); photoFull.set(thumb, image); } catch (e) {}
     if (COMPARE_ON) {
-      request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
+      request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
       return;
     }
-    request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.');
+    request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
   }
 
   if (PHOTO_ON) {
@@ -997,8 +1061,81 @@
     dlg.setAttribute('aria-labelledby', 'cq-alt-title');
   }
 
+  // ── 끌어서 옮기기(12-09 마스터님 — 우측 하단이 불편한 분을 위해) ──────────
+  // 상담 버튼·창 머리 빈 곳을 끌면 그 자리로(이 기기 localStorage 에 기억, 화면 밖으로는 못 나감). 모바일(640px 이하) 창은 화면 전체라 버튼만.
+  // 버튼을 옮기면 창은 버튼과 가까운 모서리에 맞춰 열림. 도움말의 [처음 위치로]로 되돌림
+  const POS_KEY = 'tomok.quickChat.pos';
+  const isMobile = () => window.matchMedia('(max-width: 640px)').matches;
+  const posReset = $('qc-pos-reset');
+  let pos = {};
+  try { pos = JSON.parse(localStorage.getItem(POS_KEY) || '{}') || {}; } catch (e) {}
+  let fabDragged = false;
+  function savePos() {
+    try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch (e) {}
+    if (posReset) posReset.hidden = !pos.fab && !pos.panel;
+  }
+  function place(el, p) {
+    if (!p) { el.style.left = el.style.top = el.style.right = el.style.bottom = ''; return; }
+    const x = Math.min(Math.max(0, p.x), Math.max(0, window.innerWidth - el.offsetWidth));
+    const y = Math.min(Math.max(0, p.y), Math.max(0, window.innerHeight - el.offsetHeight));
+    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
+  }
+  function panelFromFab(f) {
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    return { x: f.x + f.w / 2 < window.innerWidth / 2 ? f.x : f.x + f.w - w, y: f.y + f.h / 2 < window.innerHeight / 2 ? f.y : f.y + f.h - h };
+  }
+  function layout() {
+    if (panel.hidden) { place(fab, pos.fab || null); return; }
+    place(panel, isMobile() ? null : (pos.panel || (pos.fab ? panelFromFab(pos.fab) : null)));
+  }
+  function draggable(handle, el, key) {
+    let st = null;
+    const move = e => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      if (!st.moved) {
+        if (Math.abs(dx) + Math.abs(dy) < 6) return;   // 조금 흔들린 누르기는 그냥 누르기
+        st.moved = true;
+        el.classList.add('is-drag');
+      }
+      e.preventDefault();
+      place(el, { x: st.x + dx, y: st.y + dy });
+    };
+    const end = e => {
+      if (!st || e.pointerId !== st.id) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (st.moved) {
+        el.classList.remove('is-drag');
+        const r = el.getBoundingClientRect();
+        pos[key] = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+        if (key === 'fab') delete pos.panel;
+        savePos();
+        fabDragged = el === fab;
+      }
+      st = null;
+    };
+    handle.addEventListener('pointerdown', e => {
+      fabDragged = false;
+      if (st || e.button !== 0 || (el === panel && (isMobile() || e.target.closest('button')))) return;
+      const r = el.getBoundingClientRect();
+      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: r.left, y: r.top, moved: false };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
+  }
+  draggable(fab, fab, 'fab');
+  draggable(panel.querySelector('.qc-head'), panel, 'panel');
+  window.addEventListener('resize', layout);
+  if (posReset) {
+    posReset.addEventListener('click', () => { pos = {}; savePos(); layout(); $('qc-sheet-close').focus(); });
+    posReset.hidden = !pos.fab && !pos.panel;
+  }
+
   // ── 이벤트 연결 ────────────────────────────────────
-  fab.addEventListener('click', () => setOpen(true));
+  fab.addEventListener('click', () => { if (fabDragged) { fabDragged = false; return; } setOpen(true); });
   $('qc-close').addEventListener('click', () => setOpen(false));
   $('qc-new').addEventListener('click', newChat);
   $('qc-help-btn').addEventListener('click', e => openSheet('help', e.currentTarget));
@@ -1020,5 +1157,6 @@
   form.addEventListener('submit', e => { e.preventDefault(); ask(input.value); });
 
   syncBadge();
+  layout();
   if (state.open) setOpen(true);
 })();
