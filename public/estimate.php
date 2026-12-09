@@ -105,7 +105,7 @@ render_header('견적 요청');
 /* 출발지 = 상품 업체의 지역(고를 수 없음), 업체가 여러 곳이면 줄마다(12-09) */
 .est-from-l{font-weight:400;color:var(--color-text-secondary)}
 .est-from-v{grid-column:2 / 5;display:flex;flex-direction:column;gap:4px;font-weight:400;color:var(--color-text-primary)}
-.est-freight-grid select{height:40px;padding:0 12px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
+.est-freight-grid select{height:40px;padding:0 12px;border:1px solid var(--color-border);border-radius:4px;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
 .est-freight-val.is-pending{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
@@ -163,7 +163,7 @@ render_header('견적 요청');
 .est-gone-items .remove-btn:hover{color:#e53935}
 .est-gone-items td:nth-child(2):empty{display:none}
 .est-gone-name{text-decoration:line-through;margin-right:8px}
-.est-gone-tag{display:inline-block;font-size:11.5px;color:#6b7280;background:#e5e7eb;padding:2px 8px;border-radius:10px;text-decoration:none}
+.est-gone-tag{display:inline-block;font-size:11.5px;color:#6b7280;background:#e5e7eb;padding:2px 8px;border-radius:4px;text-decoration:none}
 .est-empty{padding:40px 0;text-align:center;color:var(--color-text-secondary);font-size:14px;border:1px solid var(--color-border);margin-bottom:32px}
 
 /* 폼 */
@@ -205,7 +205,7 @@ render_header('견적 요청');
   .est-items .remove-btn{min-width:44px;min-height:44px;font-size:20px}
 }
 .delivery-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.delivery-row input[type=date],.delivery-row input[type=time]{color-scheme:light;border:1px solid var(--color-border);border-radius:0;padding:8px 10px;font-size:13px;font-family:var(--font)}
+.delivery-row input[type=date],.delivery-row input[type=time]{color-scheme:light;border:1px solid var(--color-border);border-radius:4px;padding:8px 10px;font-size:13px;font-family:var(--font)}
 .form-card .undecided-label{flex-direction:row;min-height:44px}   /* 'label' 공통 세로 배치가 체크박스 줄까지 세로로 만들던 문제 */
 .undecided-label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--color-text-secondary);cursor:pointer;white-space:nowrap;font-weight:400}
 

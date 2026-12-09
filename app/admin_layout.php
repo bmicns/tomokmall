@@ -54,14 +54,14 @@ function render_admin_header(string $title, string $activeMenu = ''): void
     .adm-src{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     .adm-src form{margin:0}
     .adm-src-l{font-size:12px;color:#888}
-    .adm-src-b{height:32px;padding:0 10px;border:1px solid #c5cad3;border-radius:6px;background:#fff;color:#444;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
+    .adm-src-b{height:32px;padding:0 10px;border:1px solid #c5cad3;border-radius:4px;background:#fff;color:#444;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
     .adm-src-b:hover{border-color:#004EA1;color:#004EA1}
     .adm-src-b.on{background:#004EA1;border-color:#004EA1;color:#fff}
     @media (max-width:640px){.adm-topbar{height:auto;min-height:52px;flex-wrap:wrap;gap:6px 10px;padding:8px 16px}}   /* 좁은 화면: '사이트 보기' 버튼이 다음 줄로(가로 넘침 방지) */
     .adm-content{padding:24px 28px;flex:1}
     /* 공통 컴포넌트 */
     .page-heading{font-size:20px;font-weight:800;color:#1a2035;margin-bottom:20px}
-    .card{background:#fff;border-radius:10px;border:1px solid #e8eaed;overflow:hidden}
+    .card{background:#fff;border-radius:8px;border:1px solid #e8eaed;overflow:hidden}
     .card-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #e8eaed}
     .card-title{font-size:14px;font-weight:700;color:#1a2035}
     .adm-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -74,7 +74,7 @@ function render_admin_header(string $title, string $activeMenu = ''): void
     .badge-off{background:#fce4ec;color:#c62828}
     .badge-pending{background:#fff3e0;color:#e65100}
     .badge-done{background:#e8f5e9;color:#2e7d32}
-    .btn{height:36px;padding:0 16px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+    .btn{height:36px;padding:0 16px;border:none;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer}
     .btn-primary{background:#004EA1;color:#fff}
     .btn-primary:hover{background:#003A7A}
     .btn-secondary{background:#f0f2f5;color:#444}
@@ -85,33 +85,33 @@ function render_admin_header(string $title, string $activeMenu = ''): void
     .btn-sm-del{background:#fce4ec;color:#c62828}
     /* 툴바 */
     .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
-    .toolbar input,.toolbar select{height:36px;border:1px solid #e8eaed;border-radius:6px;padding:0 12px;font-size:13px;background:#fff;outline:none}
+    .toolbar input,.toolbar select{height:36px;border:1px solid #e8eaed;border-radius:4px;padding:0 12px;font-size:13px;background:#fff;outline:none}
     .toolbar input:focus,.toolbar select:focus{border-color:#004EA1}
     .toolbar input{min-width:200px}
     /* 모달 */
     .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center}
     .modal-overlay.open{display:flex}
-    .modal-box{background:#fff;border-radius:12px;padding:28px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative}
+    .modal-box{background:#fff;border-radius:8px;padding:28px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative}
     .modal-box h3{font-size:16px;font-weight:700;margin-bottom:20px}
     .modal-close{position:absolute;top:14px;right:16px;background:none;border:none;cursor:pointer;color:#888;line-height:1}
     .form-field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
     .form-field label{font-size:12px;font-weight:600;color:#666}
-    .form-field input,.form-field select,.form-field textarea{border:1px solid #e8eaed;border-radius:6px;padding:8px 10px;font-size:13px;width:100%;background:#fff;outline:none}
+    .form-field input,.form-field select,.form-field textarea{border:1px solid #e8eaed;border-radius:4px;padding:8px 10px;font-size:13px;width:100%;background:#fff;outline:none}
     .form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#004EA1}
     .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
     .form-3col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
     .modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
     /* 페이지네이션 */
     .pagination{display:flex;gap:5px;justify-content:center;align-items:center;margin-top:16px;flex-wrap:wrap}
-    .page-btn{min-width:32px;height:32px;padding:0 6px;border:1px solid #e8eaed;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;color:#444}
+    .page-btn{min-width:32px;height:32px;padding:0 6px;border:1px solid #e8eaed;border-radius:4px;background:#fff;cursor:pointer;font-size:13px;color:#444}
     .page-btn.active{background:#004EA1;color:#fff;border-color:#004EA1}
     .page-btn.page-nav{padding:0 12px}
     .page-btn:disabled{opacity:.4;cursor:default}
     .page-gap{align-self:center;padding:0 2px;color:#aaa;font-size:13px}
     /* 숫자 카드(대시보드·통계 공통) — 2026-11-17 admin.php 에서 옮김(통계 화면에 스타일이 없어 깨져 보였음) */
     .kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:14px;margin-bottom:24px}   /* 좁은 화면에서도 화면 폭을 넘지 않게 */
-    .kpi-card{background:#fff;border-radius:10px;padding:18px 20px;display:flex;align-items:center;gap:14px;border:1px solid #e8eaed}
-    .kpi-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .kpi-card{background:#fff;border-radius:8px;padding:18px 20px;display:flex;align-items:center;gap:14px;border:1px solid #e8eaed}
+    .kpi-icon{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
     .kpi-icon.blue{background:#e8f0fe;color:#004EA1}
     .kpi-icon.green{background:#e8f5e9;color:#2e7d32}
     .kpi-icon.orange{background:#fff3e0;color:#e65100}
@@ -127,7 +127,7 @@ function render_admin_header(string $title, string $activeMenu = ''): void
         body.adm-nav-open .adm-sidebar{transform:none;visibility:visible}
         body.adm-nav-open .adm-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9400}
         body.adm-nav-open{overflow:hidden}
-        .adm-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-8px;border:none;background:none;color:#1a2035;cursor:pointer;border-radius:6px;flex-shrink:0}
+        .adm-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-8px;border:none;background:none;color:#1a2035;cursor:pointer;border-radius:4px;flex-shrink:0}
         .adm-menu-btn:focus-visible{outline:2px solid #004EA1}
         .adm-topbar-l{display:flex;align-items:center;gap:4px;min-width:0}
         .adm-content{padding:16px}

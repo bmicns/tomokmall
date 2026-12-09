@@ -50,11 +50,11 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     .stf-topbar{background:#fff;border-bottom:1px solid #e8eaed;padding:0 24px;height:50px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px}
     .stf-topbar-title{font-size:14px;font-weight:700;color:#1a2035;white-space:nowrap}
     .stf-topbar-right{display:flex;align-items:center;gap:12px}
-    .stf-user-tag{font-size:12px;color:#888;background:#f0f2f5;padding:4px 10px;border-radius:20px}
+    .stf-user-tag{font-size:12px;color:#888;background:#f0f2f5;padding:4px 10px;border-radius:999px}
     .stf-content{padding:22px 24px;flex:1}
     /* 공통 컴포넌트 */
     .page-heading{font-size:19px;font-weight:800;color:#1a2035;margin-bottom:18px}
-    .card{background:#fff;border-radius:10px;border:1px solid #e8eaed;overflow:hidden}
+    .card{background:#fff;border-radius:8px;border:1px solid #e8eaed;overflow:hidden}
     .card-header{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;border-bottom:1px solid #e8eaed}
     .card-title{font-size:14px;font-weight:700;color:#1a2035}
     .stf-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -70,7 +70,7 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     .badge-canceled{background:#f5f5f5;color:#999}
     .badge-low{background:#fce4ec;color:#c62828}
     .badge-ok{background:#e8f5e9;color:#2e7d32}
-    .btn{height:34px;padding:0 14px;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
+    .btn{height:34px;padding:0 14px;border:none;border-radius:4px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
     .btn-primary{background:#003580;color:#fff}
     .btn-primary:hover{background:#002460}
     .btn-secondary{background:#f0f2f5;color:#444;border:1px solid #e0e0e0}
@@ -82,7 +82,7 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     .btn-sm-edit{background:#e8f5e9;color:#2e7d32}
     /* 툴바 */
     .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-    .toolbar input,.toolbar select{height:34px;border:1px solid #e8eaed;border-radius:6px;padding:0 10px;font-size:13px;background:#fff;outline:none}
+    .toolbar input,.toolbar select{height:34px;border:1px solid #e8eaed;border-radius:4px;padding:0 10px;font-size:13px;background:#fff;outline:none}
     .toolbar input:focus,.toolbar select:focus{border-color:#003580}
     .toolbar input{min-width:180px}
     /* 탭 */
@@ -92,23 +92,23 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     .tab-btn:hover{color:#1a2035}
     /* 페이지네이션 */
     .pagination{display:flex;gap:4px;justify-content:flex-end;margin-top:12px}
-    .page-btn{width:30px;height:30px;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:12px;color:#444;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+    .page-btn{width:30px;height:30px;border:1px solid #e8eaed;border-radius:4px;background:#fff;cursor:pointer;font-size:12px;color:#444;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
     .page-btn.active{background:#003580;color:#fff;border-color:#003580}
     /* 모달 */
     .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center}
     .modal-overlay.open{display:flex}
-    .modal-box{background:#fff;border-radius:12px;padding:26px;width:540px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative}
+    .modal-box{background:#fff;border-radius:8px;padding:26px;width:540px;max-width:95vw;max-height:90vh;overflow-y:auto;position:relative}
     .modal-box h3{font-size:15px;font-weight:700;margin-bottom:18px}
     .modal-close{position:absolute;top:13px;right:14px;background:none;border:none;cursor:pointer;color:#888;font-size:18px;line-height:1}
     .form-field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
     .form-field label{font-size:12px;font-weight:600;color:#666}
-    .form-field input,.form-field select,.form-field textarea{border:1px solid #e8eaed;border-radius:6px;padding:7px 10px;font-size:13px;width:100%;background:#fff;outline:none}
+    .form-field input,.form-field select,.form-field textarea{border:1px solid #e8eaed;border-radius:4px;padding:7px 10px;font-size:13px;width:100%;background:#fff;outline:none}
     .form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#003580}
     .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
     /* KPI */
     .kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-bottom:20px}
-    .kpi-card{background:#fff;border-radius:10px;padding:16px 18px;border:1px solid #e8eaed}
+    .kpi-card{background:#fff;border-radius:8px;padding:16px 18px;border:1px solid #e8eaed}
     .kpi-val{font-size:26px;font-weight:800;color:#1a2035;line-height:1.1}
     .kpi-label{font-size:11px;color:#888;margin-top:4px}
     .kpi-val.urgent{color:#c62828}
@@ -120,7 +120,7 @@ function render_staff_header(string $title, string $activeMenu = ''): void
         body.stf-nav-open .stf-sidebar{transform:none;visibility:visible}
         body.stf-nav-open .stf-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9400}
         body.stf-nav-open{overflow:hidden}
-        .stf-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-8px;border:none;background:none;color:#1a2035;cursor:pointer;border-radius:6px;flex-shrink:0}
+        .stf-menu-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:-8px;border:none;background:none;color:#1a2035;cursor:pointer;border-radius:4px;flex-shrink:0}
         .stf-menu-btn:focus-visible{outline:2px solid #003580}
         .stf-topbar-l{display:flex;align-items:center;gap:4px;min-width:0}
         .stf-content{padding:16px}

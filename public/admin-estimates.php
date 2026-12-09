@@ -49,9 +49,9 @@ render_admin_header('견적 관리', 'estimates');
 ?>
 <style>
 .filter-bar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
-.filter-bar select,.filter-bar input{height:36px;border:1px solid #e8eaed;border-radius:6px;padding:0 12px;font-size:13px}
+.filter-bar select,.filter-bar input{height:36px;border:1px solid #e8eaed;border-radius:4px;padding:0 12px;font-size:13px}
 .filter-bar input{min-width:220px}
-.filter-bar button{height:36px;padding:0 16px;background:#f0f2f5;border:1px solid #e8eaed;border-radius:6px;font-size:13px;cursor:pointer;font-weight:600}
+.filter-bar button{height:36px;padding:0 16px;background:#f0f2f5;border:1px solid #e8eaed;border-radius:4px;font-size:13px;cursor:pointer;font-weight:600}
 .filter-bar button:hover{background:#e4e6ea}
 .count-info{font-size:13px;color:#888;margin-left:auto}
 /* 행 전체를 눌러 견적 상세로(12-03 — 맨 오른쪽 '보기' 칸 대신). 키보드는 고객명 링크로 */

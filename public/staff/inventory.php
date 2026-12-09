@@ -70,7 +70,7 @@ render_staff_header('재고현황', 'inventory');
 .stock-low{color:#e65100;font-weight:600}
 .stock-ok{color:#2e7d32}
 .cat-filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
-.cat-btn{padding:5px 12px;border:1px solid #e8eaed;border-radius:20px;font-size:12px;font-weight:600;background:#fff;color:#555;cursor:pointer;text-decoration:none;transition:all .15s}
+.cat-btn{padding:5px 12px;border:1px solid #e8eaed;border-radius:999px;font-size:12px;font-weight:600;background:#fff;color:#555;cursor:pointer;text-decoration:none;transition:all .15s}
 .cat-btn:hover{border-color:#003580;color:#003580}
 .cat-btn.active{background:#003580;color:#fff;border-color:#003580}
 .stock-bar-bg{width:80px;height:5px;background:#f0f2f5;border-radius:3px;display:inline-block;vertical-align:middle;margin-left:6px}

@@ -84,23 +84,23 @@ if ($view === 'vendors') {
 render_staff_header('품목별 업체정보', 'vendors');
 ?>
 <style>
-.view-toggle{display:flex;gap:0;border:1px solid #e8eaed;border-radius:6px;overflow:hidden;margin-bottom:16px;width:fit-content}
+.view-toggle{display:flex;gap:0;border:1px solid #e8eaed;border-radius:4px;overflow:hidden;margin-bottom:16px;width:fit-content}
 .view-btn{padding:6px 16px;font-size:12px;font-weight:600;background:#fff;color:#888;border:none;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .view-btn.active{background:#003580;color:#fff}
-.tag-cnt{background:#e8f0fe;color:#003580;font-size:10px;padding:1px 5px;border-radius:10px;margin-left:4px}
+.tag-cnt{background:#e8f0fe;color:#003580;font-size:10px;padding:1px 5px;border-radius:999px;margin-left:4px}
 .vendor-chip{display:inline-block;padding:2px 7px;background:#e8f0fe;color:#003580;border-radius:4px;font-size:11px;font-weight:600}
 .no-vendor{font-size:11px;color:#ccc}
 .vendor-chip.off{background:#f0f0f0;color:#888}
-.off-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600;background:#f0f0f0;color:#666}
+.off-tag{display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:600;background:#f0f0f0;color:#666}
 .st-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.st-tab{padding:6px 14px;min-height:32px;box-sizing:border-box;border:1px solid #e8eaed;border-radius:20px;font-size:12px;font-weight:600;text-decoration:none;color:#555;background:#fff;display:inline-flex;align-items:center;gap:4px}
+.st-tab{padding:6px 14px;min-height:32px;box-sizing:border-box;border:1px solid #e8eaed;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;color:#555;background:#fff;display:inline-flex;align-items:center;gap:4px}
 .st-tab.on{border-color:#003580;color:#003580;background:#e8f0fe}
 .btn-sm-off{background:#fce4ec;color:#c62828}
 .btn-sm-on{background:#e8f0fe;color:#003580}
 #pv-add-btn:disabled{background:#c5cad3;border-color:#c5cad3;cursor:not-allowed}
-.vd-warn{background:#fff8e1;border:1px solid #ffe082;color:#6d4c00;border-radius:6px;padding:8px 10px;font-size:12px;margin-bottom:10px}
+.vd-warn{background:#fff8e1;border:1px solid #ffe082;color:#6d4c00;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px}
 .vd-list{margin:0 0 4px;padding-left:18px;font-size:13px;line-height:1.7;color:#333}
-.stf-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#263238;color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;z-index:9500;max-width:calc(100% - 32px);box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.stf-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#263238;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:9500;max-width:calc(100% - 32px);box-shadow:0 4px 12px rgba(0,0,0,.2)}
 </style>
 
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
@@ -119,10 +119,10 @@ render_staff_header('품목별 업체정보', 'vendors');
 <?php if ($view === 'products'): ?>
 <!-- 카테고리 필터 -->
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-    <a href="?view=products&q=<?= $h($q) ?>" style="padding:4px 12px;border:1px solid <?= !$catId?'#003580':'#e8eaed' ?>;border-radius:20px;font-size:12px;font-weight:600;text-decoration:none;color:<?= !$catId?'#003580':'#555' ?>;background:<?= !$catId?'#e8f0fe':'#fff' ?>">전체</a>
+    <a href="?view=products&q=<?= $h($q) ?>" style="padding:4px 12px;border:1px solid <?= !$catId?'#003580':'#e8eaed' ?>;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;color:<?= !$catId?'#003580':'#555' ?>;background:<?= !$catId?'#e8f0fe':'#fff' ?>">전체</a>
     <?php foreach ($rootCats as $c): ?>
     <a href="?view=products&cat=<?= (int)$c['id'] ?>&q=<?= $h($q) ?>"
-       style="padding:4px 12px;border:1px solid <?= $catId===(int)$c['id']?'#003580':'#e8eaed' ?>;border-radius:20px;font-size:12px;font-weight:600;text-decoration:none;color:<?= $catId===(int)$c['id']?'#003580':'#555' ?>;background:<?= $catId===(int)$c['id']?'#e8f0fe':'#fff' ?>">
+       style="padding:4px 12px;border:1px solid <?= $catId===(int)$c['id']?'#003580':'#e8eaed' ?>;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;color:<?= $catId===(int)$c['id']?'#003580':'#555' ?>;background:<?= $catId===(int)$c['id']?'#e8f0fe':'#fff' ?>">
         <?= $h($c['name']) ?>
     </a>
     <?php endforeach; ?>
@@ -273,7 +273,7 @@ render_staff_header('품목별 업체정보', 'vendors');
             </div>
         </div>
         <div class="form-field"><label for="vm-address">주소 *</label><input type="text" id="vm-address" placeholder="경기도 화성시 서부로 63번길 181"></div>
-        <div class="form-field"><label>메모</label><textarea id="vm-memo" rows="2" style="border:1px solid #e8eaed;border-radius:6px;padding:7px 10px;font-size:13px;width:100%;resize:vertical;outline:none"></textarea></div>
+        <div class="form-field"><label>메모</label><textarea id="vm-memo" rows="2" style="border:1px solid #e8eaed;border-radius:4px;padding:7px 10px;font-size:13px;width:100%;resize:vertical;outline:none"></textarea></div>
         <div class="modal-footer">
             <button class="btn btn-secondary" onclick="closeModal('vendor-modal')">취소</button>
             <button class="btn btn-primary" onclick="saveVendor()">저장</button>
@@ -510,7 +510,7 @@ async function loadProductVendors(productId){
             <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
                 <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                     <b style="font-size:13px;font-weight:600;color:${off ? '#999' : 'inherit'}">${pvEsc(pv.vendor_name)}</b>
-                    ${prim ? '<span style="display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:3px;background:#003580;color:#fff;font-size:10.5px">주거래</span>' : ''}
+                    ${prim ? '<span style="display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;background:#003580;color:#fff;font-size:10.5px">주거래</span>' : ''}
                     ${off ? '<span class="off-tag" style="margin-left:0">비활성</span>' : ''}
                 </span>
                 <span style="font-size:11px;color:#888">공급단가: ${parseInt(pv.supply_price||0, 10).toLocaleString()}원 | 리드타임: ${parseInt(pv.lead_days||0, 10)}일</span>

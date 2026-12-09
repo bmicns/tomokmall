@@ -74,7 +74,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .price-input:focus{border-color:#003580;outline:none}
 .num-input{width:60px;border:1px solid #e0e0e0;border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}
 .side-panel{display:flex;flex-direction:column;gap:14px}
-.info-box{background:#fff;border:1px solid #e8eaed;border-radius:10px;padding:16px}
+.info-box{background:#fff;border:1px solid #e8eaed;border-radius:8px;padding:16px}
 .info-box-title{font-size:12px;font-weight:700;color:#003580;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f0f0f0}
 .info-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;font-size:12px}
 .info-row:last-child{margin-bottom:0}
@@ -83,31 +83,31 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .total-row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;padding:3px 0}
 .total-row.grand{font-weight:800;font-size:14px;color:#003580;border-top:1px solid #e8eaed;padding-top:8px;margin-top:4px}
 .action-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.memo-area{width:100%;border:1px solid #e8eaed;border-radius:6px;padding:8px;font-size:12px;min-height:80px;resize:vertical;outline:none;font-family:inherit}
+.memo-area{width:100%;border:1px solid #e8eaed;border-radius:4px;padding:8px;font-size:12px;min-height:80px;resize:vertical;outline:none;font-family:inherit}
 .memo-area:focus{border-color:#003580}
 .fee-field{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .fee-field label{font-size:12px;color:#666;flex-shrink:0;width:60px}
-.fee-field input{flex:1;border:1px solid #e8eaed;border-radius:5px;padding:5px 8px;font-size:12px;text-align:right;outline:none}
+.fee-field input{flex:1;border:1px solid #e8eaed;border-radius:4px;padding:5px 8px;font-size:12px;text-align:right;outline:none}
 .fee-field input:focus{border-color:#003580}
 /* 운반비 자동 계산 + 담당자 할증(12-08 결정: 기본 운반비는 T map 거리, 특수 지역·현장 할증은 담당자가 더함) */
-.fr-calc{margin:4px 0 12px;padding:12px;border:1px solid #e8eaed;border-radius:6px;background:#fafbfc;font-size:12px}
+.fr-calc{margin:4px 0 12px;padding:12px;border:1px solid #e8eaed;border-radius:8px;background:#fafbfc;font-size:12px}
 .fr-calc-t{font-weight:600;color:#333;margin-bottom:8px}
 .fr-calc-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;position:relative}
-.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;font-size:12px;padding:0 8px;background:#fff}
+.fr-calc-row select{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:4px;font-size:12px;padding:0 8px;background:#fff}
 /* 지역 목록 = 고객 화면과 같은 직접 만든 목록(public/assets/freight-region.css), 이 화면 크기에 맞춤 */
 .fr-calc-row .dd{flex:1}
-.fr-calc-row .dd .dd-btn,.fr-calc-row .dd .dd-btn:hover{height:30px;padding:0 24px 0 8px;border-color:#e8eaed;border-radius:5px;font-size:12px;background-position:right 8px center}
+.fr-calc-row .dd .dd-btn,.fr-calc-row .dd .dd-btn:hover{height:30px;padding:0 24px 0 8px;border-color:#e8eaed;border-radius:4px;font-size:12px;background-position:right 8px center}
 .fr-calc-row .dd-list{max-height:242px}
 .fr-calc-row .dd-list button{height:30px;font-size:12px;padding:0 8px}
-.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:5px;padding:4px 8px;font-size:12px;text-align:right}
-.fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:11px;padding:0}
+.fr-calc-row input[type=number]{width:80px;border:1px solid #e8eaed;border-radius:4px;padding:4px 8px;font-size:12px;text-align:right}
+.fr-ic{flex-shrink:0;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid #e8eaed;border-radius:4px;background:#fff;cursor:pointer;font-size:11px;padding:0}
 .fr-qw{flex:1;position:relative;display:flex;min-width:0}
-.fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:5px;padding:0 8px;font-size:12px}
-.fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:5px;background:#fff}
+.fr-q{flex:1;min-width:0;height:30px;border:1px solid #e8eaed;border-radius:4px;padding:0 8px;font-size:12px}
+.fr-sg{position:absolute;left:0;right:0;top:100%;z-index:5;list-style:none;margin:2px 0 0;padding:0;max-height:200px;overflow-y:auto;border:1px solid #e8eaed;border-radius:0;background:#fff}
 .fr-sg[hidden]{display:none}
 .fr-sg button{display:block;width:100%;text-align:left;padding:8px 12px;border:none;background:none;font-size:12px;cursor:pointer}
 .fr-sg button:hover{background:#f5f5f5}
-.fr-btn{height:30px;padding:0 12px;border:1px solid #003580;border-radius:5px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
+.fr-btn{height:30px;padding:0 12px;border:1px solid #003580;border-radius:4px;background:#fff;color:#003580;font-size:12px;cursor:pointer}
 .fr-btn.primary{background:#003580;color:#fff}
 .fr-out{color:#555;line-height:1.6;white-space:pre-line;margin-bottom:8px}
 .fr-base{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:#333;margin:2px 0 8px}
@@ -120,11 +120,11 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .fr-warn-s{color:#666;font-size:11px}
 .fr-sur-t{color:#666;margin:8px 0 8px}
 .fr-seg{display:inline-flex;gap:4px;margin-bottom:8px}
-.fr-seg button{border:none;background:none;border-radius:14px;padding:4px 12px;font-size:12px;color:#999;cursor:pointer}
+.fr-seg button{border:none;background:none;border-radius:4px;padding:4px 12px;font-size:12px;color:#999;cursor:pointer}
 .fr-seg button[aria-pressed=true]{background:#eef0f3;color:#1a2035;font-weight:600}
 .fr-seg small{font-size:10px}
 .fr-sur-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.fr-sur-row input{flex:1;min-width:0;height:34px;border:1px solid #e0e0e0;border-radius:17px;padding:0 12px;font-size:13px;outline:none}
+.fr-sur-row input{flex:1;min-width:0;height:34px;border:1px solid #e0e0e0;border-radius:4px;padding:0 12px;font-size:13px;outline:none}
 .fr-sur-row input:focus{border-color:#003580}
 .fr-sur-row span{font-size:12px;color:#333;width:14px}
 </style>
@@ -232,7 +232,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
             <?php if ($estimate['memo']): ?>
             <div style="grid-column:span 2">
                 <div style="font-size:11px;color:#888;margin-bottom:3px">고객 메모</div>
-                <div style="font-size:13px;background:#f8f9fb;padding:10px;border-radius:6px"><?= $h($estimate['memo']) ?></div>
+                <div style="font-size:13px;background:#f8f9fb;padding:10px;border-radius:8px"><?= $h($estimate['memo']) ?></div>
             </div>
             <?php endif; ?>
         </div>
@@ -244,7 +244,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         <?php if ($isEditable): ?>
         <textarea class="memo-area" id="staff-memo" placeholder="내부 메모 (고객에게 발송되지 않습니다)"><?= $h($estimate['staff_memo'] ?? '') ?></textarea>
         <?php else: ?>
-        <div style="background:#f8f9fb;padding:12px;border-radius:6px;font-size:13px;min-height:60px">
+        <div style="background:#f8f9fb;padding:12px;border-radius:8px;font-size:13px;min-height:60px">
             <?= nl2br($h($estimate['staff_memo'] ?? '')) ?: '<span style="color:#aaa">메모 없음</span>' ?>
         </div>
         <?php endif; ?>

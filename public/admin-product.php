@@ -55,18 +55,18 @@ render_admin_header('제품 상세', 'products');
 .back-link:hover{color:#004EA1}
 .product-title{font-size:18px;font-weight:800;flex:1;color:#1a2035}
 .product-body{display:grid;grid-template-columns:220px 1fr;gap:24px;align-items:start}
-.img-box{border:1px solid #e8eaed;border-radius:10px;overflow:hidden;aspect-ratio:4/3;background:#f8f9fb}
+.img-box{border:1px solid #e8eaed;border-radius:8px;overflow:hidden;aspect-ratio:4/3;background:#f8f9fb}
 .img-box img{width:100%;height:100%;object-fit:cover}
 .img-empty{width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px}
 .form-section{display:flex;flex-direction:column;gap:14px}
 .form-field{display:flex;flex-direction:column;gap:4px}
 .form-field label{font-size:12px;font-weight:600;color:#666}
-.form-field input,.form-field select{border:1px solid #e8eaed;border-radius:6px;padding:8px 10px;font-size:13px;width:100%}
+.form-field input,.form-field select{border:1px solid #e8eaed;border-radius:4px;padding:8px 10px;font-size:13px;width:100%}
 .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .spec-grid .sf{display:flex;flex-direction:column;gap:3px}
 .spec-grid .sf span{font-size:11px;color:#666;font-weight:600}
-.spec-grid .sf input{border:1px solid #e8eaed;border-radius:5px;padding:6px 9px;font-size:12px}
+.spec-grid .sf input{border:1px solid #e8eaed;border-radius:4px;padding:6px 9px;font-size:12px}
 .form-actions{display:flex;gap:10px;align-items:center}
 .msg-ok{font-size:13px;color:#2e7d32;font-weight:600;display:none}
 .msg-err{font-size:13px;color:#c62828;font-weight:600;display:none}

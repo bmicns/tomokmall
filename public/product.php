@@ -143,7 +143,7 @@ render_header($p['name']);
 .pd-breadcrumb a{color:#aaa;text-decoration:none}
 .pd-breadcrumb a:hover{color:var(--color-primary)}
 /* ── 본문 2열 ─────────────────────────────────────── */
-.pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:10px;overflow:hidden}
+.pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:8px;overflow:hidden}
 /* 이미지 영역 */
 .pd-img-area{background:#f7f7f7;display:flex;align-items:center;justify-content:center;min-height:420px;padding:32px}
 /* 상세 이미지: 세로로 긴 이미지(제조사 소개 이미지 등)도 영역을 채우게 높이 한도 840px(예전 400px — 작게 보였음, 2026-11-17) */
@@ -166,7 +166,7 @@ render_header($p['name']);
 /* 견적 수량 [ − | 1 | + ] — 전역 button:hover(진한 파랑·흰 글자)·button:disabled(회색 배경·테두리)를 덮도록 상태별로 명시. focus-visible 은 전역 규칙 유지 */
 .pd-qty-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pd-qty-label{font-size:13px;font-weight:700;color:var(--color-text-primary);width:72px;flex-shrink:0}
-.pd-qty-stepper{display:inline-flex;align-items:stretch;height:44px;border:1px solid var(--color-border);border-radius:6px;background:#fff;overflow:hidden}
+.pd-qty-stepper{display:inline-flex;align-items:stretch;height:44px;border:1px solid var(--color-border);border-radius:4px;background:#fff;overflow:hidden}
 .pd-qty-btn, .pd-qty-btn:hover, .pd-qty-btn:disabled{width:44px;padding:0;border:none;border-radius:0;background:#fff;color:var(--color-text-primary);font-size:18px;font-weight:400;line-height:1;cursor:pointer;transition:none}
 .pd-qty-btn:hover{background:var(--color-surface)}
 .pd-qty-btn:disabled{color:var(--color-text-disabled);cursor:not-allowed}
@@ -195,7 +195,7 @@ render_header($p['name']);
 /* 견적 버튼 */
 .pd-btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:20px}
 .pd-login-notice{width:100%;font-size:12px;color:var(--color-text-secondary);text-align:center;padding-top:4px}
-.btn-pd-action{flex:1;height:52px;background:#111;color:#fff;border:none;border-radius:0;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:-0.3px}
+.btn-pd-action{flex:1;height:52px;background:#111;color:#fff;border:none;border-radius:4px;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:-0.3px}
 .btn-pd-action:hover{background:#333}
 /* ── 하단 탭 ──────────────────────────────────────── */
 .pd-tabs-wrap{margin-top:40px}
@@ -208,7 +208,7 @@ render_header($p['name']);
 /* 시공사례 갤러리 */
 .gallery-layout{display:grid;grid-template-columns:196px 1fr;gap:16px}
 .gallery-thumbs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;align-content:start}
-.gallery-thumb{width:auto;height:88px;border:1px solid var(--color-border);border-radius:0;overflow:hidden;cursor:pointer}
+.gallery-thumb{width:auto;height:88px;border:1px solid var(--color-border);border-radius:4px;overflow:hidden;cursor:pointer}
 .gallery-thumb img{width:100%;height:100%;object-fit:cover}
 .gallery-thumb.active,.gallery-thumb:hover{border-color:#004ea1}
 /* 큰 사진 칸: 작은 원본도 세로를 칸 높이에 꽉 채움(가로는 비율대로, 넘치면 칸 폭에 맞춤 — 마스터님 2026-12-07) */
@@ -228,7 +228,7 @@ render_header($p['name']);
 .pd-spec-img img{max-width:100%;max-height:640px;height:auto;object-fit:contain}
 /* 다른 규격 그리드 */
 .pd-others-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
-.pd-other-card{border:1px solid var(--color-border);border-radius:0;overflow:hidden;cursor:pointer;text-decoration:none;display:block;transition:border-color 0.15s}
+.pd-other-card{border:1px solid var(--color-border);border-radius:8px;overflow:hidden;cursor:pointer;text-decoration:none;display:block;transition:border-color 0.15s}
 .pd-other-card:hover{border-color:#004ea1}
 .pd-other-img{aspect-ratio:4/3;background:var(--color-bg-secondary);overflow:hidden}
 .pd-other-img img{width:100%;height:100%;object-fit:cover}
@@ -404,14 +404,14 @@ render_header($p['name']);
             /* 운반비 계산기(시안 FreightDetailAfter 12-07, 지역 = 시·군 + 검색 + 경유지) */
             .pf-in{display:flex;align-items:center;gap:8px}
             .pf-in label{width:38px;font-size:13px;color:#777777}
-            .pf-in input{width:90px;padding:8px 8px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;background:#F3F3F3}
+            .pf-in input{width:90px;padding:8px 8px;border:1px solid #DDDDDD;border-radius:4px;font-size:14px;font-family:inherit;background:#F3F3F3}
             .pf-u{font-size:13px;color:#777777}
             .pf-dest{display:flex;align-items:center;gap:8px;margin-top:8px}
             .pf-lb{flex-shrink:0;width:40px;font-size:13px;color:#777777}
-            .pf-dest select{flex:1 1 0;min-width:0;height:40px;padding:0 32px 0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23777777' stroke-width='1.5'/></svg>") no-repeat right 12px center}
+            .pf-dest select{flex:1 1 0;min-width:0;height:40px;padding:0 32px 0 12px;border:1px solid #DDDDDD;border-radius:4px;font-size:14px;font-family:inherit;color:#222222;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23777777' stroke-width='1.5'/></svg>") no-repeat right 12px center}
             .pf-dest select:focus,.pf-q:focus{outline:none;border-color:#004EA1}
-            .pf-q{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid #DDDDDD;border-radius:6px;font-size:14px;font-family:inherit;color:#222222;background:#fff}
-            .pf-ic{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #DDDDDD;border-radius:6px;background:#fff;color:#555555;cursor:pointer;font-size:12px;font-family:inherit;padding:0}
+            .pf-q{flex:1 1 0;min-width:0;height:40px;padding:0 12px;border:1px solid #DDDDDD;border-radius:4px;font-size:14px;font-family:inherit;color:#222222;background:#fff}
+            .pf-ic{flex-shrink:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid #DDDDDD;border-radius:4px;background:#fff;color:#555555;cursor:pointer;font-size:12px;font-family:inherit;padding:0}
             .pf-qw{position:relative;flex:1 1 0;min-width:0;display:flex}
             .pf-qw .pf-q{flex:1 1 0}
             .pf-sg{position:absolute;left:0;right:0;top:100%;z-index:100;list-style:none;margin:2px 0 0;padding:0;max-height:282px;overflow-y:auto;border:1px solid #DDDDDD;border-radius:0;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.08)}
@@ -427,7 +427,7 @@ render_header($p['name']);
             .rt-b{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:#EEF4FB;border:1px solid #A9C4E4;color:#004EA1;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center}
             .rt-v{min-width:0;overflow-wrap:anywhere}
             .pf-wait{font-size:13px;color:#777777}
-            .pf-calc{display:block;width:100%;height:44px;margin-top:12px;background:#004EA1;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+            .pf-calc{display:block;width:100%;height:44px;margin-top:12px;background:#004EA1;color:#fff;border:none;border-radius:4px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
             .pf-calc:hover{background:#003A7A}
             .pf-out{margin-top:12px;font-size:14px;color:#222222;line-height:1.6}
             .pf-out strong{color:#004EA1;font-weight:700}

@@ -7,7 +7,7 @@
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 18px 0 14px;
   background: var(--color-primary); color: #fff;
-  border: 0; border-radius: 6px; cursor: pointer;
+  border: 0; border-radius: 4px; cursor: pointer;
   font-family: var(--font); font-size: 14px; font-weight: 600;
   box-shadow: 0 6px 18px rgba(0, 40, 90, .25);
 }
@@ -19,7 +19,7 @@
   position: fixed; right: 20px; bottom: 20px; z-index: 801;
   width: 400px; height: min(760px, calc(100vh - 40px));
   display: flex; flex-direction: column;
-  background: #fff; border: 1px solid var(--color-border); border-top: 3px solid var(--color-primary); border-radius: 6px;
+  background: #fff; border: 1px solid var(--color-border); border-top: 3px solid var(--color-primary); border-radius: 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
   font-family: var(--font); color: var(--color-text-primary);
   overflow: hidden;
@@ -64,7 +64,7 @@
 .qc-panel .qc-tab:hover { background: #fff; color: var(--color-primary); }
 .qc-panel .qc-tab[aria-selected="true"] { color: var(--color-primary); font-weight: 700; box-shadow: inset 0 -2px 0 var(--color-primary); }
 .qc-badge {
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
   background: #E5E5E5; color: #777; font-size: 11.5px; font-weight: 600;
 }
@@ -89,7 +89,7 @@
 .qc-a-link { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--color-primary); text-decoration: underline; }
 .qc-u {
   align-self: flex-end; max-width: 82%; padding: 9px 12px;
-  background: var(--color-primary); color: #fff; border-radius: 8px 8px 2px 8px;
+  background: var(--color-primary); color: #fff; border-radius: 8px 8px 4px 8px;
   font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere;
 }
 
@@ -97,7 +97,7 @@
 .qc-start-label { font-size: 12px; color: #777; margin-bottom: 8px; }
 .qc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .qc-panel .qc-chip {
-  min-height: 32px; padding: 0 12px; border: 1px solid #CFDCEB; border-radius: 16px; background: #fff;
+  min-height: 32px; padding: 0 12px; border: 1px solid #CFDCEB; border-radius: 999px; background: #fff;
   color: var(--color-primary); font-size: 12.5px; font-weight: 500; white-space: nowrap;
 }
 .qc-panel .qc-chip:hover { background: #EEF4FB; color: var(--color-primary); }
@@ -105,7 +105,7 @@
 .qc-panel .qc-tile {
   flex: 1; min-width: 0; height: 48px; padding: 0 14px;
   display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left;
-  border: 1px solid var(--color-border); border-radius: 6px; background: #fff; color: var(--color-text-primary);
+  border: 1px solid var(--color-border); border-radius: 8px; background: #fff; color: var(--color-text-primary);
 }
 .qc-panel .qc-tile:hover { background: #fff; color: var(--color-text-primary); border-color: var(--color-primary); }
 .qc-tile svg { flex-shrink: 0; color: var(--color-primary); }
@@ -115,7 +115,7 @@
 .qc-composer { flex-shrink: 0; margin: 0; padding: 10px 12px 12px; border-top: 1px solid #EEE; background: #fff; }
 .qc-input-box {
   display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 6px 0 4px;
-  border: 1px solid #CFDCEB; border-radius: 6px; background: #fff;
+  border: 1px solid #CFDCEB; border-radius: 4px; background: #fff;
 }
 .qc-input-box:focus-within { border-color: var(--color-primary); }
 .qc-panel .qc-input-box textarea {
@@ -136,7 +136,7 @@
 .qc-list { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; }
 .qc-empty { padding: 60px 10px; text-align: center; font-size: 13.5px; color: #777; line-height: 1.7; }
 .qc-items { display: flex; flex-direction: column; gap: 8px; }
-.qc-item { border: 1px solid var(--color-border); border-radius: 6px; padding: 10px 10px 10px 12px; background: #fff; }
+.qc-item { border: 1px solid var(--color-border); border-radius: 8px; padding: 10px 10px 10px 12px; background: #fff; }
 .qc-item-top { display: flex; gap: 8px; align-items: flex-start; }
 .qc-item-info { flex: 1; min-width: 0; }
 .qc-item-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -177,7 +177,7 @@
 .qc-panel .qc-rg:hover { background: #fff; color: var(--color-primary); border-color: var(--color-primary); }
 .qc-panel .qc-rg[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 600; }
 
-.qc-sum { margin-top: 14px; padding: 12px; border-radius: 6px; background: #F7F7F7; }
+.qc-sum { margin-top: 14px; padding: 12px; border-radius: 8px; background: #F7F7F7; }
 .qc-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; color: #555; }
 .qc-row > span:last-child { text-align: right; }
 .qc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--color-border); }
@@ -220,7 +220,7 @@
 .qc-guide li { position: relative; padding-left: 13px; font-size: 13px; line-height: 1.6; color: #444; }
 .qc-guide li::before { content: ''; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-primary); }
 .qc-drop {
-  margin-top: 14px; height: 132px; border: 1.5px dashed #BFCCDB; border-radius: 6px; background: #FAFBFC;
+  margin-top: 14px; height: 132px; border: 1.5px dashed #BFCCDB; border-radius: 8px; background: #FAFBFC;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; color: var(--color-primary);
 }
 .qc-drop.is-over { border-color: var(--color-primary); background: #EEF4FB; }

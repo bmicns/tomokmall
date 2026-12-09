@@ -73,7 +73,7 @@ render_admin_header('제품관리', 'products');
 .spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .spec-grid .sf{display:flex;flex-direction:column;gap:3px}
 .spec-grid .sf span{font-size:11px;color:#666;font-weight:600}
-.spec-grid .sf input{border:1px solid #e8eaed;border-radius:5px;padding:6px 9px;font-size:12px}
+.spec-grid .sf input{border:1px solid #e8eaed;border-radius:4px;padding:6px 9px;font-size:12px}
 .empty-row{text-align:center;padding:32px;color:#aaa;font-size:13px}
 /* 일괄 등록(상용콘크리트 syc_products) — 디자인 '제품관리(일괄 등록)' */
 .btn-outline{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#1a2035;border:1px solid #c5cad3;white-space:nowrap}
@@ -88,7 +88,7 @@ render_admin_header('제품관리', 'products');
 .bk-box{width:640px;padding:0;display:flex;flex-direction:column}
 .bk-h{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid #e8eaed}
 .bk-h h3{margin:0;font-size:17px;font-weight:800}
-.bk-x{margin-left:auto;width:36px;height:36px;border:0;border-radius:6px;background:transparent;font-size:22px;line-height:1;color:#666;cursor:pointer}
+.bk-x{margin-left:auto;width:36px;height:36px;border:0;border-radius:4px;background:transparent;font-size:22px;line-height:1;color:#666;cursor:pointer}
 .bk-x:hover{background:#f0f2f5}
 .bk-b{padding:18px 22px;display:flex;flex-direction:column;gap:16px}
 .bk-note{font-size:12.5px;line-height:1.6;color:#555}
@@ -99,7 +99,7 @@ render_admin_header('제품관리', 'products');
 .bk-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:118px;padding:14px;border:1.5px dashed #c5cad3;border-radius:8px;background:#f8f9fb;cursor:pointer;font-family:inherit;text-align:center}
 .bk-drop:hover,.bk-drop.over{border-color:#004EA1;background:#f5f9ff}
 .bk-drop-t{font-size:13px;font-weight:600;color:#1a2035}
-.bk-drop-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:6px;background:#004EA1;color:#fff;font-size:12.5px;font-weight:600}
+.bk-drop-btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:4px;background:#004EA1;color:#fff;font-size:12.5px;font-weight:600}
 .bk-file{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border:1px solid #e8eaed;border-radius:8px}
 .bk-ic{width:38px;height:38px;flex-shrink:0;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:#e8f0fe;color:#004EA1}
 .bk-file.done .bk-ic{background:#e8f5e9;color:#2e7d32}
@@ -108,10 +108,10 @@ render_admin_header('제품관리', 'products');
 .bk-ft b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk-ft span{font-size:12px;color:#555}
 .bk-st{font-size:12.5px;font-weight:700;color:#004EA1;white-space:nowrap}
-.bk-fx{width:36px;height:36px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#777;font-size:18px;cursor:pointer}
+.bk-fx{width:36px;height:36px;flex-shrink:0;border:0;border-radius:4px;background:transparent;color:#777;font-size:18px;cursor:pointer}
 .bk-fx:hover{background:#f0f2f5;color:#c62828}
 .bk-bar{height:6px;border-radius:3px;background:#e8f0fe;overflow:hidden}.bk-bar div{height:100%;width:0;background:#004EA1;transition:width .2s}
-.bk-errs{margin:0;padding:10px 12px 10px 28px;border-radius:6px;background:#fdf2f2;color:#9b1c1c;font-size:12px;line-height:1.6;max-height:140px;overflow:auto}
+.bk-errs{margin:0;padding:10px 12px 10px 28px;border-radius:8px;background:#fdf2f2;color:#9b1c1c;font-size:12px;line-height:1.6;max-height:140px;overflow:auto}
 .bk-f{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid #e8eaed;background:#fafbfc;flex-wrap:wrap}
 .bk-hint{flex:1 1 200px;font-size:12px;color:#666}
 .bk-f .btn{height:40px;font-size:14px}
@@ -126,35 +126,35 @@ render_admin_header('제품관리', 'products');
 .bk-norm-on{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;font-weight:700;cursor:pointer}
 .bk-norm-on input{width:18px;height:18px;cursor:pointer}
 .bk-norm-chips{display:flex;flex-wrap:wrap;gap:6px}
-.bk-norm-chips span{padding:3px 8px;border-radius:12px;background:#e8f0fe;color:#004EA1;font-size:11.5px;font-weight:600}
+.bk-norm-chips span{padding:3px 8px;border-radius:999px;background:#e8f0fe;color:#004EA1;font-size:11.5px;font-weight:600}
 .bk-norm details summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-weight:600;color:#004EA1}
-.bk-norm-tbl{max-height:220px;overflow:auto;border:1px solid #e8eaed;border-radius:6px;background:#fff}
+.bk-norm-tbl{max-height:220px;overflow:auto;border:1px solid #e8eaed;border-radius:8px;background:#fff}
 .bk-norm-tbl table{width:100%;min-width:560px;border-collapse:collapse;font-size:11.5px}   /* 좁은 화면: 표 안에서만 옆으로 넘김 */
 .bk-norm-tbl td:first-child,.bk-norm-tbl td:nth-child(3){white-space:nowrap}
 .bk-norm-tbl th,.bk-norm-tbl td{padding:5px 8px;border-bottom:1px solid #f0f2f5;text-align:left;vertical-align:top}
 .bk-norm-tbl th{position:sticky;top:0;background:#f8f9fb;font-weight:700;white-space:nowrap}
 /* 고객 화면 규격 정리 상태(업체 상품, 2026-11-24) — 목록 표시·수정 창 */
-.spec-st{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:10px;font-size:10.5px;font-weight:700;vertical-align:1px}
+.spec-st{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;vertical-align:1px}
 .spec-st-unread{background:#fdecea;color:#b71c1c}.spec-st-partial{background:#fff8e1;color:#7a5200}
 .sc-std{margin-bottom:14px;padding:12px 14px;border:1px solid #d6e4f5;border-radius:8px;background:#f7faff}
 .sc-std[hidden]{display:none}
 .sc-std-st{font-size:12.5px;line-height:1.6;margin:4px 0 8px}
 .sc-std-read{font-size:12.5px;line-height:1.7;color:#333;margin-top:8px}
-.sc-std-btn{min-height:36px;padding:0 12px;border:1px solid #c5cad3;border-radius:6px;background:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:8px}
+.sc-std-btn{min-height:36px;padding:0 12px;border:1px solid #c5cad3;border-radius:4px;background:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:8px}
 .bk-spec{margin-top:12px;text-align:left;width:100%}
 .bk-spec .bk-norm-tbl table{min-width:760px}
 .bk-spec .bk-norm-tbl td{white-space:normal!important}
 .bk-spec .bk-norm-tbl td:nth-child(3){white-space:nowrap!important}
 .bk-norm-tbl del{color:#9b1c1c}.bk-norm-tbl ins{color:#1b5e20;text-decoration:none;font-weight:600}
-.bk-norm-warn{margin:0;padding:8px 10px 8px 26px;border-radius:6px;background:#fff8e1;color:#7a5200;font-size:12px;line-height:1.6}
-.bk-auto select{width:100%;min-width:180px;min-height:36px;font-size:12px;font-family:inherit;border:1px solid #c5cad3;border-radius:6px;background:#fff}
+.bk-norm-warn{margin:0;padding:8px 10px 8px 26px;border-radius:8px;background:#fff8e1;color:#7a5200;font-size:12px;line-height:1.6}
+.bk-auto select{width:100%;min-width:180px;min-height:36px;font-size:12px;font-family:inherit;border:1px solid #c5cad3;border-radius:4px;background:#fff}
 .bk-auto .bk-norm-tbl{max-height:300px}
 .bk-auto .bk-norm-tbl td{vertical-align:middle}
-.bk-how{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap}
+.bk-how{display:inline-block;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}
 .bk-how-sure,.bk-how-exact{background:#e8f5e9;color:#2e7d32}.bk-how-check,.bk-how-alias{background:#fff3cd;color:#7a5200}
 .bk-how-none{background:#fce4ec;color:#c62828}.bk-how-manual{background:#e8f0fe;color:#004EA1}.bk-how-skip,.bk-how-off{background:#eceff1;color:#546e7a}
 .bk-auto tr.bk-row-none td{background:#fff5f5}.bk-auto tr.bk-row-check td{background:#fffbea}
-.bk-norm-dl{align-self:flex-start;min-height:32px;padding:0 10px;border:1px solid #c5cad3;border-radius:6px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.bk-norm-dl{align-self:flex-start;min-height:32px;padding:0 10px;border:1px solid #c5cad3;border-radius:4px;background:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
 .syc-bulkbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:-4px 0 12px;font-size:13px}
 .syc-bulkbar label{display:inline-flex;align-items:center;gap:6px;min-height:36px;cursor:pointer}
 .syc-bulkbar input,.syc-chk{width:18px;height:18px;cursor:pointer}
@@ -185,11 +185,11 @@ render_admin_header('제품관리', 'products');
 .img-slots-note{font-size:12px;color:#888;margin:-2px 0 2px}
 .img-slot{display:flex;gap:12px;align-items:flex-start;border:1px dashed #d5d9e0;border-radius:8px;padding:10px}
 .img-slot.drag{border-color:#004EA1;background:#f2f7fd}
-.img-slot-prev{flex:0 0 72px;height:72px;border-radius:6px;background:#f4f5f7;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:11px;color:#999;text-align:center}
+.img-slot-prev{flex:0 0 72px;height:72px;border-radius:4px;background:#f4f5f7;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:11px;color:#999;text-align:center}
 .img-slot-prev img{width:100%;height:100%;object-fit:contain}
 .img-slot-body{flex:1;min-width:0;display:grid;gap:6px}
 .img-slot-label{font-size:12.5px;font-weight:600;color:#444}
-.img-slot-body input[type=text]{width:100%;min-width:0;border:1px solid #e8eaed;border-radius:6px;padding:8px 10px;font-size:13px;background:#fff;outline:none}
+.img-slot-body input[type=text]{width:100%;min-width:0;border:1px solid #e8eaed;border-radius:4px;padding:8px 10px;font-size:13px;background:#fff;outline:none}
 .img-slot-body input[type=text]:focus{border-color:#004EA1}
 .img-slot-btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .img-slot-btns .btn-sm{min-height:32px;display:inline-flex;align-items:center}
@@ -470,7 +470,7 @@ tr.row-busy td:last-child .btn-sm:last-child:disabled{opacity:1;cursor:progress}
             <div class="form-field"><label for="sc-pb2c">판매가 (원) <small style="font-weight:400;color:#888">일반·비회원</small></label><input type="number" id="sc-pb2c" min="0" placeholder="0"></div>
             <div class="form-field"><label for="sc-pb2b">B2B단가 (원) <small style="font-weight:400;color:#888">참고</small></label><input type="number" id="sc-pb2b" min="0" placeholder="0"></div>
         </div>
-        <div class="form-field"><label for="sc-desc">설명</label><textarea id="sc-desc" rows="3" style="width:100%;border:1px solid #e8eaed;border-radius:6px;padding:8px;font-family:inherit"></textarea></div>
+        <div class="form-field"><label for="sc-desc">설명</label><textarea id="sc-desc" rows="3" style="width:100%;border:1px solid #e8eaed;border-radius:4px;padding:8px;font-family:inherit"></textarea></div>
         <div class="img-slots">
             <div class="img-slots-h">이미지</div>
             <div class="img-slots-note">파일을 고르거나 끌어다 놓으면 서버에 올리고 경로를 채웁니다. 서버에 있는 파일 경로(/…)나 외부 주소를 직접 적어도 됩니다. [저장]을 눌러야 상품에 반영됩니다.</div>

@@ -56,7 +56,7 @@ render_admin_header('RAG 문서 관리', 'rag-docs');
 ?>
 <style>
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
-.toolbar select,.toolbar input{height:36px;border:1px solid #e8eaed;border-radius:6px;padding:0 12px;font-size:13px;background:#fff;outline:none}
+.toolbar select,.toolbar input{height:36px;border:1px solid #e8eaed;border-radius:4px;padding:0 12px;font-size:13px;background:#fff;outline:none}
 .toolbar select:focus,.toolbar input:focus{border-color:#004EA1}
 .doc-title{font-weight:600;color:#1a2035;cursor:pointer}
 .doc-title:hover{color:#004EA1;text-decoration:underline}
@@ -68,12 +68,12 @@ render_admin_header('RAG 문서 관리', 'rag-docs');
 .toggle-btn.off{background:#fce4ec;color:#c62828;border-color:#ef9a9a}
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center}
 .modal-overlay.open{display:flex}
-.modal-box{background:#fff;border-radius:12px;padding:28px;width:680px;max-width:96vw;max-height:90vh;overflow-y:auto;position:relative}
+.modal-box{background:#fff;border-radius:8px;padding:28px;width:680px;max-width:96vw;max-height:90vh;overflow-y:auto;position:relative}
 .modal-box h3{font-size:16px;font-weight:700;margin-bottom:18px;color:#1a2035}
 .modal-close{position:absolute;top:14px;right:16px;background:none;border:none;cursor:pointer;font-size:20px;color:#888;line-height:1}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
 .field label{font-size:12px;font-weight:600;color:#666}
-.field input,.field select,.field textarea{border:1px solid #e8eaed;border-radius:6px;padding:8px 10px;font-size:13px;width:100%;background:#fff;outline:none;font-family:inherit}
+.field input,.field select,.field textarea{border:1px solid #e8eaed;border-radius:4px;padding:8px 10px;font-size:13px;width:100%;background:#fff;outline:none;font-family:inherit}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:#004EA1}
 .field textarea{resize:vertical;min-height:200px;line-height:1.6}
 .modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}

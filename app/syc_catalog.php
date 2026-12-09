@@ -349,7 +349,7 @@ function syc_render_preview_bar(): void
         .syc-preview-in{max-width:1400px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
         .syc-preview-in strong{color:#FFD54F}
         .syc-preview-in form{display:inline;margin:0}
-        .syc-preview-in button{min-height:32px;padding:0 12px;border-radius:6px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+        .syc-preview-in button{min-height:32px;padding:0 12px;border-radius:4px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
         .syc-preview-in button:hover{background:rgba(255,255,255,.12);color:#fff}
         .syc-preview-in .syc-pv-go{margin-left:auto}
         /* 상용콘크리트 메뉴: 대분류 10칸이 한 줄에 넘치지 않게 여러 줄로(기존 메뉴 규칙은 그대로) */

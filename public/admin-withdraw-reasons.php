@@ -54,7 +54,7 @@ render_admin_header('탈퇴 사유', 'withdraw-reasons');
 .wr-total b{color:#004EA1}
 .wr-done{font-size:12px;color:#2e7d32}
 .wr-tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.wr-tools select{height:36px;border:1px solid #e8eaed;border-radius:6px;padding:0 10px;font-size:13px;background:#fff;color:#1a2035;outline:none;font-family:inherit}
+.wr-tools select{height:36px;border:1px solid #e8eaed;border-radius:4px;padding:0 10px;font-size:13px;background:#fff;color:#1a2035;outline:none;font-family:inherit}
 .wr-tools select:focus{border-color:#004EA1}
 .wr-tools .btn{font-family:inherit}
 .wr-tools .btn:disabled{opacity:.45;cursor:default}

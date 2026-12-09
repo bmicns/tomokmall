@@ -60,7 +60,7 @@ render_header($p['name']);
 .pd-breadcrumb{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-text-secondary);flex-wrap:wrap}
 .pd-breadcrumb a{color:#aaa;text-decoration:none}
 .pd-breadcrumb a:hover{color:var(--color-primary)}
-.pd-body{display:grid;grid-template-columns:1fr 420px;border:1px solid var(--color-border);border-radius:10px;overflow:hidden}
+.pd-body{display:grid;grid-template-columns:1fr 420px;border:1px solid var(--color-border);border-radius:8px;overflow:hidden}
 .pd-img-area{background:#f7f7f7;display:flex;align-items:center;justify-content:center;min-height:420px;padding:32px}
 .pd-img-area img{width:100%;max-height:400px;object-fit:contain;display:block}
 .pd-img-empty-msg{color:var(--color-text-secondary);font-size:14px}

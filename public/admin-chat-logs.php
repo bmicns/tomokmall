@@ -78,10 +78,10 @@ render_admin_header('AI 상담로그', 'chat-logs');
 ?>
 <style>
 .log-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
-.log-filters select,.log-filters a{height:36px;border:1px solid #e8eaed;border-radius:6px;padding:0 12px;font-size:13px;background:#fff;color:#333;text-decoration:none;display:flex;align-items:center;cursor:pointer;outline:none}
+.log-filters select,.log-filters a{height:36px;border:1px solid #e8eaed;border-radius:4px;padding:0 12px;font-size:13px;background:#fff;color:#333;text-decoration:none;display:flex;align-items:center;cursor:pointer;outline:none}
 .log-filters select:focus{border-color:#004EA1}
 .log-filters a.active{background:#004EA1;color:#fff;border-color:#004EA1}
-.log-filters .fs-count{background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;border-radius:6px;padding:0 10px;height:36px;font-size:12px;font-weight:700;display:flex;align-items:center}
+.log-filters .fs-count{background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;border-radius:4px;padding:0 10px;height:36px;font-size:12px;font-weight:700;display:flex;align-items:center}
 .log-table{width:100%;border-collapse:collapse;font-size:12px}
 .log-table th{background:#f8f9fb;padding:8px 10px;text-align:left;font-weight:600;color:#555;border-bottom:1px solid #e8eaed;white-space:nowrap}
 .log-table td{padding:8px 10px;border-bottom:1px solid #f0f0f0;vertical-align:top}
@@ -90,14 +90,14 @@ render_admin_header('AI 상담로그', 'chat-logs');
 .log-reply{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#666}
 .log-msg.expanded,.log-reply.expanded{white-space:pre-wrap;overflow:visible}
 .cat-badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;background:#e8f0fe;color:#004EA1}
-.tools-tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:10px;background:#fff3e0;color:#e65100;margin-right:2px}
-.rate-btn{width:28px;height:28px;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}
+.tools-tag{display:inline-block;padding:1px 5px;border-radius:4px;font-size:10px;background:#fff3e0;color:#e65100;margin-right:2px}
+.rate-btn{width:28px;height:28px;border:1px solid #e8eaed;border-radius:4px;background:#fff;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}
 .rate-btn:hover{border-color:#004EA1}
 .rate-btn.active-good{background:#e8f5e9;border-color:#4caf50;color:#2e7d32}
 .rate-btn.active-bad{background:#fce4ec;border-color:#e57373;color:#c62828}
-.fs-btn{width:28px;height:28px;border:1px solid #e8eaed;border-radius:5px;background:#fff;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}
+.fs-btn{width:28px;height:28px;border:1px solid #e8eaed;border-radius:4px;background:#fff;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}
 .fs-btn.active{background:#fffde7;border-color:#fbc02d;color:#f57f17}
-.export-btn{height:34px;padding:0 14px;border:1px solid #004EA1;border-radius:6px;background:#fff;color:#004EA1;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
+.export-btn{height:34px;padding:0 14px;border:1px solid #004EA1;border-radius:4px;background:#fff;color:#004EA1;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px}
 .export-btn:hover{background:#004EA1;color:#fff}
 .page-info{font-size:12px;color:#888;margin-left:auto}
 </style>

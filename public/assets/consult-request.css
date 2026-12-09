@@ -18,7 +18,7 @@
 .consult-cta-hours { margin: 8px 0 0; font-size: 12px; color: #888888; text-align: center; }
 
 /* 빠른 상담 창 안(창 폭에 맞춰 글자·여백만 줄임) */
-.consult-cta.is-compact { margin-top: 10px; padding: 12px 12px 10px; border-radius: 6px; }
+.consult-cta.is-compact { margin-top: 10px; padding: 12px 12px 10px; border-radius: 8px; }
 .consult-cta.is-compact .consult-cta-head { gap: 6px; }
 .consult-cta.is-compact .consult-cta-title { font-size: 13px; }
 .consult-cta.is-compact .consult-cta-desc { margin-top: 4px; font-size: 12px; line-height: 1.55; }

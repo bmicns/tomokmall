@@ -130,7 +130,7 @@ render_header('AI 자재 상담', 'chat');
     align-items: center;
   }
   .est-empty-icon {
-    width: 48px; height: 48px; border-radius: 12px;
+    width: 48px; height: 48px; border-radius: 8px;
     background: var(--color-surface-2); color: #999999;
     display: flex; align-items: center; justify-content: center;
   }
@@ -187,7 +187,7 @@ render_header('AI 자재 상담', 'chat');
   .est-total-val { color: var(--color-text-primary); font-size: 17px; font-weight: 700; }
   .btn-est-req {
     display: flex; align-items: center; justify-content: center;
-    width: 100%; height: 46px; border-radius: 8px;
+    width: 100%; height: 46px; border-radius: 4px;
     background: var(--color-primary); color: #fff;
     border: none;
     font-size: 15px; font-family: var(--font); font-weight: 700;
@@ -226,7 +226,7 @@ render_header('AI 자재 상담', 'chat');
   .msg-greet .msg-content { display: block; }
   .msg-greet .msg-bubble {
     display: inline-block; max-width: 100%;
-    padding: 12px 16px; border-radius: 4px 14px 14px 14px;
+    padding: 12px 16px; border-radius: 4px 8px 8px 8px;
     background: var(--color-surface); border-color: var(--color-border);
     font-size: 14.5px; line-height: 1.7; color: var(--color-text-primary);
   }
@@ -248,12 +248,12 @@ render_header('AI 자재 상담', 'chat');
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     padding: 10px 14px;
-    border-radius: 4px 14px 14px 14px;   /* 첫 인사 말풍선과 같은 모서리(프로필 쪽 위 모서리만 작게) */
+    border-radius: 4px 8px 8px 8px;   /* 첫 인사 말풍선과 같은 모서리(프로필 쪽 위 모서리만 작게) */
     font-size: 15px; line-height: 1.6;
     white-space: pre-wrap; word-break: break-word;
     color: #111;
   }
-  .msg.user .msg-bubble { background: #EEEEEE; border-radius: 14px 4px 14px 14px; }
+  .msg.user .msg-bubble { background: #EEEEEE; border-radius: 8px 4px 8px 8px; }
 
   /* ── 비교 테이블 ──────────────────────────────────────────── */
   .compare-table { width: 100%; overflow-x: auto; }
@@ -422,7 +422,7 @@ render_header('AI 자재 상담', 'chat');
   .starters-arrows { display: inline-flex; gap: 4px; }
   .starters-arrow {
     width: 28px; height: 28px; padding: 0;
-    border: 1px solid var(--color-border); border-radius: 6px;
+    border: 1px solid var(--color-border); border-radius: 4px;
     background: #FFFFFF; color: #555555; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
   }
@@ -437,7 +437,7 @@ render_header('AI 자재 상담', 'chat');
   .hint-chip {
     flex: 0 0 auto; scroll-snap-align: start;
     display: flex; align-items: center; min-height: 32px; padding: 5px 12px;
-    border: 1px solid #A9C4E4; border-radius: 8px; background: #EEF4FB;
+    border: 1px solid #A9C4E4; border-radius: 999px; background: #EEF4FB;
     font-size: 13.5px; font-weight: 400; color: var(--color-primary); white-space: nowrap;
     cursor: pointer; font-family: var(--font); text-align: left;
     transition: border-color .15s, box-shadow .15s;
@@ -448,7 +448,7 @@ render_header('AI 자재 상담', 'chat');
   .input-row { display: flex; gap: 8px; }
   .input-row textarea {
     flex: 1; min-width: 0; background: var(--color-surface-2);
-    border: 1px solid #E5E5E5; border-radius: 8px;
+    border: 1px solid #E5E5E5; border-radius: 4px;
     padding: 12px 14px; font-size: 14.5px; font-family: var(--font);
     color: var(--color-text-primary); resize: none; height: 46px;
     line-height: 1.5; outline: none; transition: border-color .15s;
@@ -459,7 +459,7 @@ render_header('AI 자재 상담', 'chat');
   .input-row textarea:focus { border-color: var(--color-primary); }
   .input-row textarea::placeholder { color: #AAAAAA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btn-send {
-    width: 76px; height: 46px; border-radius: 8px;
+    width: 76px; height: 46px; border-radius: 4px;
     background: var(--color-primary); color: #fff; border: none;
     font-size: 14px; font-family: var(--font);
     font-weight: 600; cursor: pointer; flex-shrink: 0;
