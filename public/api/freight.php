@@ -39,7 +39,7 @@ if (!$pdo) {
 try {
     // 상품 + 카테고리 대/중분류(출하권역 판정용)
     $st = $pdo->prepare(
-        'SELECT p.spec, p.name, p.dim_l,
+        'SELECT p.spec, p.name, p.dim_l, p.external_source,
                 c.name    AS cat_name,
                 mid.name  AS mid_name,
                 root.name AS root_name
@@ -72,12 +72,13 @@ if ($unitKg <= 0) {
     exit;
 }
 
-$origin  = freight_origin_sido($p['root_name'] ?? null, $p['mid_name'] ?? null);
+// 출발지 = 상품 업체의 지역(출발지) — 업체 관리에서 필수(12-09), 없으면 경기 화성
+$origin  = freight_product_origin($p['external_source'] ?? null, freight_vendor_origins($pdo), $p['root_name'] ?? null, $p['mid_name'] ?? null);
 $totalKg = $unitKg * $qty;
-$est     = freight_estimate_lines([['unit_kg' => $unitKg, 'qty' => $qty, 'origin' => $origin, 'len_m' => $len['len_m'], 'ask' => $len['ask']]], $dest, $via !== '' ? $via : null);
+$est     = freight_estimate_lines([['unit_kg' => $unitKg, 'qty' => $qty, 'origin' => $origin['key'], 'group' => $origin['group'], 'len_m' => $len['len_m'], 'ask' => $len['ask']]], $dest, $via !== '' ? $via : null);
 
 if ($est['status'] === 'negotiate') {
-    echo json_encode(['ok' => true, 'status' => 'negotiate', 'msg' => $est['msg'] ?? '운반비를 따로 안내해 드립니다.', 'total_kg' => $totalKg], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => true, 'status' => 'negotiate', 'msg' => $est['msg'] ?? '운반비를 따로 안내해 드립니다.', 'total_kg' => $totalKg, 'origin' => $origin['label']], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if ($est['status'] !== 'ok') {
@@ -88,7 +89,7 @@ if ($est['status'] !== 'ok') {
 echo json_encode([
     'ok'       => true,
     'status'   => 'ok',
-    'origin'   => '경기',
+    'origin'   => $origin['label'],   // 출발지 글자('경기도 평택시')
     'dest'     => freight_region_label($est['dest']),
     'via'      => $est['via'] !== null ? freight_region_label($est['via']) : null,
     'km'       => $est['km'],

@@ -463,10 +463,15 @@ render_header($p['name']);
             .pf-note li{position:relative;padding-left:0;font-size:12px;color:#777777;line-height:1.6}
             .pf-note a{color:#004EA1;text-decoration:underline}
             .pf-sg[hidden],.pf-dest[hidden]{display:none}
+            /* 출발지 = 상품 업체의 지역(고를 수 없음, 시안 FreightDetailAfter 12-08) */
+            .pf-from{display:flex;align-items:center;gap:6px;margin-top:8px;min-height:24px}
+            .pf-from-v{font-size:14px;color:#222222}
             </style>
+            <?php $frOrigin = freight_product_origin($p['external_source'] ?? null, freight_vendor_origins(db())); ?>
             <div class="pd-freight" data-pid="<?= (int) $p['id'] ?>" data-unitkg="<?= $unitKg ?>">
                 <div class="pd-freight-title">🚚 물량·운반비 계산기</div>
                 <div class="pf-in"><label for="frQty">수량</label><input type="number" id="frQty" min="1" max="999" value="1" oninput="updateFreightWeight()"><span class="pf-u"><?= e($frUnit) ?></span></div>
+                <div class="pf-from"><span class="pf-lb">출발지</span><span class="pf-from-v" id="frFrom"><?= e($frOrigin['label']) ?></span></div>
                 <div class="pf-dest"><span class="pf-lb">도착지</span><span id="frDestBox" style="display:contents"></span></div>
                 <label class="pf-via"><input type="checkbox" id="frViaOn">경유지 추가</label>
                 <div class="pf-dest" id="frViaRow" hidden><span class="pf-lb">경유지</span><span id="frViaBox" style="display:contents"></span></div>
@@ -518,7 +523,7 @@ render_header($p['name']);
                   .then(function(d){
                     if(!d.ok){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-sur">'+esc(d.error||'운반비를 계산하지 못했습니다.')+'</div>'; return; }
                     if(d.status==='negotiate'){ out.innerHTML='총중량 <strong>'+v.totStr+'</strong><div class="pf-cost">예상 운임 <span class="pf-ask">별도 문의</span></div><div class="pf-sur">'+esc(d.msg)+'</div>'; return; }
-                    var rt='<div class="rt"><div class="rt-i"><span class="rt-b">출발</span><span class="rt-v">경기</span></div>';
+                    var rt='<div class="rt"><div class="rt-i"><span class="rt-b">출발</span><span class="rt-v">'+esc(d.origin||'')+'</span></div>';
                     if(d.via) rt+='<div class="rt-i"><span class="rt-b">경유</span><span class="rt-v">'+esc(d.via)+'</span></div>';
                     rt+='<div class="rt-i"><span class="rt-b">도착</span><span class="rt-v">'+esc(d.dest)+'</span></div>';
                     rt+='<div class="rt-i"><span class="rt-b">거리</span><span class="rt-v">약 '+Math.round(d.km).toLocaleString()+'km</span></div>';

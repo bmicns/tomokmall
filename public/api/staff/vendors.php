@@ -217,6 +217,11 @@ if ($method === 'POST') {
     $memo    = substr(trim($body['memo']    ?? ''), 0, 1000);
 
     if ($name === '') { echo json_encode(['ok'=>false,'error'=>'업체명 필수']); exit; }
+    // 지역(출발지)·주소 필수 — 운반비 출발지(app/freight.php freight_vendor_origins, 12-09). 지역 = 운반비 지역 목록 키만
+    if (!isset(FREIGHT_REGIONS[$region]) && !isset(FREIGHT_SHIP_REGIONS[$region])) {
+        echo json_encode(['ok'=>false,'error'=>'지역(출발지)을 목록에서 선택하세요.']); exit;
+    }
+    if ($address === '') { echo json_encode(['ok'=>false,'error'=>'주소를 입력하세요.']); exit; }
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         echo json_encode(['ok'=>false,'error'=>'이메일 형식 오류']); exit;
     }

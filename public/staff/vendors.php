@@ -265,9 +265,14 @@ render_staff_header('품목별 업체정보', 'vendors');
         </div>
         <div class="form-2col">
             <div class="form-field"><label>이메일</label><input type="email" id="vm-email" placeholder="vendor@example.com"></div>
-            <div class="form-field"><label>지역(출발지)</label><input type="text" id="vm-region" placeholder="경기 화성시"></div>
+            <div class="form-field"><label for="vm-region-sido">지역(출발지) *</label>
+                <div style="display:flex;gap:6px">
+                    <select id="vm-region-sido" aria-label="지역(출발지) 시·도" onchange="vmFillGu('')" style="flex:1 1 0;min-width:0"><option value="">시·도</option></select>
+                    <select id="vm-region" aria-label="지역(출발지) 시·군" style="flex:1 1 0;min-width:0"><option value="">시·군</option></select>
+                </div>
+            </div>
         </div>
-        <div class="form-field"><label>주소</label><input type="text" id="vm-address" placeholder="경기도 화성시 서부로 63번길 181"></div>
+        <div class="form-field"><label for="vm-address">주소 *</label><input type="text" id="vm-address" placeholder="경기도 화성시 서부로 63번길 181"></div>
         <div class="form-field"><label>메모</label><textarea id="vm-memo" rows="2" style="border:1px solid #e8eaed;border-radius:6px;padding:7px 10px;font-size:13px;width:100%;resize:vertical;outline:none"></textarea></div>
         <div class="modal-footer">
             <button class="btn btn-secondary" onclick="closeModal('vendor-modal')">취소</button>
@@ -348,12 +353,31 @@ function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 
 // ── 업체 등록/수정 ─────────────────────────────────────────────
+// 지역(출발지) = 운반비 지역 목록(app/freight_regions.php)의 시·도 → 시·군. 값 = 지역 키('경기 화성') — 운반비 출발지(12-09)
+const VM_REGIONS = <?= json_encode(array_map(fn($r) => [$r['key'], $r['sido'], $r['name']], freight_region_options()), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+(function(){
+    const sel = document.getElementById('vm-region-sido');
+    [...new Set(VM_REGIONS.map(r => r[1]))].forEach(sd => sel.add(new Option(sd, sd)));
+})();
+function vmFillGu(key){
+    const sido = document.getElementById('vm-region-sido').value;
+    const gu = document.getElementById('vm-region');
+    gu.length = 1;
+    VM_REGIONS.filter(r => r[1] === sido).forEach(r => gu.add(new Option(r[2], r[0])));
+    gu.value = key && VM_REGIONS.some(r => r[0] === key && r[1] === sido) ? key : '';
+}
+function vmSetRegion(key){
+    const r = VM_REGIONS.find(x => x[0] === key);
+    document.getElementById('vm-region-sido').value = r ? r[1] : '';
+    vmFillGu(r ? r[0] : '');
+}
 function openVendorModal(){ clearVendorModal(); openModal('vendor-modal'); }
 function clearVendorModal(){
     ['vm-id','vm-name','vm-contact','vm-phone','vm-fax','vm-email','vm-region','vm-address','vm-memo'].forEach(id => {
         const el = document.getElementById(id);
         if(el) el.value = '';
     });
+    vmSetRegion('');
     document.getElementById('vendor-modal-title').textContent = '업체 등록';
 }
 
@@ -369,7 +393,7 @@ async function editVendor(id){
     document.getElementById('vm-phone').value   = v.phone||'';
     document.getElementById('vm-fax').value     = v.fax||'';
     document.getElementById('vm-email').value   = v.email||'';
-    document.getElementById('vm-region').value  = v.region||'';
+    vmSetRegion(v.region||'');   // 목록에 없는 예전 값('제주도' 등)은 비움 → 다시 골라야 저장
     document.getElementById('vm-address').value = v.address||'';
     document.getElementById('vm-memo').value    = v.memo||'';
     document.getElementById('vendor-modal-title').textContent = '업체 수정';
@@ -380,6 +404,8 @@ async function saveVendor(){
     const id   = document.getElementById('vm-id').value;
     const name = document.getElementById('vm-name').value.trim();
     if(!name){ alert('업체명을 입력하세요.'); return; }
+    if(!document.getElementById('vm-region').value){ alert('지역(출발지)을 선택하세요.'); document.getElementById('vm-region-sido').focus(); return; }
+    if(!document.getElementById('vm-address').value.trim()){ alert('주소를 입력하세요.'); document.getElementById('vm-address').focus(); return; }
     const body = {
         id: id ? parseInt(id) : null,
         name, contact: document.getElementById('vm-contact').value,

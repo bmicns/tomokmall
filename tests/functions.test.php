@@ -217,6 +217,30 @@ ok('PHC파일이 있으면 별도 문의', $r['status'] === 'negotiate' && $r['m
 ok('지역 이름: 부산 부산 → 부산, 경기 수원 그대로', freight_region_label('부산 부산') === '부산' && freight_region_label('경기 수원') === '경기 수원');
 ok('지역 목록: 육로 163곳 + 배편 4곳', count(FREIGHT_REGIONS) === 163 && count(freight_region_options()) === 167);
 
+echo "[업체 출발지 — freight_product_origin·freight_origin_label (12-09)]\n";
+$vo = ['syccrt' => ['key' => '경기 평택', 'label' => '경기도 평택시', 'vendor' => '상용콘크리트'],
+       'ktomok' => ['key' => '경기 수원', 'label' => '경기도 수원시 권선구', 'vendor' => '케이토목'],
+       'vendor-7' => ['key' => '경기 화성', 'label' => '경기 화성시 만세구', 'vendor' => '동아산업']];
+eq('상용콘크리트 상품 → 평택', freight_product_origin('syccrt', $vo)['key'], '경기 평택');
+eq('케이토목 옛 출처 dacity → 케이토목(수원)', freight_product_origin('dacity', $vo)['key'], '경기 수원');
+eq('출처 없음 → 케이토목', freight_product_origin(null, $vo)['group'], 'ktomok');
+eq('업체 지역 없음 → 경기 화성', freight_product_origin('vendor-99', $vo)['key'], '경기 화성');
+eq('주소 → 시·도 + 시', freight_origin_label('경기도 평택시 청북읍 청오로 439-79', '경기 평택'), '경기도 평택시');
+eq('주소 → 시·도 + 시 + 구', freight_origin_label('경기 화성시 만세구 장안면 무봉길 213', '경기 화성'), '경기 화성시 만세구');
+eq('주소 없음 → 지역 이름', freight_origin_label('', '경기 화성'), '경기 화성');
+$e2 = freight_estimate_lines([
+    ['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 평택', 'group' => 'syccrt'],
+    ['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 화성', 'group' => 'vendor-7'],
+], '부산 부산');
+$a1 = freight_estimate_lines([['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 평택', 'group' => 'syccrt']], '부산 부산');
+$a2 = freight_estimate_lines([['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 화성', 'group' => 'vendor-7']], '부산 부산');
+ok('업체 2곳 → 업체별 운임 합계·출발지 2줄', $e2['status'] === 'ok' && count($e2['parts']) === 2 && $e2['freight'] === $a1['freight'] + $a2['freight']);
+$e3 = freight_estimate_lines([
+    ['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 화성', 'group' => 'vendor-7'],
+    ['unit_kg' => 1000.0, 'qty' => 2, 'origin' => '경기 화성', 'group' => 'vendor-8'],
+], '부산 부산');
+ok('출발지가 같아도 업체가 다르면 차를 따로', count($e3['parts']) === 2);
+
 echo "[견적 금액 요약 estimate_amount_summary]\n";
 $s = estimate_amount_summary(404400, 30000);
 ok('404,400 + 운임 30,000 → 부가세 43,440 / 최종 477,840', $s['taxable'] === 434400 && $s['vat'] === 43440 && $s['final'] === 477840 && $s['freight_included']);

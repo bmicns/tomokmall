@@ -102,6 +102,9 @@ render_header('견적 요청');
 .est-slot{display:contents}
 .est-freight-grid [hidden],.est-freight-grid .est-slot[hidden]{display:none}
 .est-freight-grid label{font-weight:700;color:var(--color-text-primary)}
+/* 출발지 = 상품 업체의 지역(고를 수 없음), 업체가 여러 곳이면 줄마다(12-09) */
+.est-from-l{font-weight:400;color:var(--color-text-secondary)}
+.est-from-v{grid-column:2 / 5;display:flex;flex-direction:column;gap:4px;font-weight:400;color:var(--color-text-primary)}
 .est-freight-grid select{height:40px;padding:0 10px;border:1px solid var(--color-border);border-radius:0;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
@@ -358,6 +361,8 @@ render_header('견적 요청');
         </div>
         <div class="est-freight-row">
             <div class="est-freight-grid">
+                <span class="est-from-l">출발지</span>
+                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_labels_for_ids(db(), array_column($cartItems, 'id')) as $ol): ?><span><?= htmlspecialchars($ol, ENT_QUOTES) ?></span><?php endforeach; ?></span>
                 <label>배송 지역</label>
                 <span id="ship-region-box" class="est-slot"></span>
                 <label class="est-fvia"><input type="checkbox" id="ship-via-on">경유지 추가</label>
@@ -530,6 +535,13 @@ function updateSubtotal(input) {
 // ── 예상 운임 (/api/freight-cart.php — 품목 총중량으로 1회 배차) ─────────────
 // FR.state: empty(품목 없음) | none(지역 미선택) | loading | ok | missing(중량 없는 품목) | negotiate(제주·장거리) | error
 var FR = { state: 'none' };
+// 출발지 줄 = 계산 결과의 업체(출발지)별 줄로 바꿈(품목을 빼면 업체가 줄 수 있음)
+function frShowOrigins(list) {
+    const box = document.getElementById('ship-origin');
+    if (!box || !Array.isArray(list) || !list.length) return;
+    box.textContent = '';
+    [...new Set(list.map(o => o.label))].forEach(t => { const sp = document.createElement('span'); sp.textContent = t; box.appendChild(sp); });
+}
 var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 
 // 배송 지역·경유지 선택(public/assets/freight-region.js) — 지역을 고르면 바로 계산(시안 After2)
@@ -569,7 +581,7 @@ function refreshFreight(delay) {
                     if (seq !== frSeq) return;
                     const nv = FR.needVia, dest = destLabel;
                     if (!d.ok)                            FR = { state: 'error', dest, msg: d.error || '' };
-                    else if (d.status === 'ok')           FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d, needVia: nv };
+                    else if (d.status === 'ok')           { FR = { state: 'ok', dest, amount: parseInt(d.freight) || 0, data: d, needVia: nv }; frShowOrigins(d.origins); }
                     else if (d.status === 'missing_weight') FR = { state: 'missing', dest, names: d.missing_names || [], count: d.missing || 0 };
                     else                                  FR = { state: 'negotiate', dest, msg: d.msg || '' };
                 })
@@ -618,9 +630,15 @@ function amountTexts(unit) {
     if (FR.state === 'ok') {
         const d  = FR.data;
         const n = [];
-        if (FR.needVia) n.push('경유지를 고르면 경유 운임이 더해집니다.');
-        n.push('경기 → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
-        n.push('차량 ' + d.trucks);
+        const og = d.origins || [];
+        if (og.length > 1) {
+            // 업체가 여러 곳: 업체(출발지)마다 따로 계산해 더함 — 줄마다 출발지·거리·차량·운임
+            og.forEach(o => n.push(o.label + ' → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(o.km).toLocaleString() + 'km, 차량 ' + o.trucks + ', ' + fmtWon(o.freight, unit)));
+            n.push('총중량 ' + fmtKg(d.total_kg));
+        } else {
+            n.push((og[0] ? og[0].label : '') + ' → ' + (d.via ? d.via + ' → ' : '') + d.dest + ' 약 ' + Math.round(d.km).toLocaleString() + 'km, 총중량 ' + fmtKg(d.total_kg));
+            n.push('차량 ' + d.trucks);
+        }
         (d.lines || []).concat(d.why || []).forEach(x => n.push(x));
         if (d.missing > 0) n.push('중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다.\n담당자 확인 후 안내드립니다.');
         t.freightNote = n.join('\n');

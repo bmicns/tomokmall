@@ -48,8 +48,10 @@ const FREIGHT_LOAD_HEIGHT_CM = 400;   // 짐 실은 높이 기준 4.0m(12-08)
 const FREIGHT_ROUTE_TTL      = 86400; // T map 결과 보관 한도(약관: 저장 후 24시간 이상 사용 불가)
 const FREIGHT_CACHE_DIR      = __DIR__ . '/cache/freight';
 
-// 출하지(시·도) → 출발 지역 키. 지금은 경기 단일 출하(app/freight-origins.php), 출발 기준 = 화성(케이토목 기준 출발지와 같은 권역)
+// 출하지(시·도) → 출발 지역 키. 업체 출발지가 없을 때만 쓰는 예전 기준(경기 단일 출하, 화성)
 const FREIGHT_ORIGIN_REGION = ['경기' => '경기 화성'];
+// 출발지 = 상품 업체의 '지역(출발지)'(vendors.region — 마스터님 12-09). 업체에 지역이 없을 때만 이 기준
+const FREIGHT_DEFAULT_ORIGIN = '경기 화성';
 
 // 시·도만 아는 경우(AI 상담 견적 카드)의 대표 지역 = 시·도청 소재지
 const FREIGHT_SIDO_DEFAULT_REGION = [
@@ -424,7 +426,7 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
     if (!$lines || $destKey === null) {
         return ['status' => 'invalid'];
     }
-    $missing = 0; $kgByOrigin = []; $lenByOrigin = [];
+    $missing = 0; $kgByOrigin = []; $lenByOrigin = []; $fromByGroup = [];
     foreach ($lines as $l) {
         if (!empty($l['ask'])) {
             $n = (string) $l['ask'];
@@ -434,19 +436,24 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
     foreach ($lines as $l) {
         $kg = (float) $l['unit_kg'] * (int) $l['qty'];
         if ($kg <= 0) { $missing++; continue; }
+        // 업체가 다르면 출발지가 같아도 차를 따로 보냄(업체별 계산 후 합산 — 12-09)
         $origin = (string) $l['origin'];
-        $kgByOrigin[$origin]  = ($kgByOrigin[$origin] ?? 0.0) + $kg;
-        $lenByOrigin[$origin] = max($lenByOrigin[$origin] ?? 0.0, (float) ($l['len_m'] ?? 0));
+        $group  = isset($l['group']) && $l['group'] !== '' ? (string) $l['group'] : $origin;
+        $fromByGroup[$group] = $origin;
+        $kgByOrigin[$group]  = ($kgByOrigin[$group] ?? 0.0) + $kg;
+        $lenByOrigin[$group] = max($lenByOrigin[$group] ?? 0.0, (float) ($l['len_m'] ?? 0));
     }
     if (!$kgByOrigin) {
         return ['status' => 'missing_weight', 'missing' => $missing];
     }
-    $total = 0; $totalKg = 0.0; $maxKm = 0.0; $trucks = []; $qLines = []; $why = []; $source = 'tmap'; $byLen = false;
-    foreach ($kgByOrigin as $origin => $kg) {
+    $total = 0; $totalKg = 0.0; $maxKm = 0.0; $trucks = []; $qLines = []; $why = []; $source = 'tmap'; $byLen = false; $parts = [];
+    foreach ($kgByOrigin as $group => $kg) {
+        $origin = $fromByGroup[$group];
         $from = FREIGHT_ORIGIN_REGION[$origin] ?? freight_region_key((string) $origin);
         if ($from === null) { return ['status' => 'invalid']; }
-        $q = freight_quote($from, $destKey, $via, $kg, $lenByOrigin[$origin]);
+        $q = freight_quote($from, $destKey, $via, $kg, $lenByOrigin[$group]);
         if ($q['status'] !== 'ok') { return $q + ['missing' => $missing]; }
+        $parts[] = ['group' => (string) $group, 'from' => $from, 'freight' => $q['total'], 'km' => $q['km'], 'trucks' => $q['trucks'], 'kg' => $kg];
         $total  += $q['total'];
         $totalKg += $kg;
         $maxKm   = max($maxKm, (float) $q['km']);
@@ -466,7 +473,8 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
         'lines'    => $qLines,
         'why'      => array_values(array_unique($why)),
         'source'   => $source,
-        'origins'  => array_map('strval', array_keys($kgByOrigin)),
+        'origins'  => array_values(array_unique(array_values($fromByGroup))),
+        'parts'    => $parts, // 출발지(업체)별 운임 — 여러 업체면 줄마다
         'missing'  => $missing,
         'dest'     => $destKey,
         'via'      => $via !== null && trim($via) !== '' ? freight_region_key($via) : null,
@@ -543,7 +551,7 @@ function freight_cart_lines(\PDO $pdo, array $qtyById): ?array
         $ids = array_map('intval', array_keys($qtyById));
         $ph  = implode(',', array_fill(0, count($ids), '?'));
         $st  = $pdo->prepare(
-            "SELECT p.id, p.name, p.spec, p.dim_l,
+            "SELECT p.id, p.name, p.spec, p.dim_l, p.external_source,
                     c.name    AS cat_name,
                     mid.name  AS mid_name,
                     root.name AS root_name
@@ -562,17 +570,126 @@ function freight_cart_lines(\PDO $pdo, array $qtyById): ?array
 
     $lines        = [];
     $missingNames = [];
+    $vo           = freight_vendor_origins($pdo);
     foreach ($rows as $p) {
+        $o = freight_product_origin($p['external_source'] ?? null, $vo, $p['root_name'] ?? null, $p['mid_name'] ?? null);
         $unitKg = freight_unit_kg(parse_spec_field((string) $p['spec'])['weight']);
         if ($unitKg <= 0) { $missingNames[] = (string) $p['name']; }
         $len = freight_line_length((string) $p['name'], (string) ($p['cat_name'] ?? ''), $p['mid_name'] ?? null, $p['dim_l'] ?? null);
         $lines[] = [
             'unit_kg' => $unitKg,
             'qty'     => (int) $qtyById[(int) $p['id']],
-            'origin'  => freight_origin_sido($p['root_name'] ?? null, $p['mid_name'] ?? null),
+            'origin'  => $o['key'],
+            'group'   => $o['group'],
             'len_m'   => $len['len_m'],
             'ask'     => $len['ask'],
         ];
     }
     return ['lines' => $lines, 'missing_names' => $missingNames, 'found' => count($rows)];
+}
+
+/**
+ * 업체 출발지 목록(마스터님 12-09): 출처 코드 → 지역 키·화면 이름·업체명.
+ * 출처 코드 = vendors.source_code, 비면 'vendor-<id>'(상품 external_source 와 같은 값 — S25).
+ * 지역(출발지)이 운반비 지역 목록에 없으면 빼고(그 업체 상품은 예전 기준 경기 화성), 조회 실패면 빈 배열.
+ *
+ * @return array<string, array{key:string,label:string,vendor:string}>
+ */
+function freight_vendor_origins(?\PDO $pdo): array
+{
+    static $cache = null;
+    if ($cache !== null || !$pdo) { return $cache ?? []; }
+    $cache = [];
+    try {
+        $rows = $pdo->query('SELECT id, name, source_code, region, address FROM vendors')->fetchAll();
+    } catch (\Throwable $e) {
+        error_log('[freight-vendor] ' . $e->getMessage());
+        return $cache;
+    }
+    foreach ($rows as $v) {
+        $key = trim((string) ($v['region'] ?? ''));
+        if (!isset(FREIGHT_REGIONS[$key]) && !isset(FREIGHT_SHIP_REGIONS[$key])) { continue; }
+        $code = trim((string) ($v['source_code'] ?? '')) ?: 'vendor-' . (int) $v['id'];
+        $cache[$code] = ['key' => $key, 'label' => freight_origin_label((string) ($v['address'] ?? ''), $key), 'vendor' => (string) $v['name']];
+    }
+    return $cache;
+}
+
+/**
+ * 상품 출처(products.external_source) → 출발지. 케이토목 옛 출처(dacity·빈 값)는 케이토목.
+ * 업체 출발지가 없으면 예전 기준(시·도 → FREIGHT_ORIGIN_REGION, 경기 화성).
+ *
+ * @param array<string, array{key:string,label:string,vendor:string}> $vendorOrigins freight_vendor_origins()
+ * @return array{key:string,group:string,label:string,vendor:string}
+ */
+function freight_product_origin(?string $externalSource, array $vendorOrigins, ?string $rootName = null, ?string $midName = null): array
+{
+    $src = trim((string) $externalSource);
+    if ($src === '' || $src === 'dacity') { $src = 'ktomok'; }
+    if (isset($vendorOrigins[$src])) {
+        $v = $vendorOrigins[$src];
+        return ['key' => $v['key'], 'group' => $src, 'label' => $v['label'], 'vendor' => $v['vendor']];
+    }
+    $sido = freight_origin_sido($rootName, $midName);
+    $key  = FREIGHT_ORIGIN_REGION[$sido] ?? FREIGHT_DEFAULT_ORIGIN;
+    return ['key' => $key, 'group' => $src, 'label' => freight_origin_label('', $key), 'vendor' => ''];
+}
+
+/**
+ * 화면의 출발지 글자: 주소 앞부분의 시·도 + 시·군·구(예: '경기도 평택시 청북읍 …' → '경기도 평택시',
+ * '경기도 수원시 권선구 …' → '경기도 수원시 권선구'). 주소가 없거나 읽지 못하면 지역 이름('경기 화성').
+ */
+function freight_origin_label(string $address, string $regionKey): string
+{
+    $tok = preg_split('/\s+/u', trim($address)) ?: [];
+    $out = [];
+    if ($tok && $tok[0] !== '' && preg_match('/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주)/u', $tok[0])) {
+        $out[] = $tok[0];
+        for ($i = 1; $i < count($tok) && $i <= 3; $i++) {
+            if (!preg_match('/(시|군|구)$/u', $tok[$i])) { break; }
+            $out[] = $tok[$i];
+        }
+    }
+    if (count($out) >= 2) { return implode(' ', $out); }
+    return freight_region_label($regionKey);
+}
+
+/**
+ * 화면용 출발지 줄: 출발지(업체)별 운임 parts → [['label','vendor','freight','trucks','km']].
+ * 업체가 한 곳이면 줄 하나, 여러 곳이면 줄마다(12-09).
+ */
+function freight_parts_view(array $parts, array $vendorOrigins): array
+{
+    $out = [];
+    foreach ($parts as $pt) {
+        $v = $vendorOrigins[$pt['group']] ?? null;
+        $out[] = [
+            'label'   => $v['label'] ?? freight_origin_label('', (string) $pt['from']),
+            'vendor'  => $v['vendor'] ?? '',
+            'freight' => (int) $pt['freight'],
+            'trucks'  => (string) $pt['trucks'],
+            'km'      => $pt['km'],
+        ];
+    }
+    return $out;
+}
+
+/** 상품 id 목록의 출발지 글자(업체 순서대로, 같은 업체는 한 번) — 견적 화면 처음 그릴 때 */
+function freight_origin_labels_for_ids(?\PDO $pdo, array $ids): array
+{
+    $ids = array_values(array_filter(array_map('intval', $ids)));
+    if (!$pdo || !$ids) { return []; }
+    try {
+        $st = $pdo->prepare('SELECT id, external_source FROM products WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $st->execute($ids);
+        $rows = $st->fetchAll();
+    } catch (\Throwable $e) {
+        return [];
+    }
+    $vo = freight_vendor_origins($pdo); $out = [];
+    foreach ($rows as $r) {
+        $o = freight_product_origin($r['external_source'] ?? null, $vo);
+        $out[$o['group']] = $o['label'];
+    }
+    return array_values($out);
 }

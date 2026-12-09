@@ -91,6 +91,7 @@ if ($est['status'] === 'ok') {
         'via'      => $est['via'] !== null ? freight_region_label($est['via']) : null,
         'missing'  => $est['missing'],
         'missing_names' => $est['missing'] > 0 ? $missingNames : [],
+        'origins'  => freight_parts_view($est['parts'], freight_vendor_origins($pdo)), // 출발지(업체)별 줄 — 12-09
     ];
 } elseif ($est['status'] === 'missing_weight') {
     $out += ['missing' => $est['missing'], 'missing_names' => $missingNames];
