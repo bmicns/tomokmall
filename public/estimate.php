@@ -76,6 +76,8 @@ render_header('견적 요청');
 .est-items .num{text-align:right;white-space:nowrap}   /* '14,300,000원'의 '원'이 다음 줄로 넘어가지 않게(사용자 피드백 11-25) */
 .est-items .qty-cell{display:flex;align-items:center;gap:6px;justify-content:center}
 .est-items input.qty-input{width:72px;height:32px;padding:0 4px;background:#fff;border:1px solid var(--color-border);text-align:center;font-size:13px;font-family:var(--font)}   /* 세 자리 수량(500)이 잘리지 않게 — 전역 입력창 여백·회색 배경 덮기(11-25) */
+.est-items input.qty-input{-moz-appearance:textfield;appearance:textfield}
+.est-items input.qty-input::-webkit-inner-spin-button,.est-items input.qty-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}   /* 숫자 위아래 버튼 자리를 없애 수량이 칸 가운데에 오게(마스터님 12-10) */
 .est-items .remove-btn{background:none;border:none;cursor:pointer;color:var(--color-text-secondary);padding:2px 4px;font-size:16px;line-height:1}
 .est-items .remove-btn:hover{color:#e53935}
 .est-total-row{display:flex;justify-content:flex-end;align-items:center;gap:16px;padding:14px 14px;border-top:2px solid var(--color-border);background:var(--color-bg-secondary);font-size:15px;font-weight:700}
@@ -103,9 +105,9 @@ render_header('견적 요청');
 .est-slot{display:contents}
 .est-freight-grid [hidden],.est-freight-grid .est-slot[hidden]{display:none}
 .est-freight-grid label{font-weight:700;color:var(--color-text-primary)}
-/* 출발지 = 상품 업체의 지역(고를 수 없음), 업체가 여러 곳이면 줄마다(12-09) */
-.est-from-l{font-weight:400;color:var(--color-text-secondary)}
-.est-from-v{grid-column:2 / 5;display:flex;flex-direction:column;gap:4px;font-weight:400;color:var(--color-text-primary)}
+/* 출발지 = 상품 업체의 지역(고를 수 없음), 업체가 여러 곳이면 쉼표로 한 줄에 나열·이름표와 위쪽 정렬(마스터님 12-10) */
+.est-from-l{align-self:start;font-weight:400;line-height:1.4;color:var(--color-text-secondary)}
+.est-from-v{grid-column:2 / 5;align-self:start;font-weight:400;line-height:1.4;word-break:keep-all;color:var(--color-text-primary)}
 .est-freight-grid select{height:40px;padding:0 12px;border:1px solid var(--color-border);border-radius:4px;background:#fff;font-size:13px;font-family:var(--font);color:var(--color-text-primary);cursor:pointer}
 .est-freight-grid select:focus{outline:none;border-color:var(--color-primary)}
 .est-freight-val{text-align:right;font-size:15px}
@@ -391,7 +393,7 @@ render_header('견적 요청');
         <div class="est-freight-row">
             <div class="est-freight-grid">
                 <span class="est-from-l">출발지</span>
-                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_views_for_ids(db(), array_column($cartItems, 'product_id')) as $ov): ?><span><?= htmlspecialchars($ov['label'] . ($ov['vendor'] !== '' ? '(' . $ov['vendor'] . ')' : ''), ENT_QUOTES) ?></span><?php endforeach; ?></span>
+                <span id="ship-origin" class="est-from-v"><?= htmlspecialchars(implode(', ', array_unique(array_map(fn($ov) => $ov['label'] . ($ov['vendor'] !== '' ? '(' . $ov['vendor'] . ')' : ''), freight_origin_views_for_ids(db(), array_column($cartItems, 'product_id'))))), ENT_QUOTES) ?></span>
                 <label>배송 지역</label>
                 <span id="ship-region-box" class="est-slot"></span>
                 <label class="est-fvia"><input type="checkbox" id="ship-via-on"<?= $shipVia !== null ? ' checked' : '' ?>>경유지 추가</label>
@@ -567,12 +569,11 @@ function updateSubtotal(input) {
 // ── 예상 운임 (/api/freight-cart.php — 품목 총중량으로 1회 배차) ─────────────
 // FR.state: empty(품목 없음) | none(지역 미선택) | loading | ok | missing(중량 없는 품목) | negotiate(제주·장거리) | error
 var FR = { state: 'none' };
-// 출발지 줄 = 계산 결과의 업체(출발지)별 줄로 바꿈(품목을 빼면 업체가 줄 수 있음)
+// 출발지 = 계산 결과의 업체(출발지)를 쉼표로 이어 한 줄로(품목을 빼면 업체가 줄 수 있음)
 function frShowOrigins(list) {   // 출발지 옆 업체명(마스터님 12-10)
     const box = document.getElementById('ship-origin');
     if (!box || !Array.isArray(list) || !list.length) return;
-    box.textContent = '';
-    [...new Set(list.map(o => o.vendor ? o.label + '(' + o.vendor + ')' : o.label))].forEach(t => { const sp = document.createElement('span'); sp.textContent = t; box.appendChild(sp); });
+    box.textContent = [...new Set(list.map(o => o.vendor ? o.label + '(' + o.vendor + ')' : o.label))].join(', ');   // 쉼표로 한 줄(빠른 상담과 같음, 12-10)
 }
 var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 
