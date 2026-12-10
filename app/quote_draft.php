@@ -28,25 +28,48 @@ function quote_region_key(): string
     return cart_store_is_quick_list() ? 'qc_region_' . substr(cart_store_key(), strlen('qc_list_')) : 'quote_region';
 }
 
-/** 세션의 상담 배송 지역(시·도 키) — 없거나 목록에 없는 값이면 null */
+/** 기억할 수 있는 배송 지역인지: 시·도 이름(AI 상담) 또는 시·군 지역 키(빠른 상담 견적 목록 드롭다운 — 12-10, '경기 수원') */
+function quote_region_valid(mixed $r): bool
+{
+    return is_string($r) && (freight_is_sido($r) || (freight_region_key($r) === $r && str_contains($r, ' ')));
+}
+
+/** 세션의 상담 배송 지역(시·도 이름 또는 지역 키) — 없거나 목록에 없는 값이면 null */
 function quote_region_get(): ?string
 {
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
     $r = $_SESSION[quote_region_key()] ?? null;
-    return is_string($r) && freight_is_sido($r) ? $r : null;
+    return quote_region_valid($r) ? $r : null;
 }
 
-/** 상담 배송 지역 저장(시·도 키만) 후 세션 잠금 해제 — cart_session_write 와 같은 방식 */
+/** 상담 배송 지역 저장(시·도 이름 또는 지역 키) 후 세션 잠금 해제 — cart_session_write 와 같은 방식 */
 function quote_region_set(string $region): void
 {
-    if (!freight_is_sido($region)) { return; }
+    if (!quote_region_valid($region)) { return; }
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
     $_SESSION[quote_region_key()] = $region;
+    if (!cart_store_is_quick_list()) { unset($_SESSION['quote_via']); }   // 기본 상담에서 지역을 새로 말하면 빠른 상담에서 넘어온 경유지는 지움
     session_write_close();
+}
+
+/** 경유지 세션 칸 — 빠른 상담 견적 목록은 대화마다 'qc_via_<상담 키>', 견적 요청 화면으로 옮길 때 'quote_via'(12-10) */
+function quote_via_key(): string
+{
+    return cart_store_is_quick_list() ? 'qc_via_' . substr(cart_store_key(), strlen('qc_list_')) : 'quote_via';
+}
+
+/** 경유지(지역 키) — 빠른 상담 견적 목록에서만 계산에 씀. 없으면 null */
+function quote_via_get(): ?string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
+    $v = $_SESSION[quote_via_key()] ?? null;
+    return is_string($v) && str_contains($v, ' ') && freight_region_key($v) === $v ? $v : null;
 }
 
 /**
@@ -78,7 +101,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
     }
 
     $status = $rows ? (string) ($freight['status'] ?? 'none') : 'empty';
-    if (!in_array($status, ['ok', 'none', 'missing_weight', 'negotiate', 'error', 'empty'], true)) {
+    if (!in_array($status, ['ok', 'none', 'missing_weight', 'negotiate', 'error', 'empty', 'undecided'], true)) {
         $status = 'error';
     }
     $f = ['status' => $status];
@@ -88,7 +111,12 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
             'km'       => (float) ($freight['km'] ?? 0),
             'total_kg' => (float) ($freight['total_kg'] ?? 0),
             'origins'  => array_values(array_map('strval', (array) ($freight['origins'] ?? []))),
+            'parts'    => array_values((array) ($freight['parts_view'] ?? [])),   // 업체(출발지)별 운임 — 빠른 상담 ⓘ 말풍선(12-10)
+            'via'      => isset($freight['via']) && is_string($freight['via']) ? freight_region_label($freight['via']) : null,
+            'missing'  => (int) ($freight['missing'] ?? 0),
         ];
+    } elseif ($status === 'negotiate') {
+        $f['msg'] = (string) ($freight['msg'] ?? '');
     } elseif ($status === 'missing_weight') {
         $f['missing_names'] = array_values(array_map('strval', (array) ($freight['missing_names'] ?? [])));
     }
@@ -101,7 +129,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
         'missing_weight' => '별도 확인(중량 정보 없는 품목 있음)',
         'negotiate'      => '별도 협의',
         'error'          => '별도 확인',
-        default          => '-',
+        default          => '-',   // empty·undecided(수량 미정 품목 있음 — 계산하지 않음, 11-26)
     };
 
     $suffix = '';
@@ -122,6 +150,7 @@ function quote_draft_build(array $items, array $freight, ?string $region): array
     return [
         'type'        => 'quote_draft',
         'region'      => $region,
+        'region_key'  => $region !== null ? freight_region_key($region) : null,   // 드롭다운 값(시·도만 아는 AI 상담 지역은 그 시·도 기준 지역 — 견적 요청 화면과 같음)
         'items'       => $rows,
         'count'       => count($rows),
         'goods_total' => $goods,
@@ -144,21 +173,31 @@ function quote_draft_current(?string $region): array
     if (!$items) {
         return quote_draft_build([], ['status' => 'empty'], $region);
     }
+    $quick = cart_store_is_quick_list();
+    $from  = $quick ? freight_origin_views_for_ids(db(), array_column($items, 'product_id')) : [];   // 출발지 한 줄(12-10)
     if ($region === null) {
-        return quote_draft_build($items, ['status' => 'none'], null);
+        return quote_draft_build($items, ['status' => 'none'], null) + ($quick ? ['from' => $from, 'via' => quote_via_get()] : []);
     }
+    $via = $quick ? quote_via_get() : null;
+    $ext = $quick ? ['from' => $from, 'via' => $via] : [];
     $qtyById = [];
     foreach ($items as $it) { $qtyById[(int) $it['product_id']] = (int) $it['quantity']; }
+    // 빠른 상담 견적 목록: 수량 미정(0) 품목이 있으면 운반비를 계산하지 않음(11-26 결정 — 표기 '-')
+    if ($quick && min($qtyById) <= 0) {
+        return quote_draft_build($items, ['status' => 'undecided'], $region) + $ext;
+    }
     $pdo = db();
     $cl  = $pdo ? freight_cart_lines($pdo, $qtyById) : null;
     if ($cl === null) {
-        return quote_draft_build($items, ['status' => 'error'], $region);
+        return quote_draft_build($items, ['status' => 'error'], $region) + $ext;
     }
-    $est = freight_estimate_lines($cl['lines'], $region);
+    $est = freight_estimate_lines($cl['lines'], $region, $via);
     if ($est['status'] === 'invalid') {
         $est = ['status' => 'error'];
     } elseif ($est['status'] === 'missing_weight') {
         $est['missing_names'] = $cl['missing_names'];
+    } elseif ($est['status'] === 'ok') {
+        $est['parts_view'] = freight_parts_view($est['parts'], freight_vendor_origins($pdo));
     }
-    return quote_draft_build($items, $est, $region);
+    return quote_draft_build($items, $est, $region) + $ext;
 }

@@ -44,7 +44,8 @@ $totalText = $cartTotal > 0 ? number_format($cartTotal).'원'.($hasInquiry ? ' +
 $sum0      = estimate_amount_summary($cartTotal, null); // 초기 상태: 배송 지역 미선택 → 운임 미포함
 // 수량 상한 = 저장 API 상한(장바구니 api/cart.php·즉시견적 quick-items.php 모두 99999)
 $qtyMax    = 99999;
-$shipRegion = ai_quote_card_enabled() ? quote_region_get() : null;   // 상담에서 말한 배송 지역(목록에 있는 시·도만, 없으면 null)
+$shipRegion = ai_quote_card_enabled() ? quote_region_get() : null;   // 상담에서 말한 배송 지역(시·도 또는 빠른 상담 견적 목록에서 고른 시·군·구, 없으면 null)
+$shipVia    = $shipRegion !== null ? quote_via_get() : null;          // 빠른 상담 견적 목록에서 고른 경유지(12-10)
 $user  = current_user();
 // 회원 기본 연락처·배송지(마이페이지 정보수정)로 연락처·현장 주소를 미리 채움 — 고쳐서 신청할 수 있음
 $prefillPhone = '';
@@ -393,9 +394,9 @@ render_header('견적 요청');
                 <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_labels_for_ids(db(), array_column($cartItems, 'product_id')) as $ol): ?><span><?= htmlspecialchars($ol, ENT_QUOTES) ?></span><?php endforeach; ?></span>
                 <label>배송 지역</label>
                 <span id="ship-region-box" class="est-slot"></span>
-                <label class="est-fvia"><input type="checkbox" id="ship-via-on">경유지 추가</label>
-                <span id="ship-via-label" hidden>경유지</span>
-                <span id="ship-via-box" class="est-slot" hidden></span>
+                <label class="est-fvia"><input type="checkbox" id="ship-via-on"<?= $shipVia !== null ? ' checked' : '' ?>>경유지 추가</label>
+                <span id="ship-via-label"<?= $shipVia !== null ? '' : ' hidden' ?>>경유지</span>
+                <span id="ship-via-box" class="est-slot"<?= $shipVia !== null ? '' : ' hidden' ?>></span>
             </div>
             <dl id="freight-detail" class="est-fd" hidden></dl>
             <p id="freight-note" class="est-freight-note" hidden></p>
@@ -582,7 +583,7 @@ const frDest = document.getElementById('ship-region-box')
     ? FreightRegion(document.getElementById('ship-region-box'), { data: FR_DATA, cls: FR_CLS, name: '배송 지역', autoOpen: true, value: <?= json_encode((string) ($shipRegion !== null ? (freight_region_key($shipRegion) ?? '') : ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
     : null;
 const frVia = document.getElementById('ship-via-box')
-    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', autoOpen: true, onChange: () => refreshFreight(0) })
+    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', autoOpen: true, value: <?= json_encode((string) ($shipVia ?? ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
     : null;
 const frViaOn = document.getElementById('ship-via-on');
 if (frViaOn) frViaOn.onchange = () => {
