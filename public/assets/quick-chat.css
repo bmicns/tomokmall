@@ -357,6 +357,12 @@
 .cq-mp { text-align: right; white-space: nowrap; }
 .cq-why { display: flex; align-items: center; margin-top: 4px; font-size: 11.5px; color: #777; }
 .cq-why.is-low { color: #9C7A4B; }
+/* 두께가 얇은 블록 대안: 안내 줄(두께 차이·용도 표기), 담을 때 사용 장소 고르기(12-10) */
+.cq-note { margin-top: 2px; font-size: 11.5px; line-height: 1.5; color: #777; word-break: keep-all; }
+.cq-place .cq-warn-q { margin-bottom: 12px; }
+.cq-place-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.qc-panel .cq-place-list .qc-btn { flex: none; width: 100%; }
+.cq-place-res { margin-bottom: 24px; word-break: keep-all; }
 .qc-panel .cq-tip {
   position: relative; display: inline-flex; align-items: center; flex: none; margin-left: 2px; padding: 0; border: 0;
   background: transparent; color: #9C7A4B; cursor: help;
