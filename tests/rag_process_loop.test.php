@@ -50,6 +50,31 @@ $run = static function (array $responses) use ($tmp): array {
     foreach (range(1, (int) @file_get_contents("{$tmp}/n")) as $i) { $reqs[] = json_decode((string) @file_get_contents("{$tmp}/req-{$i}.json"), true); }
     return [$res, $reqs];
 };
+echo "[추론 모델(gpt-6-luna) 요청·응답 바꾸기 — 순수 함수 (2026-12-10)]\n";
+ok('추론 모델 판정: gpt-6-luna·gpt-5.6-luna 는 맞고 gpt-4o·gpt-4o-mini 는 아님', rag_is_reasoning_model('gpt-6-luna') && rag_is_reasoning_model('gpt-5.6-luna') && !rag_is_reasoning_model('gpt-4o') && !rag_is_reasoning_model('gpt-4o-mini'));
+ok('Chat Completions 추가 설정: 추론 모델만 reasoning_effort, 한도 칸 이름', rag_model_params('gpt-6-luna') === ['reasoning_effort' => 'none'] && rag_model_params('gpt-4o') === []
+    && rag_max_tokens_key('gpt-6-luna') === 'max_completion_tokens' && rag_max_tokens_key('gpt-4o') === 'max_tokens');
+$chatReq = ['model' => 'gpt-6-luna', 'stream' => false, 'tool_choice' => ['type' => 'function', 'function' => ['name' => 'search_products']],
+    'tools' => [['type' => 'function', 'function' => ['name' => 'search_products', 'description' => '상품 검색', 'parameters' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string']]]]]],
+    'messages' => [['role' => 'system', 'content' => 'S'], ['role' => 'user', 'content' => '[테스트] 그레이팅'],
+        ['role' => 'assistant', 'content' => null, 'tool_calls' => [['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'search_products', 'arguments' => '{"query":"그레이팅"}']]]],
+        ['role' => 'tool', 'tool_call_id' => 'call_1', 'content' => '{"products":[]}'], ['role' => 'system', 'content' => '지금 검색한다']]];
+$rp = rag_responses_payload($chatReq, 'low');
+ok('Responses 요청: 추론 low·저장 안 함·도구 모양·지정 도구', $rp['model'] === 'gpt-6-luna' && $rp['reasoning'] === ['effort' => 'low'] && $rp['store'] === false
+    && $rp['tools'][0]['name'] === 'search_products' && !isset($rp['tools'][0]['function']) && $rp['tool_choice'] === ['type' => 'function', 'name' => 'search_products'] && !isset($rp['messages']), $rp);
+ok('Responses 요청: 도구 호출·도구 결과·중간 안내가 순서대로', array_map(static fn($i) => $i['type'] ?? $i['role'], $rp['input']) === ['system', 'user', 'function_call', 'function_call_output', 'system']
+    && $rp['input'][2] === ['type' => 'function_call', 'call_id' => 'call_1', 'name' => 'search_products', 'arguments' => '{"query":"그레이팅"}']
+    && $rp['input'][3] === ['type' => 'function_call_output', 'call_id' => 'call_1', 'output' => '{"products":[]}'], $rp['input']);
+ok("Responses 요청: tool_choice 'none' 은 그대로", rag_responses_payload(['model' => 'gpt-6-luna', 'tool_choice' => 'none', 'messages' => []], 'low')['tool_choice'] === 'none');
+$rc = rag_responses_to_chat(['error' => null, 'output' => [['type' => 'reasoning', 'summary' => []],
+    ['type' => 'function_call', 'call_id' => 'call_9', 'name' => 'search_products', 'arguments' => '{"query":"수로관"}']], 'usage' => ['input_tokens' => 10]]);
+ok('Responses 응답(도구 호출) → Chat 모양', ($rc['choices'][0]['finish_reason'] ?? '') === 'tool_calls' && $rc['choices'][0]['message']['content'] === null
+    && ($rc['choices'][0]['message']['tool_calls'][0] ?? null) === ['id' => 'call_9', 'type' => 'function', 'function' => ['name' => 'search_products', 'arguments' => '{"query":"수로관"}']] && !isset($rc['error']), $rc);
+$rc = rag_responses_to_chat(['output' => [['type' => 'message', 'content' => [['type' => 'output_text', 'text' => '[테스트] 답입니다.']]]]]);
+ok('Responses 응답(글) → Chat 모양', ($rc['choices'][0]['finish_reason'] ?? '') === 'stop' && ($rc['choices'][0]['message']['content'] ?? '') === '[테스트] 답입니다.' && !isset($rc['choices'][0]['message']['tool_calls']));
+ok('Responses 오류는 오류 그대로', (rag_responses_to_chat(['error' => ['message' => 'x', 'code' => 'pc_blocked']])['error']['code'] ?? '') === 'pc_blocked');
+ok("답 끝 표시 글자('[END] [PROMPT]' 뒤 다시 쓴 답) 잘라 냄, 보통 답은 그대로", rag_model_text_clean("폭을 알려 주세요. [END] [PROMPT] 폭을 알려 주세요.") === '폭을 알려 주세요.' && rag_model_text_clean("그대로입니다.\n- 제품: 1개") === "그대로입니다.\n- 제품: 1개");
+
 try {
     ok('OPENAI_CHAT_URL: 127.0.0.1 목업만 허용', $config['openai']['chat_url'] === "http://127.0.0.1:{$port}/v1/chat/completions");
 
