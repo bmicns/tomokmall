@@ -61,7 +61,7 @@ ok('파일 이름에 상담 키가 그대로 들어가지 않음', !str_contains
 
 echo "[시행일]\n";
 $kst = fn(string $d) => (new DateTimeImmutable($d, new DateTimeZone('Asia/Seoul')))->getTimestamp();
-ok('12-15 23:59(한국) 전 = 보관 안 함, 12-16 00:00 = 보관', !chat_photo_started($kst('2026-12-15 23:59:59')) && chat_photo_started($kst('2026-12-16 00:00:00')));
+ok('12-09 23:59(한국) 전 = 보관 안 함, 12-10 00:00 = 보관', !chat_photo_started($kst('2026-12-09 23:59:59')) && chat_photo_started($kst('2026-12-10 00:00:00')));
 
 echo "[저장]\n";
 if (!function_exists('imagecreatetruecolor')) {
@@ -73,8 +73,8 @@ if (!function_exists('imagecreatetruecolor')) {
     ob_start(); imagepng($im); $png = (string) ob_get_clean();
     imagedestroy($im);
     $box = [300.0, 400.0, 1300.0, 900.0];
-    $after = $kst('2026-12-16 09:00:00');
-    ok('시행일 전에는 저장 안 함', chat_photo_save($png, $box, $sid, $kst('2026-12-10 09:00:00')) === null);
+    $after = $kst('2026-12-10 09:00:00');
+    ok('시행일 전에는 저장 안 함', chat_photo_save($png, $box, $sid, $kst('2026-12-09 09:00:00')) === null);
     ok('표 없으면 저장 안 함', chat_photo_save($png, null, $sid, $after) === null);
     $key = chat_photo_save($png, $box, $sid, $after);
     ok('저장 → 이 상담 키의 사진 키', is_string($key) && chat_photo_key_ok($key, $sid), $key);

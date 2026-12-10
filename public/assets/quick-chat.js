@@ -1084,7 +1084,7 @@
 
   // ── 끌어서 옮기기(12-09 마스터님 — 우측 하단이 불편한 분을 위해) ──────────
   // 상담 버튼·창 머리 빈 곳을 끌면 그 자리로(이 기기 localStorage 에 기억, 화면 밖으로는 못 나감). 모바일(640px 이하) 창은 화면 전체라 버튼만.
-  // 버튼을 옮기면 창은 버튼과 가까운 모서리에 맞춰 열림
+  // 버튼을 옮기면 창은 버튼과 가까운 모서리에 맞춰 열림. 창 머리 [처음 위치](12-10 마스터님 — 시안 1안, 항상 보임)로 버튼·창 모두 오른쪽 아래로
   const POS_KEY = 'tomok.quickChat.pos';
   const isMobile = () => window.matchMedia('(max-width: 640px)').matches;
   let pos = {};
@@ -1148,6 +1148,7 @@
   draggable(fab, fab, 'fab');
   draggable(panel.querySelector('.qc-head'), panel, 'panel');
   window.addEventListener('resize', layout);
+  $('qc-home').addEventListener('click', () => { pos = {}; savePos(); layout(); toast('처음 위치로 옮겼어요'); });
 
   // ── 이벤트 연결 ────────────────────────────────────
   fab.addEventListener('click', () => { if (fabDragged) { fabDragged = false; return; } setOpen(true); });

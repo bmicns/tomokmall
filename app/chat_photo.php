@@ -25,7 +25,7 @@ declare(strict_types=1);
  */
 
 const CHAT_PHOTO_DIR      = __DIR__ . '/storage/chat-photos';
-const CHAT_PHOTO_FROM     = '2026-12-16';   // 처리방침 개정 시행일(12-09 공지 + 7일, 처리방침 제10조) — 이날부터 보관
+const CHAT_PHOTO_FROM     = '2026-12-10';   // 처리방침 개정 시행일(12-10 공지·시행, 마스터님 12-10 결정) — 이날부터 보관
 const CHAT_PHOTO_MAX_SIDE = 1200;   // 크게 보기에서 글자가 읽히는 크기
 const CHAT_PHOTO_QUALITY  = 75;
 const CHAT_PHOTO_MARGIN   = 0.02;   // 표 바깥 여백(사진 크기의 2%) — 표 테두리가 잘리지 않게

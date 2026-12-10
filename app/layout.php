@@ -731,6 +731,7 @@ function render_quick_chat(): void
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
         <button type="button" class="qc-ib qc-hb" id="qc-new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2v3.5l4-3.5h2"/><path d="M18.5 15v6M15.5 18h6"/></svg><span>새 대화</span></button>
+        <button type="button" class="qc-ib qc-hb" id="qc-home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13.5V20h-6.5"/><path d="M20 20l-8-8"/><path d="M4 10V4h6"/></svg><span>처음 위치</span></button>
         <button type="button" class="qc-ib qc-hb" id="qc-help-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.8h.01"/></svg><span>도움말</span></button>
         <button type="button" class="qc-ib qc-hb" id="qc-close"><?= sprintf($xIcon, 18) ?><span>닫기</span></button>
     </header>
