@@ -179,7 +179,7 @@
 .qc-panel .qc-step:hover { background: #fff; border-color: var(--color-primary); color: var(--color-primary); }
 .qc-panel .qc-step:disabled { background: #fff; color: #CCC; border-color: var(--color-border); }
 .qc-qty {
-  width: 52px; height: 28px; padding: 0 4px; box-sizing: border-box; overflow: hidden; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+  width: 52px; height: 28px; padding: 0 4px; margin: 0; box-sizing: border-box; overflow: hidden; border: 0; border-radius: 0; background: #fff; color: inherit; font-family: inherit; text-align: center; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
   display: inline-flex; align-items: center; justify-content: center; font-size: 13px; white-space: nowrap;
 }
 .qc-sub { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
@@ -376,3 +376,10 @@
   .qc-panel { right: 0; bottom: 0; width: 100%; height: 100%; height: 100dvh; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; }
   .qc-panel .qc-input-box textarea { font-size: 16px; } /* iOS 확대 방지 */
 }
+/* 수량 직접 입력 칸(12-09) — 사이트 공통 입력칸 모양(회색 바탕·넓은 폭)을 덮어 −/+ 사이 52px 칸 그대로 */
+.qc-panel .qc-stepper input.qc-qty {
+  width: 52px; min-width: 0; max-width: 52px; height: 28px; padding: 0 4px; border: 0; border-radius: 0;
+  border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+  background: #fff; font-size: 13px; line-height: 26px; text-align: center; box-shadow: none; flex: 0 0 52px;
+}
+.qc-panel .qc-stepper input.qc-qty:focus { outline: none; border-color: var(--color-border); box-shadow: inset 0 0 0 1px #555; }
