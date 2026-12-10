@@ -390,3 +390,51 @@
   background: #fff; font-size: 13px; line-height: 26px; text-align: center; box-shadow: none; flex: 0 0 52px;
 }
 .qc-panel .qc-stepper input.qc-qty:focus { outline: none; border-color: var(--color-border); box-shadow: inset 0 0 0 1px #555; }
+
+/* 비교견적 오류 신고(마스터님 12-10 — 시안 1안): 결과 맨 아래 한 줄 + 아래 시트 */
+.qc-panel .cq > .cq-rp-row, .qc-panel .cq > .cq-rp-done { margin-top: -4px; }
+.cq-rp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.4; color: #777; }
+.qc-panel .cq-rp-link {
+  display: inline-flex; align-items: center; gap: 4px; height: auto; padding: 0; border: 0; background: transparent;
+  color: #777; font-size: 12px; line-height: 1.4; font-weight: 400; text-decoration: none; white-space: nowrap;
+}
+.qc-panel .cq-rp-link:hover { background: transparent; color: var(--color-primary); }
+.qc-panel .cq-rp-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.cq-rp-done { padding: 12px; border: 1px solid #DDD; border-radius: 8px; background: #fff; font-size: 12.5px; line-height: 1.6; color: #333; }
+.cq-modal-wrap.is-sheet { align-items: flex-end; padding: 0; }
+.cq-modal-wrap.is-sheet .cq-modal { max-height: 90%; border-radius: 8px 8px 0 0; }
+.cq-rp-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.cq-rp-q { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+.cq-rp-qt { font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cq-rp-qs { font-size: 12px; color: #777; }
+.cq-rp-q2 { margin-top: 16px; }
+.cq-rp-list { margin-top: 8px; border-top: 1px solid #222; }
+.qc-panel .cq-rp-ck {
+  display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; width: 100%; height: auto; padding: 12px 0;
+  border: 0; border-bottom: 1px solid #E5E5E5; border-radius: 0; background: transparent; color: #222; text-align: left; font-weight: 400;
+}
+.qc-panel .cq-rp-ck:hover { background: transparent; color: #222; }
+.cq-rp-box { width: 18px; height: 18px; flex: none; margin-top: 1px; border: 1.5px solid #BBB; border-radius: 4px; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.cq-rp-box svg { display: none; }
+.cq-rp-ck[aria-checked="true"] .cq-rp-box { border-color: var(--color-primary); background: var(--color-primary); }
+.cq-rp-ck[aria-checked="true"] .cq-rp-box svg { display: block; }
+.cq-rp-it { min-width: 0; }
+.cq-rp-nm { display: block; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.cq-rp-sp { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: #777; }
+.cq-rp-rs { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.qc-panel .cq-rp-r {
+  display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; height: 40px; padding: 0 12px;
+  border: 1px solid #DDD; border-radius: 4px; background: #fff; color: #222; font-size: 13px; font-weight: 400; text-align: left;
+}
+.qc-panel .cq-rp-r:hover { background: #fff; color: #222; }
+.qc-panel .cq-rp-r[aria-checked="true"] { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+.cq-rp-dot { width: 16px; height: 16px; flex: none; border: 1.5px solid #BBB; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.cq-rp-r[aria-checked="true"] .cq-rp-dot { border-color: var(--color-primary); }
+.cq-rp-r[aria-checked="true"] .cq-rp-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); }
+.qc-panel .cq-rp-ck:focus-visible, .qc-panel .cq-rp-r:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.qc-panel .cq-rp-ta { display: block; width: 100%; height: 72px; margin-top: 8px; padding: 8px 12px; border: 1px solid #CCC; border-radius: 4px; background: #fff; font-family: inherit; font-size: 13px; line-height: 1.5; resize: none; box-sizing: border-box; }
+.cq-rp-ta[hidden] { display: none; }
+.qc-panel .cq-rp-ta:focus { outline: none; border-color: var(--color-primary); }
+.cq-rp-err { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: #D32F2F; }
+.cq-rp-note { margin: 16px 0; font-size: 12px; line-height: 1.5; color: #777; }
+@media (max-width: 640px) { .qc-panel .cq-rp-ta { font-size: 16px; } }   /* 휴대폰 입력 때 화면 확대 막기(사이트 공통 16px) */

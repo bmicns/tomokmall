@@ -179,6 +179,12 @@ function chat_guest_purge(bool $force = false): array
         $st->execute();
         $done['logs'] = $st->rowCount();
         $done['photos'] = chat_photo_purge(CHAT_LOG_KEEP_DAYS, CHAT_GUEST_PURGE_MAX);   // 비교견적 사진 1년
+        $t = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'compare_reports'");
+        if ($t !== false && (int) $t->fetchColumn() > 0) {   // 비교견적 오류 신고(12-10) — 상담 로그와 같게 1년
+            $st = $pdo->prepare('DELETE FROM compare_reports WHERE created_at < (NOW() - INTERVAL ' . CHAT_LOG_KEEP_DAYS . ' DAY) LIMIT ' . CHAT_GUEST_PURGE_MAX);
+            $st->execute();
+            $done['reports'] = $st->rowCount();
+        }
     } catch (\Throwable $e) {
         error_log('chat guest purge: ' . $e->getMessage());
     }

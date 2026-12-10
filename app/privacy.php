@@ -184,6 +184,11 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
             $st->execute(['id' => $userId]);
             $done['chat_logs'] = $st->rowCount();
         }
+        if (privacy_table_exists($pdo, 'compare_reports')) {   // 비교견적 오류 신고(12-10) — 상담 로그처럼 연결만 끊음(1년 뒤 삭제)
+            $st = $pdo->prepare('UPDATE compare_reports SET user_id = NULL WHERE user_id = :id');
+            $st->execute(['id' => $userId]);
+            $done['compare_reports'] = $st->rowCount();
+        }
         if (privacy_table_exists($pdo, 'consult_requests')) {
             $st = $pdo->prepare(
                 'UPDATE consult_requests SET name = NULL, tel = NULL, user_id = NULL, pii_destroyed_at = COALESCE(pii_destroyed_at, NOW())

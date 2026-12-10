@@ -184,17 +184,16 @@ function chat_photo_save(string $bytes, ?array $box, string $sid, ?int $now = nu
         $w = imagesx($cut);
         $h = imagesy($cut);
         $scale = min(1.0, CHAT_PHOTO_MAX_SIDE / max($w, $h));
-        if ($scale < 1.0) {
-            $small = imagescale($cut, max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale)), IMG_BICUBIC);
-            imagedestroy($cut);
-            if ($small === false) { chat_photo_why('사진을 줄이지 못함'); return null; }
-            $cut = $small;
-        }
-        // PNG 투명 부분은 흰 바탕으로
-        $out = imagecreatetruecolor(imagesx($cut), imagesy($cut));
+        $nw = max(1, (int) round($w * $scale));
+        $nh = max(1, (int) round($h * $scale));
+        // 흰 바탕 새 사진에 줄여 옮김(PNG 투명 부분은 흰색). imagescale 은 운영 GD 에서 실패해(12-10 ai-fail.log '사진을 줄이지 못함')
+        // 어느 GD 에서나 되는 imagecopyresampled 로 바꿈
+        $out = imagecreatetruecolor($nw, $nh);
+        if ($out === false) { imagedestroy($cut); chat_photo_why('사진을 줄이지 못함(새 사진)'); return null; }
         imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-        imagecopy($out, $cut, 0, 0, 0, 0, imagesx($cut), imagesy($cut));
+        $moved = imagecopyresampled($out, $cut, 0, 0, 0, 0, $nw, $nh, $w, $h);
         imagedestroy($cut);
+        if (!$moved) { imagedestroy($out); chat_photo_why('사진을 줄이지 못함'); return null; }
         if (!is_dir(CHAT_PHOTO_DIR) && !mkdir(CHAT_PHOTO_DIR, 0755, true) && !is_dir(CHAT_PHOTO_DIR)) {
             imagedestroy($out);
             error_log('chat photo: 폴더를 만들 수 없음');

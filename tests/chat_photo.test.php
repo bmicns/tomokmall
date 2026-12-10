@@ -96,6 +96,14 @@ if (!function_exists('imagecreatetruecolor')) {
     $key2 = chat_photo_save($jpg, [0.0, 0.0, 3000.0, 2000.0], $sid, $after);
     $info2 = $key2 ? getimagesize(chat_photo_path($key2)) : false;
     ok('큰 표는 긴 변 1200 으로 줄임', is_array($info2) && max($info2[0], $info2[1]) === 1200, $info2);
+    $pal = imagecreate(2400, 1000);   // 팔레트 PNG(화면 캡처에 흔함)도 줄여 저장 — 12-10 운영 '사진을 줄이지 못함' 뒤 imagecopyresampled 로
+    imagecolorallocate($pal, 255, 255, 255);
+    ob_start(); imagepng($pal); $palPng = (string) ob_get_clean();
+    imagedestroy($pal);
+    $keyP = chat_photo_save($palPng, [0.0, 0.0, 2400.0, 1000.0], $sid, $after);
+    $infoP = $keyP ? getimagesize(chat_photo_path($keyP)) : false;
+    ok('팔레트 PNG 도 줄여 JPEG 저장', is_array($infoP) && $infoP[0] === 1200 && $infoP['mime'] === 'image/jpeg', [$infoP, chat_photo_why()]);
+    if ($keyP) { unlink(chat_photo_path($keyP)); }
     $sid2 = 'qc' . bin2hex(random_bytes(15));
     $key3 = chat_photo_save($png, $box, $sid2, $after);
     ok('탈퇴: 그 회원 대화의 사진만 삭제', chat_photo_delete_sessions([$sid]) === 2 && !is_file(chat_photo_path((string) $key)) && is_file(chat_photo_path((string) $key3)));
