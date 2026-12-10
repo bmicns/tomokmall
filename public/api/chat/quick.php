@@ -12,7 +12,7 @@ declare(strict_types=1);
  *   {action:'list', sid}                     → {ok, sid, quote}  (견적 목록 탭 — 창 안 목록의 견적 표, 2026-11-25 After 시안)
  *   {action:'qty', sid, product_id, qty}     → {ok, sid, quote}  (목록에 있는 상품 수량 0~99999)
  *   {action:'remove', sid, product_id}       → {ok, sid, quote}  (목록에서 빼기)
- *   {action:'region', sid, region}           → {ok, sid, quote}  (배송 지역 시·도, '' = 풀기)
+ *   {action:'region', sid, region, via?}     → {ok, sid, quote}  (배송 지역 = 지역 키 또는 시·도, 경유지 = 지역 키, '' = 풀기)
  *   {action:'add', sid, product_id, qty}     → {ok, sid, quote}  (추천 제품 표의 [담기] — 판매 중 상품만, 수량 0~99999, 이미 있으면 그 수량으로 맞춤. 12-09)
  *   {action:'photo', sid, image, consent:true} → {ok, sid, asked, text, events, photo?(보관한 사진 주소 — 비교견적, 12-09)}
  *        견적서·자재 목록 사진(jpg·png 10MB, data URL/base64)을 OpenAI 로 품목만 읽어 그 글로 'ask' 와 같게 답한다(A10, 2026-11-24).
@@ -123,8 +123,10 @@ function quick_chat_list_to_estimate(string $sid): array
     cart_store_key('cart');
     $merged = cart_merge_quick_list(cart_session_read(), $list);
     if ($merged['moved']) {
-        $qr = $_SESSION['qc_region_' . $sid] ?? null;   // 이 대화에서 말한 배송 지역 → 견적 요청 화면이 미리 고르게(공통 칸)
-        if (is_string($qr) && freight_is_sido($qr)) { $_SESSION['quote_region'] = $qr; }
+        $qr = $_SESSION['qc_region_' . $sid] ?? null;   // 이 대화에서 고른 배송 지역·경유지 → 견적 요청 화면이 미리 고르게(공통 칸, 12-10 시·군·구까지)
+        if (quote_region_valid($qr)) { $_SESSION['quote_region'] = $qr; }
+        $qv = $_SESSION['qc_via_' . $sid] ?? null;
+        if (is_string($qv) && quote_region_valid($qv) && str_contains($qv, ' ')) { $_SESSION['quote_via'] = $qv; } else { unset($_SESSION['quote_via']); }
         cart_session_write($merged['cart']);
     } elseif (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
@@ -219,7 +221,9 @@ function quick_chat_load(string $sid, int $uid): ?array
         $_SESSION['qc_list_' . $sid] = $list;
     }
     $reg = (string) ($lastQuote['region'] ?? '');
-    if (!isset($_SESSION['qc_region_' . $sid]) && freight_is_sido($reg)) { $_SESSION['qc_region_' . $sid] = $reg; }
+    if (!isset($_SESSION['qc_region_' . $sid]) && quote_region_valid($reg)) { $_SESSION['qc_region_' . $sid] = $reg; }
+    $rv = (string) ($lastQuote['via'] ?? '');
+    if (!isset($_SESSION['qc_via_' . $sid]) && $rv !== '' && quote_region_valid($rv)) { $_SESSION['qc_via_' . $sid] = $rv; }
     session_write_close();
     foreach ($msgs as &$mm) {
         if ($mm['events']) {
@@ -385,18 +389,21 @@ if ($action === 'qty' || $action === 'remove') {
     echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
     exit;
 }
+// 배송 지역(도착지)·경유지(12-10 시안 QuickListFreightAfter): 지역 키('경기 수원') 또는 시·도, '' = 풀기. via 가 없으면 경유지는 그대로
 if ($action === 'region') {
     $region = (string) ($body['region'] ?? '');
-    if ($region === '') {
-        if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
-        unset($_SESSION[quote_region_key()]);   // 고른 지역을 다시 누르면 풀림
-        session_write_close();
-    } elseif (freight_is_sido($region)) {
-        quote_region_set($region);
-    } else {
+    $hasVia = array_key_exists('via', $body);
+    $via    = (string) ($body['via'] ?? '');
+    if (($region !== '' && !quote_region_valid($region)) || ($via !== '' && !(quote_region_valid($via) && str_contains($via, ' ')))) {
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '배송 지역을 목록에서 골라 주세요.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
+    if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
+    if ($region === '') { unset($_SESSION[quote_region_key()]); } else { $_SESSION[quote_region_key()] = $region; }
+    if ($hasVia) {
+        if ($via === '') { unset($_SESSION[quote_via_key()]); } else { $_SESSION[quote_via_key()] = $via; }
+    }
+    session_write_close();
     echo json_encode(['ok' => true, 'sid' => $sid, 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
     exit;
 }

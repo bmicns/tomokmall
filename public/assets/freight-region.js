@@ -5,9 +5,11 @@
  * 시·도·시·군 목록 모양 = public/assets/freight-region.css (.dd·.dd-btn·.dd-list — 두 화면 공통)
  * var r = FreightRegion(host, { data, cls:{ic,qw,q,sg}, name:'도착지', value:'경기 수원', autoOpen:true, onChange:function(key){} });
  * autoOpen: 시·도를 고르면 시·군·구 목록을 바로 엶 — 고객 화면(상품 상세·견적 요청)만 켬, 직원 화면은 끔(마스터님 12-10)
+ * noSearch: true 면 돋보기 검색 버튼 없음(빠른 상담 견적 목록)
  * r.get() → 지역 키(없으면 '')
  */
 (function () {
+  if (window.FreightRegion) return;   // 빠른 상담 창(app/layout.php)과 화면이 함께 불러도 한 번만
   var SVG = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>';
   function el(tag, attrs) { var e = document.createElement(tag); for (var k in attrs) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k]; else e.setAttribute(k, attrs[k]); } return e; }
   function label(data, key) {
@@ -78,7 +80,7 @@
       });
       var b = el('button', { type: 'button', 'class': c.ic, 'aria-label': opt.name + ' 지역 검색', html: SVG });
       b.onclick = srch;
-      host.appendChild(d1); host.appendChild(d2); host.appendChild(b);
+      host.appendChild(d1); host.appendChild(d2); if (!opt.noSearch) host.appendChild(b);   // noSearch: 돋보기 검색 없음(빠른 상담 견적 목록 — 시안 12-10)
       if (openGu === true) d2.openList();
     }
     function srch() {

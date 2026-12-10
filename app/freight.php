@@ -458,7 +458,8 @@ function freight_estimate_lines(array $lines, string $dest, ?string $via = null)
         if ($from === null) { return ['status' => 'invalid']; }
         $q = freight_quote($from, $destKey, $via, $kg, $lenByOrigin[$group]);
         if ($q['status'] !== 'ok') { return $q + ['missing' => $missing]; }
-        $parts[] = ['group' => (string) $group, 'from' => $from, 'freight' => $q['total'], 'km' => $q['km'], 'trucks' => $q['trucks'], 'kg' => $kg, 'rows' => $q['rows']];
+        $lenNote = $q['by_len'] ? (string) (array_values(array_filter($q['why'], fn($w) => str_starts_with((string) $w, '제품 길이(')))[0] ?? '') : '';
+        $parts[] = ['group' => (string) $group, 'from' => $from, 'freight' => $q['total'], 'km' => $q['km'], 'trucks' => $q['trucks'], 'kg' => $kg, 'rows' => $q['rows'], 'len_note' => $lenNote];
         $total  += $q['total'];
         $totalKg += $kg;
         $maxKm   = max($maxKm, (float) $q['km']);
@@ -716,6 +717,7 @@ function freight_parts_view(array $parts, array $vendorOrigins): array
             'km'      => $pt['km'],
             'kg'      => (float) ($pt['kg'] ?? 0),
             'rows'    => array_map(fn($r) => ['name' => (string) $r['name'], 'amount' => (int) $r['amount']], $pt['rows'] ?? []),
+            'len_note' => (string) ($pt['len_note'] ?? ''),   // 길이에 맞춘 차량이면 '제품 길이(6m)에 맞는 차량으로 계산합니다.' — 빠른 상담 ⓘ 말풍선(12-10)
         ];
     }
     return $out;
@@ -723,6 +725,15 @@ function freight_parts_view(array $parts, array $vendorOrigins): array
 
 /** 상품 id 목록의 출발지 글자(업체 순서대로, 같은 업체는 한 번) — 견적 화면 처음 그릴 때 */
 function freight_origin_labels_for_ids(?\PDO $pdo, array $ids): array
+{
+    return array_map(fn($v) => $v['label'], freight_origin_views_for_ids($pdo, $ids));
+}
+
+/**
+ * 상품 id 목록의 출발지(업체 순서대로, 같은 업체는 한 번): [['label' => '경기도 평택시', 'vendor' => '상용콘크리트'], …]
+ * 빠른 상담 견적 목록의 '출발지' 한 줄(마스터님 12-10 — '경기도 평택시(상용콘크리트), 경기 화성시(동아산업)')
+ */
+function freight_origin_views_for_ids(?\PDO $pdo, array $ids): array
 {
     $ids = array_values(array_filter(array_map('intval', $ids)));
     if (!$pdo || !$ids) { return []; }
@@ -736,7 +747,7 @@ function freight_origin_labels_for_ids(?\PDO $pdo, array $ids): array
     $vo = freight_vendor_origins($pdo); $out = [];
     foreach ($rows as $r) {
         $o = freight_product_origin($r['external_source'] ?? null, $vo);
-        $out[$o['group']] = $o['label'];
+        $out[$o['group']] = ['label' => $o['label'], 'vendor' => $o['vendor']];
     }
     return array_values($out);
 }
