@@ -591,7 +591,7 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
         && ($sess()['qc_list_' . $psid][$pid] ?? 0) === 30, $q);
     $v = json_decode((string) @file_get_contents("{$tmp}/req-1.json"), true);
     $vc = $v['messages'][0]['content'] ?? [];
-    ok('비전 요청: gpt-4o · 사진 data URL · 품목만 읽는 지시', ($v['model'] ?? '') === 'gpt-4o' && str_starts_with((string) ($vc[1]['image_url']['url'] ?? ''), 'data:image/png;base64,')
+    ok('비전 요청: gpt-6-luna · 사진 data URL · 품목만 읽는 지시', ($v['model'] ?? '') === 'gpt-6-luna' && isset($v['max_completion_tokens']) && str_starts_with((string) ($vc[1]['image_url']['url'] ?? ''), 'data:image/png;base64,')
         && ($vc[0]['text'] ?? '') === QUICK_PHOTO_PROMPT);
     ok('사진 담기는 GPT 상담을 부르지 않음(OpenAI 1회 = 사진 읽기만)', !is_file("{$tmp}/req-2.json"));
     $saved->execute([$psid]);

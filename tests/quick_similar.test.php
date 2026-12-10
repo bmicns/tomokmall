@@ -72,6 +72,9 @@ $t = rag_similar_lead("폭 320mm 그레이팅 제품이 현재 등록되어 있�
 ok("첫 문장 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.' + 다른 점 한 줄, GPT 의 '없습니다' 문장은 빠짐, 제품 줄 그대로", str_starts_with($t, AI_SIMILAR_LEAD . "\n요청하신 폭 320mm 대신")
     && !str_contains($t, '등록되어 있지 않습니다') && str_contains($t, '- 중하중그레이팅수로용: 300×1000, 20개') && str_contains($t, '원하시는 제품을 골라 주세요.'), $t);
 ok('유사 제품 표가 아니면 그대로', rag_similar_lead('그대로입니다.', []) === '그대로입니다.');
+$sim2 = [['lead' => AI_SIMILAR_LEAD, 'detail' => '필요한 승용차용 제품이 없어 한 단계 높은 하중 등급(대형차용) 제품입니다.']];
+$t = rag_similar_lead(AI_SIMILAR_LEAD . "\n\n필요한 승용차용 제품이 없어 한 단계 높은 하중 등급(대형차용) 제품입니다.\n\n- 안전중하중그레이팅수로용: 500×1000", $sim2);
+ok('모델이 다른 점(detail)을 따로 한 번 더 써도 한 번만(gpt-6-luna 시험 12-10)', substr_count($t, '한 단계 높은 하중 등급(대형차용) 제품입니다.') === 1 && str_contains($t, '- 안전중하중그레이팅수로용: 500×1000') && !str_contains($t, "\n\n\n"), $t);
 ok('프롬프트: 유사 제품 표 규칙(스위치 켬)', str_contains($p, '=== 맞는 규격이 없을 때 — 유사 제품 표 ==='));
 ai_similar_products_enabled(false);
 ok('유사 제품 스위치 끔: 프롬프트에 규칙 없음', !str_contains(rag_build_prompt($u('그레이팅'), [], 'consult')['system'], '유사 제품 표 ==='));

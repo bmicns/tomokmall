@@ -363,7 +363,7 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     ok('CLOVA 요청: V2·표 추출·사진 base64·비밀키 머리글', ($r1['version'] ?? '') === 'V2' && ($r1['enableTableDetection'] ?? false) === true
         && ($r1['images'][0]['format'] ?? '') === 'png' && ($r1['images'][0]['data'] ?? '') !== '' && ($h1['X-OCR-SECRET'] ?? $h1['X-Ocr-Secret'] ?? '') === 'test-not-a-secret');
     $r2 = json_decode((string) @file_get_contents("{$tmp}/req-2.json"), true);
-    ok('AI 요청: gpt-4o-mini 1회·글만(사진 없음)·전화번호 지움', ($r2['model'] ?? '') === 'gpt-4o-mini' && !is_file("{$tmp}/req-3.json")
+    ok('AI 요청: gpt-6-luna(추론 none) 1회·글만(사진 없음)·전화번호 지움', ($r2['model'] ?? '') === 'gpt-6-luna' && ($r2['reasoning_effort'] ?? '') === 'none' && isset($r2['max_completion_tokens']) && !isset($r2['max_tokens']) && !is_file("{$tmp}/req-3.json")
         && !str_contains((string) json_encode($r2), 'base64') && !str_contains((string) json_encode($r2, JSON_UNESCAPED_UNICODE), '9876'));
     $saved = $pdo->prepare('SELECT messages FROM ai_sessions WHERE session_key = ?');
     $saved->execute([$sid]);
