@@ -87,7 +87,7 @@ function openQtyTip(btn, tip) {
   lay.querySelector('.qty-tip-x').addEventListener('click', () => closeQtyTip(true));
   const r = btn.getBoundingClientRect();
   const w = lay.offsetWidth, h = lay.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
-  const left = Math.max(8, Math.min(r.right - w + 8, vw - w - 8));
+  const left = Math.max(8, Math.min(r.left - 8, vw - w - 8));   // 버튼 오른쪽 아래로 펼침(마스터님 12-10)
   const top  = (r.bottom + 6 + h > vh - 8 && r.top - 6 - h > 8) ? r.top - 6 - h : r.bottom + 6;
   lay.style.left = left + 'px';
   lay.style.top  = top + 'px';

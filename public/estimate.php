@@ -133,7 +133,7 @@ render_header('견적 요청');
 .est-sr-fin{margin-top:8px;padding-top:12px;border-top:1px solid var(--color-border);font-size:15px;font-weight:700}
 .est-sr-fin .a{font-size:20px;color:var(--color-primary);white-space:nowrap}
 .est-sr-fin small{margin-left:4px;font-size:13px;font-weight:600}
-.est-note{list-style:none;margin:0 0 32px;padding:8px 16px 0;text-align:left;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
+.est-note{list-style:none;margin:0 0 32px;padding:8px 0 0;text-align:left;font-size:12px;color:var(--color-text-secondary);line-height:1.6}
 .est-vat-row small{font-size:12px;font-weight:400}
 .est-final-row .est-amt-suffix{font-size:13px;font-weight:600;color:var(--color-text-secondary)}
 .est-final-note{text-align:right;font-size:12px;color:var(--color-text-secondary);padding:6px 14px 0;line-height:1.6}
@@ -391,7 +391,7 @@ render_header('견적 요청');
         <div class="est-freight-row">
             <div class="est-freight-grid">
                 <span class="est-from-l">출발지</span>
-                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_labels_for_ids(db(), array_column($cartItems, 'product_id')) as $ol): ?><span><?= htmlspecialchars($ol, ENT_QUOTES) ?></span><?php endforeach; ?></span>
+                <span id="ship-origin" class="est-from-v"><?php foreach (freight_origin_views_for_ids(db(), array_column($cartItems, 'product_id')) as $ov): ?><span><?= htmlspecialchars($ov['label'] . ($ov['vendor'] !== '' ? '(' . $ov['vendor'] . ')' : ''), ENT_QUOTES) ?></span><?php endforeach; ?></span>
                 <label>배송 지역</label>
                 <span id="ship-region-box" class="est-slot"></span>
                 <label class="est-fvia"><input type="checkbox" id="ship-via-on"<?= $shipVia !== null ? ' checked' : '' ?>>경유지 추가</label>
@@ -568,11 +568,11 @@ function updateSubtotal(input) {
 // FR.state: empty(품목 없음) | none(지역 미선택) | loading | ok | missing(중량 없는 품목) | negotiate(제주·장거리) | error
 var FR = { state: 'none' };
 // 출발지 줄 = 계산 결과의 업체(출발지)별 줄로 바꿈(품목을 빼면 업체가 줄 수 있음)
-function frShowOrigins(list) {
+function frShowOrigins(list) {   // 출발지 옆 업체명(마스터님 12-10)
     const box = document.getElementById('ship-origin');
     if (!box || !Array.isArray(list) || !list.length) return;
     box.textContent = '';
-    [...new Set(list.map(o => o.label))].forEach(t => { const sp = document.createElement('span'); sp.textContent = t; box.appendChild(sp); });
+    [...new Set(list.map(o => o.vendor ? o.label + '(' + o.vendor + ')' : o.label))].forEach(t => { const sp = document.createElement('span'); sp.textContent = t; box.appendChild(sp); });
 }
 var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 
