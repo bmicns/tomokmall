@@ -487,6 +487,9 @@ if ($action === 'photo' && $compareOn) {
     $userMsg = cmp_user_text($parsed);
     $photoKey = ($uid ?? 0) > 0 ? chat_photo_save($photoBytes, $photoBox, $sid, null, $photoMask) : null;   // 로그인 회원만(비교견적은 회원 전용)
     unset($photoBytes);
+    if (($uid ?? 0) > 0 && $photoKey === null) {   // 사진을 보관하지 못한 까닭은 실패 기록 파일에만(12-10 — 화면은 그대로 진행)
+        rag_log_fail($sid, '[비교견적 사진 보관]', ['fail' => ['type' => 'photo_store', 'reason' => chat_photo_why(), 'at' => date('Y-m-d H:i:s')]], $uid);
+    }
     $vat = cmp_vat_decide($parsed);
     if ($vat['mode'] === 'ask') {
         if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
