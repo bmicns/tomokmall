@@ -3,7 +3,8 @@
  * 시안: 토목몰 홈 디자인 '피드백' FreightDetailAfter·FreightEstAfter(12-07). 지역 자료 = app/freight.php freight_region_js_data().
  *
  * 시·도·시·군 목록 모양 = public/assets/freight-region.css (.dd·.dd-btn·.dd-list — 두 화면 공통)
- * var r = FreightRegion(host, { data, cls:{ic,qw,q,sg}, name:'도착지', value:'경기 수원', onChange:function(key){} });
+ * var r = FreightRegion(host, { data, cls:{ic,qw,q,sg}, name:'도착지', value:'경기 수원', autoOpen:true, onChange:function(key){} });
+ * autoOpen: 시·도를 고르면 시·군·구 목록을 바로 엶 — 고객 화면(상품 상세·견적 요청)만 켬, 직원 화면은 끔(마스터님 12-10)
  * r.get() → 지역 키(없으면 '')
  */
 (function () {
@@ -70,7 +71,7 @@
       host.innerHTML = '';
       var d1 = dd(opt.name + ' 시·도', '시·도', data.sidos.map(function (s) { return [s, s]; }), sido, function (v) {
         sido = v; var gs = data.gus[sido] || [];
-        if (gs.length === 1) { key = gs[0][0]; pick(); setKey(key); } else { key = ''; pick(true); setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름, 아니면 시·군·구 목록을 바로 엶(마스터님 12-10)
+        if (gs.length === 1) { key = gs[0][0]; pick(); setKey(key); } else { key = ''; pick(opt.autoOpen === true); setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름, 아니면 autoOpen 이면 시·군·구 목록을 바로 엶(고객 화면만 — 마스터님 12-10)
       });
       var d2 = dd(opt.name + ' 시·군·구', '시·군·구', (data.gus[sido] || []).map(function (g) { return [g[0], g[1]]; }), key, function (v) {
         key = v; pick(); setKey(v);

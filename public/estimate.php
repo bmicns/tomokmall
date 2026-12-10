@@ -578,10 +578,10 @@ var frSeq = 0, frCtrl = null, frTimer = null, frPromise = Promise.resolve();
 const FR_DATA = <?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 const FR_CLS  = { sel: '', ic: 'est-fic', qw: 'est-fqw', q: 'est-fq', sg: 'est-fsg' };
 const frDest = document.getElementById('ship-region-box')
-    ? FreightRegion(document.getElementById('ship-region-box'), { data: FR_DATA, cls: FR_CLS, name: '배송 지역', value: <?= json_encode((string) ($shipRegion !== null ? (freight_region_key($shipRegion) ?? '') : ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
+    ? FreightRegion(document.getElementById('ship-region-box'), { data: FR_DATA, cls: FR_CLS, name: '배송 지역', autoOpen: true, value: <?= json_encode((string) ($shipRegion !== null ? (freight_region_key($shipRegion) ?? '') : ''), JSON_UNESCAPED_UNICODE) ?>, onChange: () => refreshFreight(0) })
     : null;
 const frVia = document.getElementById('ship-via-box')
-    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', onChange: () => refreshFreight(0) })
+    ? FreightRegion(document.getElementById('ship-via-box'), { data: FR_DATA, cls: FR_CLS, name: '경유지', autoOpen: true, onChange: () => refreshFreight(0) })
     : null;
 const frViaOn = document.getElementById('ship-via-on');
 if (frViaOn) frViaOn.onchange = () => {

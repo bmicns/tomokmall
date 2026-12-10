@@ -484,8 +484,8 @@ render_header($p['name']);
               var DATA=<?= json_encode(freight_region_js_data(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
               var CLS={sel:'',ic:'pf-ic',qw:'pf-qw',q:'pf-q',sg:'pf-sg'};
               function changed(){ window.updateFreightWeight(); }
-              var dest=FreightRegion(document.getElementById('frDestBox'),{data:DATA,cls:CLS,name:'도착지',onChange:changed});
-              var via=FreightRegion(document.getElementById('frViaBox'),{data:DATA,cls:CLS,name:'경유지',onChange:changed});
+              var dest=FreightRegion(document.getElementById('frDestBox'),{data:DATA,cls:CLS,name:'도착지',autoOpen:true,onChange:changed});
+              var via=FreightRegion(document.getElementById('frViaBox'),{data:DATA,cls:CLS,name:'경유지',autoOpen:true,onChange:changed});
               var viaOn=document.getElementById('frViaOn'), viaRow=document.getElementById('frViaRow');
               viaOn.onchange=function(){ viaRow.hidden=!viaOn.checked; changed(); };
               function esc(t){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
