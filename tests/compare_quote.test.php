@@ -70,6 +70,15 @@ ok('부가세 문구·합계 읽음(VAT 포함 → included)', $pp !== null && $
 $many = cmp_parse(json_encode(['items' => array_fill(0, 13, ['name' => '블록', 'qty' => 1, 'unit_price' => 100])]));
 ok('10개까지만 + 더 있음 표시', $many !== null && count($many['items']) === CMP_MAX_ITEMS && $many['more'] === true);
 ok('JSON 아님 → null', cmp_parse('not json') === null && cmp_parse('{"x":1}') === null);
+ok('잘못 읽은 표기 바로잡기(12-09): 벤체종 → 벤치종·벤치l종 → 벤치1종, 규격 0600·$600·ø600 → Ø600, 바꾸기 전 글 남김',
+    cmp_read_fix('U형 플륨관 (벤체종)', '310*275*2000') === ['U형 플륨관 (벤치종)', '310*275*2000', 'U형 플륨관 (벤체종) | 310*275*2000']
+    && cmp_read_fix('U형플륨관(벤치l종)', '')[0] === 'U형플륨관(벤치1종)'
+    && cmp_read_fix('주철 맨홀뚜껑', '0600 차도용')[1] === 'Ø600 차도용' && cmp_read_fix('주철 맨홀뚜껑', '$600')[1] === 'Ø600'
+    && cmp_read_fix('주철 맨홀뚜껑', 'ø600*h80')[1] === 'Ø600*h80');
+ok('바로잡지 않음: 0.5·10600·D300·300*0600 아닌 보통 규격', cmp_read_fix('흄관', 'D300*2500')[2] === '' && cmp_read_fix('부직포', '0.5T')[2] === ''
+    && cmp_read_fix('관', '10600')[2] === '' && cmp_read_fix('그레이팅', '300*1000*50')[2] === '');
+$fx = cmp_parse(json_encode(['items' => [['name' => 'U형 플륨관 (벤체종)', 'spec' => '310*275*2000', 'qty' => 10, 'unit_price' => 36000]]], JSON_UNESCAPED_UNICODE));
+ok('cmp_parse 가 바로잡은 품명·읽은 글(read)을 줌', $fx !== null && $fx['items'][0]['name'] === 'U형 플륨관 (벤치종)' && $fx['items'][0]['read'] !== '', $fx);
 ok('cmp_num: 0·음수·빈 값 → null', cmp_num(0) === null && cmp_num('') === null && cmp_num(-5) === null && cmp_num('12,000원') === 12000);
 
 echo "[부가세 판단(12-09 결정)]\n";
@@ -314,6 +323,7 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     array_map('unlink', glob("{$tmp}/*") ?: []);
     @rmdir($tmp);
 }
+
 
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 ob_end_flush();

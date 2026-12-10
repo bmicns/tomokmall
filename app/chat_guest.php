@@ -16,8 +16,10 @@ declare(strict_types=1);
  *  chat_guest_forget_cookie()— 토큰 쿠키 지우기
  *  chat_guest_claim()        — 로그인 때 이 기기의 비회원 대화를 회원 계정으로 옮기기
  *  chat_guest_forget()       — '이 기기 상담 기록 지우기': 이 토큰의 비회원 대화 삭제 + 쿠키 삭제
- *  chat_guest_purge()        — 보관 기간이 지난 비회원 대화(30일)·상담 로그(1년) 정리(가끔, 한 번에 일부)
+ *  chat_guest_purge()        — 보관 기간이 지난 비회원 대화(30일)·상담 로그(1년)·비교견적 사진(1년) 정리(가끔, 한 번에 일부)
  */
+
+require_once __DIR__ . '/chat_photo.php';   // 비교견적 사진 보관(12-09) — 상담 로그와 같은 기간에 정리
 
 const CHAT_GUEST_COOKIE    = 'tm_guest';
 const CHAT_GUEST_DAYS      = 30;    // 쿠키 기한 = 비회원 대화 보관 기간(마지막 대화 기준)
@@ -164,7 +166,7 @@ function chat_guest_forget(): int
 /** 보관 기간 지난 기록 정리 — $force 가 아니면 저장 100번에 1번쯤, 한 번에 최대 200행씩 */
 function chat_guest_purge(bool $force = false): array
 {
-    $done = ['sessions' => 0, 'logs' => 0];
+    $done = ['sessions' => 0, 'logs' => 0, 'photos' => 0];
     if (!chat_guest_ready() || (!$force && random_int(1, 100) > CHAT_GUEST_PURGE_PCT)) {
         return $done;
     }
@@ -176,6 +178,7 @@ function chat_guest_purge(bool $force = false): array
         $st = $pdo->prepare('DELETE FROM chat_logs WHERE created_at < (NOW() - INTERVAL ' . CHAT_LOG_KEEP_DAYS . ' DAY) LIMIT ' . CHAT_GUEST_PURGE_MAX);
         $st->execute();
         $done['logs'] = $st->rowCount();
+        $done['photos'] = chat_photo_purge(CHAT_LOG_KEEP_DAYS, CHAT_GUEST_PURGE_MAX);   // 비교견적 사진 1년
     } catch (\Throwable $e) {
         error_log('chat guest purge: ' . $e->getMessage());
     }

@@ -14,7 +14,7 @@ declare(strict_types=1);
  *   {action:'remove', sid, product_id}       → {ok, sid, quote}  (목록에서 빼기)
  *   {action:'region', sid, region}           → {ok, sid, quote}  (배송 지역 시·도, '' = 풀기)
  *   {action:'add', sid, product_id, qty}     → {ok, sid, quote}  (추천 제품 표의 [담기] — 판매 중 상품만, 수량 0~99999, 이미 있으면 그 수량으로 맞춤. 12-09)
- *   {action:'photo', sid, image, consent:true} → {ok, sid, asked, text, events}
+ *   {action:'photo', sid, image, consent:true} → {ok, sid, asked, text, events, photo?(보관한 사진 주소 — 비교견적, 12-09)}
  *        견적서·자재 목록 사진(jpg·png 10MB, data URL/base64)을 OpenAI 로 품목만 읽어 그 글로 'ask' 와 같게 답한다(A10, 2026-11-24).
  *        손님 동의(consent === true — 화면은 안내를 보여 준 '사진 올리기' 창에서 사진을 고른 것을 동의로 보냄, 11-25) 없으면 받지 않음.
  *        사진은 저장·로그하지 않고 읽은 품목 글만 대화·상담 로그에 남는다.
@@ -179,7 +179,7 @@ function quick_chat_history(int $uid, string $current, ?string $guestHash = null
 /**
  * 이전 대화 다시 열기 — 본인 대화만(rag_load_owned_session — 비회원($uid 0)은 이 기기 쿠키 토큰으로 확인). 답마다 그때의 견적 표·추천 제품(chat_logs)을 붙이고,
  * 이 브라우저 세션에 창 안 목록·배송 지역이 없으면(다른 기기) 마지막 견적 표의 품목·지역으로 되살린다. 가격·수량 계산은 그대로.
- * @return list<array{role:string, text:string, events:list<array>}>|null
+ * @return list<array{role:string, text:string, img?:string, events:list<array>}>|null
  */
 function quick_chat_load(string $sid, int $uid): ?array
 {
@@ -196,6 +196,12 @@ function quick_chat_load(string $sid, int $uid): ?array
             continue;
         }
         if ($role !== 'assistant') { continue; }
+        foreach ($turnEvents[$i] ?? [] as $e) {   // 보관한 견적서 사진(12-09) → 바로 앞 '나' 말풍선에 사진
+            $pk = (string) ($e['key'] ?? '');
+            if (($e['type'] ?? '') === 'photo_ref' && chat_photo_key_ok($pk, $sid) && is_file(chat_photo_path($pk)) && $msgs && $msgs[count($msgs) - 1]['role'] === 'user') {
+                $msgs[count($msgs) - 1]['img'] = quick_photo_url($sid, $pk);
+            }
+        }
         $ev = array_values(array_filter($turnEvents[$i] ?? [], static fn($e) =>
             in_array($e['type'] ?? '', ['quote_draft', 'product_cards', 'estimate_moved', 'compare_quote', 'compare_vat_ask', 'weak_match'], true)));
         foreach ($ev as $e) { if (($e['type'] ?? '') === 'quote_draft') { $lastQuote = $e; } }
@@ -254,7 +260,7 @@ function quick_chat_estimate_text(array $m): string
  * 비교견적 결과를 대화에 남기고 응답한다 — 표(compare_quote)는 창에 그대로, 상담 로그에는 너무 크면(events_json TEXT) 대안을 빼고 남긴다.
  * 가격은 읽기만(app/pricing.php effective_unit_price — 이 회원 등급).
  */
-function quick_cmp_reply(string $sid, ?int $uid, string $userMsg, array $parsed, string $vatMode, string $vatBasis): void
+function quick_cmp_reply(string $sid, ?int $uid, string $userMsg, array $parsed, string $vatMode, string $vatBasis, ?string $photoKey = null): void
 {
     $tier = price_tier() === 'customer' ? 'customer' : 'corporate';   // 로그인 회원만 오므로 guest 없음, internal 은 기업가
     $ev   = cmp_build($parsed, $vatMode, $tier, 'quick_match_find', 'cmp_find_candidates', 'cmp_price_of');
@@ -265,10 +271,28 @@ function quick_cmp_reply(string $sid, ?int $uid, string $userMsg, array $parsed,
     rag_save_session($sid, array_slice($history, -40));
     $logEv = $ev;
     if (strlen((string) json_encode($logEv, JSON_UNESCAPED_UNICODE)) > 60000) {
-        foreach (['rows', 'miss'] as $k) { foreach ($logEv[$k] as &$r) { $r['alts'] = []; } unset($r); }
+        foreach (['rows', 'miss'] as $k) { foreach ($logEv[$k] as &$r) { $r['alt_n'] = count($r['alts'] ?? []); $r['alts'] = []; } unset($r); }   // 대안 수는 점검 화면용으로 남김
     }
-    rag_log_chat($sid, $userMsg, $text, [$logEv], '', $uid);
-    echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]], JSON_UNESCAPED_UNICODE);
+    rag_log_chat($sid, $userMsg, $text, quick_photo_ref_events([$logEv], $photoKey), '', $uid);
+    echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]] + quick_photo_url_field($sid, $photoKey), JSON_UNESCAPED_UNICODE);
+}
+
+/** 보관한 견적서 사진 키(12-09) → 상담 로그 이벤트에 붙임(이전 대화에서 사진을 찾는 표시, 사진 자체는 파일) */
+function quick_photo_ref_events(array $events, ?string $photoKey): array
+{
+    if ($photoKey !== null) { $events[] = ['type' => 'photo_ref', 'key' => $photoKey]; }
+    return $events;
+}
+
+/** 보관한 견적서 사진을 보는 주소(본인 확인은 /api/chat/photo.php) */
+function quick_photo_url(string $sid, string $key): string
+{
+    return '/api/chat/photo.php?sid=' . rawurlencode($sid) . '&k=' . rawurlencode($key);
+}
+
+function quick_photo_url_field(string $sid, ?string $photoKey): array
+{
+    return $photoKey !== null ? ['photo' => quick_photo_url($sid, $photoKey)] : [];
 }
 
 $body   = json_decode((string) file_get_contents('php://input'), true);
@@ -416,7 +440,8 @@ if ($action === 'compare_vat') {
     quick_cmp_reply($sid, $uid, $ans === 'in' ? '네, 부가세 포함 금액이에요' : '아니요, 부가세 별도 금액이에요', $parsed, $ans, 'answer');
     exit;
 }
-// 견적서 사진 → CLOVA OCR(표 추출) → gpt-4o-mini 1회 → 부가세 판단 → 비교 표(또는 부가세 묻기). 사진·OCR 글은 이 요청 메모리에서만
+// 견적서 사진 → CLOVA OCR(표 추출) → gpt-4o-mini 1회 → 부가세 판단 → 비교 표(또는 부가세 묻기). OCR 글은 이 요청 메모리에서만,
+// 사진은 품목을 읽으면 표 부분만 작게 보관(회원, 12-09 — app/chat_photo.php)
 if ($action === 'photo' && $compareOn) {
     $img = quick_photo_decode((string) ($body['image'] ?? ''));
     unset($body);
@@ -428,8 +453,11 @@ if ($action === 'photo' && $compareOn) {
     $readFail = '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.';
     $fail = null;
     $raw  = cmp_clova_read($img['bytes'], $img['mime'], $fail);
+    $photoBytes = $raw === null ? '' : $img['bytes'];   // 표 부분 보관용(12-09) — 품목을 읽은 경우만 저장
     unset($img);
     $ocr  = $raw === null ? null : cmp_clova_text($raw);
+    $photoBox = $raw === null ? null : chat_photo_table_box($raw);
+    $photoMask = $raw === null ? [] : chat_photo_mask_boxes($raw);
     unset($raw);
     $json = null;
     if ($ocr !== null && trim($ocr['text']) !== '') {
@@ -457,6 +485,8 @@ if ($action === 'photo' && $compareOn) {
         exit;
     }
     $userMsg = cmp_user_text($parsed);
+    $photoKey = ($uid ?? 0) > 0 ? chat_photo_save($photoBytes, $photoBox, $sid, null, $photoMask) : null;   // 로그인 회원만(비교견적은 회원 전용)
+    unset($photoBytes);
     $vat = cmp_vat_decide($parsed);
     if ($vat['mode'] === 'ask') {
         if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
@@ -468,11 +498,11 @@ if ($action === 'photo' && $compareOn) {
         $history[] = ['role' => 'user',      'content' => $userMsg];
         $history[] = ['role' => 'assistant', 'content' => $text];
         rag_save_session($sid, array_slice($history, -40));
-        rag_log_chat($sid, $userMsg, $text, [$ev], '', $uid);
-        echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]], JSON_UNESCAPED_UNICODE);
+        rag_log_chat($sid, $userMsg, $text, quick_photo_ref_events([$ev], $photoKey), '', $uid);
+        echo json_encode(['ok' => true, 'sid' => $sid, 'asked' => $userMsg, 'text' => $text, 'events' => [$ev]] + quick_photo_url_field($sid, $photoKey), JSON_UNESCAPED_UNICODE);
         exit;
     }
-    quick_cmp_reply($sid, $uid, $userMsg, $parsed, $vat['mode'] === 'none' ? 'ex' : $vat['mode'], $vat['basis']);
+    quick_cmp_reply($sid, $uid, $userMsg, $parsed, $vat['mode'] === 'none' ? 'ex' : $vat['mode'], $vat['basis'], $photoKey);
     exit;
 }
 
