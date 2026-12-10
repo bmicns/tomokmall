@@ -17,6 +17,7 @@ function render_admin_header(string $title, string $activeMenu = ''): void
         ['key' => 'categories', 'label' => '카테고리',   'url' => '/admin-categories.php'],
         ['section' => 'AI/데이터'],
         ['key' => 'chat-logs',  'label' => 'AI 상담로그','url' => '/admin-chat-logs.php'],
+        ['key' => 'compare-reports', 'label' => '비교견적 오류 신고', 'url' => '/admin-compare-reports.php'],
         ['key' => 'rag-docs',   'label' => 'RAG 문서',   'url' => '/admin-rag-docs.php'],
     ];
     ?>
@@ -196,6 +197,8 @@ function _adm_icon(string $key): string
         'rag-docs'   => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="flex-shrink:0"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
         // 탈퇴 사유(11-30 디자인 확정): 회원관리와 같은 선 모양, 사람 + X
         'withdraw-reasons' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="flex-shrink:0"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>',
+        // 비교견적 오류 신고(12-10): 고객 화면 '오류 신고하기'와 같은 경광등 모양
+        'compare-reports' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.5 5.5l1.4 1.4M19.5 5.5l-1.4 1.4M2 12h2M20 12h2"/></svg>',
         default      => '',
     };
 }
