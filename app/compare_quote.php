@@ -384,6 +384,102 @@ function cmp_unit_same(string $ref, array $row): ?bool
     return cmp_unit_class(cmp_row_unit($row)) === $ref;
 }
 
+// ─────────────────────────────────────────────────────────── 판매 단위 맞추기(12-10 — 부가세처럼 견적서 쪽을 우리 기준으로 바꿔 비교)
+
+/** 한 장 넓이를 가로×세로로 셀 수 있는 블록류(규격 = 가로×세로×두께) — 낱개 ↔ m² 를 바꿀 수 있는 품목 */
+const CMP_FLAT_BLOCK_RE     = '/인터로킹|인조화강블[록럭]|블랜딩블[록럭]|점토블[록럭]|잔디블[록럭]|보도블[록럭]|소형고압블[록럭]|투수블[록럭]|점자|장애인사각블[록럭]|U-?블[록럭]/u';
+const CMP_FLAT_BLOCK_NOT_RE = '/경계|옹벽|보강토|축조|호안|집게|몰드/u';
+
+/**
+ * 블록 한 장 넓이(m²) (순수 함수) — 블록류이고 규격이 가로·세로·두께 세 숫자로 읽힐 때만(가로·세로 50~1000mm). 아니면 null.
+ * 묶음 치수(1200*900 같은 깔기 무늬 치수)나 모양이 다른 품목(옹벽·호안 블록 등)은 넓이를 짐작하지 않는다.
+ */
+function cmp_piece_area(array $row): ?float
+{
+    $t = (string) ($row['category_name'] ?? '') . ' ' . (string) ($row['name'] ?? '');
+    if (preg_match(CMP_FLAT_BLOCK_RE, $t) !== 1 || preg_match(CMP_FLAT_BLOCK_NOT_RE, $t) === 1) { return null; }
+    $th = cmp_block_thickness($row);
+    if ($th === null) { return null; }
+    $plan = cmp_block_plan($row, $th);
+    if (count($plan) !== 2) { return null; }
+    [$a, $b] = [(float) $plan[0], (float) $plan[1]];
+    if ($a < 50 || $a > 1000 || $b < 50 || $b > 1000) { return null; }
+    return $a * $b / 1000000;
+}
+
+/** 우리 상품 한 개 길이(m) (순수 함수) — 길이 칸(dim_l, mm)이 500~12000 일 때만. 블록류·모르는 값은 null */
+function cmp_piece_length(array $row): ?float
+{
+    if (!is_numeric($row['dim_l'] ?? null)) { return null; }
+    $t = (string) ($row['category_name'] ?? '') . ' ' . (string) ($row['name'] ?? '');
+    if (preg_match(CMP_FLAT_BLOCK_RE, $t) === 1) { return null; }
+    $l = (float) $row['dim_l'];
+    return $l >= 500 && $l <= 12000 ? $l / 1000 : null;
+}
+
+/**
+ * 견적서 규격에 적힌 한 개 길이(m) (순수 함수) — '6M'처럼 m 가 붙은 숫자, 없으면 우리 규격($rowNums)에 없는 1000~12000 숫자가 하나뿐일 때 그 값(mm).
+ * 어느 숫자가 길이인지 하나로 정해지지 않으면 null(짐작하지 않는다).
+ */
+function cmp_quote_piece_length(string $spec, array $rowNums): ?float
+{
+    if (preg_match_all('/(\d+(?:\.\d+)?)\s*[mM](?![a-zA-Z0-9²㎡])/u', $spec, $m) === 1) {
+        $v = (float) $m[1][0];
+        return $v >= 0.5 && $v <= 12 ? $v : null;
+    }
+    $long = array_values(array_filter(quick_match_nums($spec),
+        static fn(float $n): bool => $n >= 1000 && $n <= 12000 && !in_array($n, $rowNums, true)));
+    return count($long) === 1 ? $long[0] / 1000 : null;
+}
+
+/**
+ * 견적서 단위($from) → 상품 판매 단위($to) 배수 (순수 함수): 견적서 수량 × 배수 = 상품 단위 수량, 견적서 단가 ÷ 배수 = 상품 단위 단가.
+ * 바꿀 수 있는 짝은 둘뿐이다 — 낱개 ↔ m²(블록 한 장 넓이), 낱개 ↔ m(한 개 길이). 넓이·길이는 낱개로 파는 쪽 규격에서 읽는다
+ * (견적서가 낱개면 견적서 규격, 우리 상품이 낱개면 우리 규격). $sameProduct(같은 상품 줄)이면 견적서 규격에서 못 읽을 때 우리 규격으로 읽는다.
+ * 못 바꾸면 null.
+ */
+function cmp_unit_factor(string $from, string $to, array $row, array $item, bool $sameProduct = false): ?float
+{
+    if ($from === '' || $to === '') { return null; }
+    if ($from === $to) { return 1.0; }
+    $quoteRow = ['name' => (string) ($item['name'] ?? ''), 'category_name' => (string) ($row['category_name'] ?? '') . ' ' . (string) ($row['name'] ?? ''), 'spec' => (string) ($item['spec'] ?? '')];
+    if ($from === 'ea' && $to === 'm2') {
+        return cmp_piece_area($quoteRow) ?? ($sameProduct ? cmp_piece_area($row) : null);
+    }
+    if ($from === 'm2' && $to === 'ea') {
+        $a = cmp_piece_area($row);
+        return $a === null ? null : 1 / $a;
+    }
+    if ($from === 'ea' && $to === 'm') {
+        if (cmp_piece_area($quoteRow) !== null) { return null; }
+        return cmp_quote_piece_length((string) ($item['spec'] ?? ''), cmp_spec_nums($row));
+    }
+    if ($from === 'm' && $to === 'ea') {
+        $l = cmp_piece_length($row);
+        return $l === null ? null : 1 / $l;
+    }
+    return null;
+}
+
+/**
+ * 후보 상품($r)의 판매 단위에 맞춘 견적서 단가·수량 (순수 함수).
+ * @return array{quote:?int, conv:?array{unit:string, theirs:?int, qty:?float}, f?:float}|null   f = 배수(바꿨을 때만)
+ *   낱개로 바꾼 수량은 올림(소수로 살 수 없음), m²·m 는 소수 둘째 자리.
+ *   conv = null 이면 단위가 같음(또는 견적서 단위를 모름 — 그대로), conv 가 있으면 그 단위로 바꾼 값, 결과 null = 단위가 다르고 바꿀 수 없음(비교하지 않는다)
+ */
+function cmp_quote_in_unit(array $item, ?int $quote, string $unitRef, array $r, bool $sameProduct = false): ?array
+{
+    if ($unitRef === '') { return ['quote' => $quote, 'conv' => null]; }
+    $to = cmp_unit_class(cmp_row_unit($r));
+    if ($to === $unitRef) { return ['quote' => $quote, 'conv' => null]; }
+    $f = cmp_unit_factor($unitRef, $to, $r, $item, $sameProduct);
+    if ($f === null || $f <= 0) { return null; }
+    $qty = is_numeric($item['qty'] ?? null) ? round((float) $item['qty'] * $f, 2) : null;
+    if ($qty !== null && $to === 'ea') { $qty = (float) ceil($qty - 0.005); }   // 낱개는 살 수 있는 수량으로 올림(3,813.88개 → 3,814개)
+    $q   = $quote === null ? null : (int) round($quote / $f);
+    return ['quote' => $q, 'conv' => ['unit' => unit_display_label(cmp_row_unit($r)), 'theirs' => $q, 'qty' => $qty], 'f' => $f];
+}
+
 // ─────────────────────────────────────────────────────────── 보도블록 두께·용도(12-10)
 
 /** 포장 블록인지(분류 이름·품명) (순수 함수) — 두께가 얇은 대안을 찾는 품목 */
@@ -466,10 +562,10 @@ function cmp_block_perm(array $row): string
 
 /**
  * 두께가 얇은 블록 대안 (순수 함수, 12-10 결정): $want(견적서 줄 또는 같은 우리 상품)보다 얇고, 포장 블록·가로세로·투수/불투수가 같고,
- * 판매 단위가 같다고 확인되고($unitRef), 견적서 단가($quote)보다 싼 것. 두꺼운 것부터(한 단계 얇은 것 먼저) $max 개.
+ * 판매 단위가 같거나 맞출 수 있고($unitRef·$item — cmp_quote_in_unit), 그 단위의 견적서 단가보다 싼 것. 두꺼운 것부터(한 단계 얇은 것 먼저) $max 개.
  * 대안마다 thin = 두께 차이(mm)·용도 표기·사용 장소별 판정·안내 줄.
  */
-function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, callable $priceOf, int $max = 3): array
+function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, callable $priceOf, int $max = 3, ?array $item = null): array
 {
     if ($quote === null || $unitRef === '' || !cmp_is_paving($want)) { return []; }
     $wt = cmp_block_thickness($want);
@@ -480,14 +576,16 @@ function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, 
     if (!$plan) { return []; }
     $out = [];
     foreach ($cands as $r) {
-        if (!cmp_is_paving($r) || cmp_unit_same($unitRef, $r) !== true) { continue; }
+        if (!cmp_is_paving($r)) { continue; }
+        $qu = $item !== null ? cmp_quote_in_unit($item, $quote, $unitRef, $r) : (cmp_unit_same($unitRef, $r) === true ? ['quote' => $quote, 'conv' => null] : null);
+        if ($qu === null) { continue; }
         if (isset($want['category_id'], $r['category_id']) && (int) $want['category_id'] !== (int) $r['category_id']) { continue; }
         $t = cmp_block_thickness($r);
         if ($t === null || $t >= $wt || cmp_block_plan($r, $t) !== $plan) { continue; }
         $rp = cmp_block_perm($r);
         if ($perm !== '' && $rp !== '' && $rp !== $perm) { continue; }
         $p = $priceOf($r);
-        if ($p <= 0 || $p >= $quote) { continue; }
+        if ($p <= 0 || $p >= $qu['quote']) { continue; }
         $use = cmp_block_use($r);
         $mm  = $wt - $t;
         $mmText = rtrim(rtrim(number_format($mm, 1, '.', ''), '0'), '.');
@@ -500,9 +598,9 @@ function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, 
             'place' => cmp_block_place($use['use'], $t),
             'notes' => [
                 "견적서 상품보다 두께가 {$mmText}mm 얇습니다.",
-                $use['label'] !== '' ? $use['label'] . ' 상품입니다.' : '사용 장소에 적합한지 확인되지 않은 상품입니다.',
+                $use['label'] !== '' ? $use['label'] . ' 상품입니다.' : '사용 장소에 적합한지 별도 확인이 필요합니다.',
             ],
-        ]]];
+        ]] + ($qu['conv'] ? ['conv' => $qu['conv']] : [])];
     }
     usort($out, static fn($x, $y) => $x['k'] <=> $y['k']);
     return array_column(array_slice($out, 0, $max), 'a');
@@ -510,7 +608,7 @@ function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, 
 
 /**
  * 같은 제품이 있는 줄의 대안 (순수 함수): 견적서 단가($quote)보다 싼 것만, 같은 규격 다른 업체 → 하중 등급 낮음(그레이팅·덮개류만) → 두께가 얇은 블록.
- * 판매 단위($unitRef — 견적서 단위, 못 읽었으면 같은 우리 상품의 단위)가 같은 상품만.
+ * 판매 단위($unitRef — 견적서 단위, 못 읽었으면 같은 우리 상품의 단위)가 다른 상품은 견적서 단가·수량을 그 단위로 맞춰 비교하고(conv), 맞출 수 없으면 뺀다.
  * @param array $cands 후보 상품 행(같은 품명 계열), $priceOf 행 → 우리 단가
  */
 function cmp_alts_matched(array $item, array $mine, array $cands, ?int $quote, callable $priceOf, ?string $unitRef = null): array
@@ -524,29 +622,31 @@ function cmp_alts_matched(array $item, array $mine, array $cands, ?int $quote, c
     $myClass = cmp_load_class($mine);
     foreach ($cands as $r) {
         if ((int) $r['id'] === (int) $mine['id']) { continue; }
-        if (cmp_unit_same($unitRef, $r) === false) { continue; }
+        $qu = cmp_quote_in_unit($item, $quote, $unitRef, $r);
+        if ($qu === null) { continue; }   // 단위가 다르고 맞출 수 없는 상품
+        $conv = $qu['conv'] ? ['conv' => $qu['conv']] : [];
         $p = $priceOf($r);
-        if ($p <= 0 || $p >= $quote) { continue; }
+        if ($p <= 0 || $p >= $qu['quote']) { continue; }
         $nums = cmp_spec_nums($r);
         $cls  = cmp_load_class($r);
         if ($nums === $myNums && $cls === $myClass && quick_match_name_key((string) $r['name']) === quick_match_name_key((string) $mine['name'])
             && cmp_cover_use((string) ($r['spec'] ?? '')) === cmp_cover_use((string) ($mine['spec'] ?? '')) && !cmp_tag_conflict($mine, $r)) {
-            $same[] = cmp_alt($r, 'same', $p, null, true);
+            $same[] = cmp_alt($r, 'same', $p, null, true) + $conv;
             continue;
         }
         if ($myClass !== '' && $cls !== '' && AI_LOAD_RANK[$cls] < AI_LOAD_RANK[$myClass] && cmp_same_family($mine, $r, $myNums, $nums)) {
-            $lower[] = cmp_alt($r, 'grade', $p, CMP_TIP[$cls] ?? null, false) + ['rank' => AI_LOAD_RANK[$cls]];
+            $lower[] = cmp_alt($r, 'grade', $p, CMP_TIP[$cls] ?? null, false) + $conv + ['rank' => AI_LOAD_RANK[$cls]];
         }
     }
     usort($same, static fn($a, $b) => $a['price'] <=> $b['price']);
     usort($lower, static fn($a, $b) => [-$a['rank'], $a['price']] <=> [-$b['rank'], $b['price']]);   // 한 단계 낮은 등급 먼저
     return array_merge($same, array_map(static function (array $a): array { unset($a['rank']); return $a; }, $lower),
-        cmp_alts_thin($mine, $cands, $quote, $unitRef, $priceOf));
+        cmp_alts_thin($mine, $cands, $quote, $unitRef, $priceOf, 3, $item));
 }
 
 /**
  * 같은 제품이 없는 줄의 대안 (순수 함수, 12-09 결정): 싼 것으로 거르지 않는다 — 가장 가까운 규격(같은 등급, 2개까지) → 하중 등급 높음 → 낮음(그레이팅·덮개류만).
- * 12-10: 판매 단위가 견적서와 다른 상품은 뺀다(견적서 단위를 못 읽었으면 가격 차이를 보여 주지 않는다 — cmp=false).
+ * 12-10: 판매 단위가 견적서와 다른 상품은 견적서 단가·수량을 그 단위로 맞춰 비교하고(conv), 맞출 수 없으면 뺀다(견적서 단위를 못 읽었으면 가격 차이를 보여 주지 않는다 — cmp=false).
  * 포장 블록은 견적서보다 얇은 것을 '가장 가까운 규격'으로 보여 주지 않고, 조건(cmp_alts_thin)에 맞는 것만 '두께가 얇은 상품'으로 따로 보여 준다.
  */
 function cmp_alts_missing(array $item, array $cands, callable $priceOf, ?int $quote = null): array
@@ -562,7 +662,9 @@ function cmp_alts_missing(array $item, array $cands, callable $priceOf, ?int $qu
     foreach ($cands as $r) {
         if (quick_match_name_score($item['name'], (string) $r['name']) < 1 && cmp_base_key($item['name']) !== cmp_base_key((string) $r['name'])) { continue; }
         $family[] = $r;
-        if (cmp_unit_same($unitRef, $r) === false) { continue; }
+        $qu = cmp_quote_in_unit($item, $quote, $unitRef, $r);
+        if ($qu === null) { continue; }   // 단위가 다르고 맞출 수 없는 상품
+        $conv = $qu['conv'] ? ['conv' => $qu['conv']] : [];
         $p = $priceOf($r);
         if ($p <= 0) { continue; }
         $nums = cmp_spec_nums($r);
@@ -574,10 +676,10 @@ function cmp_alts_missing(array $item, array $cands, callable $priceOf, ?int $qu
         }
         $cls = cmp_load_class($r);
         if ($wantClass === '' || $cls === '' || $cls === $wantClass) {
-            $near[] = ['d' => $dist, 'a' => cmp_alt($r, 'near', $p, null, false)];
+            $near[] = ['d' => $dist, 'a' => cmp_alt($r, 'near', $p, null, false) + $conv];
         } elseif (cmp_same_family($wantRow, $r, $want, $nums)) {
-            if (AI_LOAD_RANK[$cls] > AI_LOAD_RANK[$wantClass]) { $up[] = ['d' => [AI_LOAD_RANK[$cls], $dist], 'a' => cmp_alt($r, 'up', $p, null, false)]; }
-            else { $low[] = ['d' => [-AI_LOAD_RANK[$cls], $dist], 'a' => cmp_alt($r, 'grade', $p, CMP_TIP[$cls] ?? null, false)]; }
+            if (AI_LOAD_RANK[$cls] > AI_LOAD_RANK[$wantClass]) { $up[] = ['d' => [AI_LOAD_RANK[$cls], $dist], 'a' => cmp_alt($r, 'up', $p, null, false) + $conv]; }
+            else { $low[] = ['d' => [-AI_LOAD_RANK[$cls], $dist], 'a' => cmp_alt($r, 'grade', $p, CMP_TIP[$cls] ?? null, false) + $conv]; }
         }
     }
     $sort = static function (array $l, int $max): array {
@@ -586,7 +688,7 @@ function cmp_alts_missing(array $item, array $cands, callable $priceOf, ?int $qu
     };
     $alts = array_merge($sort($near, 2), $sort($up, 1), $sort($low, 1));
     if ($unitRef === '') { $alts = array_map(static fn(array $a): array => $a + ['cmp' => false], $alts); }
-    return array_merge($alts, cmp_alts_thin($wantRow, $family, $quote, $unitRef, $priceOf, 2));
+    return array_merge($alts, cmp_alts_thin($wantRow, $family, $quote, $unitRef, $priceOf, 2, $item));
 }
 
 /**
@@ -594,7 +696,8 @@ function cmp_alts_missing(array $item, array $cands, callable $priceOf, ?int $qu
  * @param callable(string,string):?array $find   품명·규격 → 같은 상품 행
  * @param callable(string,string):array   $cands  품명·규격 → 같은 품명 계열 후보 행들
  * @param callable(array):int             $priceOf 상품 행 → 우리 단가(회원 등급별)
- * 판매 단위(12-10): 견적서 단위와 다른 상품이 잡히면 같은 품명·규격의 단위가 같은 상품으로 바꾸고, 없으면 그 줄은 가격을 비교하지 않는다(unit_diff — 합계에서도 뺌).
+ * 판매 단위(12-10): 견적서 단위와 다른 상품이 잡히면 같은 품명·규격의 단위가 같은 상품으로 바꾸고, 없으면 견적서 단가·수량을 우리 판매 단위로 맞춰 비교한다
+ * (낱개 ↔ m²·m — cmp_quote_in_unit, 줄의 qty·unit·theirs 가 맞춘 값이고 quote_orig 에 견적서 원래 값). 맞출 수 없을 때만 가격을 비교하지 않는다(unit_diff — 합계에서도 뺌).
  */
 function cmp_build(array $parsed, string $vatMode, string $tier, callable $find, callable $cands, callable $priceOf): array
 {
@@ -604,6 +707,7 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
     $our = 0;
     $noPrice = 0;
     $unitDiff = 0;
+    $unitConv = 0;
     foreach ($parsed['items'] as $it) {
         $q = cmp_ex_vat($it['price'], $vatMode);
         $qty = $it['qty'];
@@ -624,16 +728,24 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
         }
         $ours = $priceOf($row);
         $diffUnit = cmp_unit_same($unitRef, $row) === false;
+        // 단위가 다른 상품뿐이면 견적서 단가·수량을 우리 판매 단위로 맞춘다(12-10 마스터님 — 부가세처럼). 맞출 수 없을 때만 비교에서 뺀다
+        $qu = $diffUnit ? cmp_quote_in_unit($it, $q, $unitRef, $row, true) : null;
+        if ($qu && $qu['conv']) {
+            $base = ['qty' => $qu['conv']['qty'], 'unit' => $qu['conv']['unit'], 'theirs' => $qu['quote'],
+                'quote_orig' => ['unit' => unit_display_label($base['unit']), 'qty' => $qty, 'theirs' => $q]] + $base;   // quote_orig = 견적서에 적힌 원래 단위·수량·단가
+            $diffUnit = false;
+            $unitConv++;
+        }
         $rows[] = $base + ($diffUnit ? ['unit_diff' => true, 'our_unit' => unit_display_label(cmp_row_unit($row))] : [])
             + ['product_id' => (int) $row['id'], 'ours' => $ours,
             'score' => quick_match_name_score($it['name'], (string) $row['name']),   // 3 = 이름 같음, 그 밖 = 비슷한 이름으로 찾음(점검 화면)
             'our_name' => (string) $row['name'], 'our_spec' => quick_match_spec_text((string) ($row['spec'] ?? '')),
-            'alts' => cmp_alts_matched($it, $row, $list, $q, $priceOf)];
+            'alts' => cmp_alts_matched($it, $row, $list, $q, $priceOf)];   // 대안은 견적서 원래 단위에서 상품마다 따로 맞춤(conv)
         if ($diffUnit) { $unitDiff++; continue; }
         if ($q === null || $ours <= 0) { $noPrice++; continue; }
-        $n = $qty ?? 1.0;
-        $their += (int) round($q * $n);
-        $our   += (int) round($ours * $n);
+        // 견적서 금액은 적힌 단가 × 적힌 수량 그대로, 우리 금액은 우리 단가 × 맞춘 수량
+        $their += (int) round($q * ($qty ?? 1.0));
+        $our   += (int) round($ours * ($base['qty'] ?? ($qu['f'] ?? 1.0)));
     }
     $gap = $our - $their;
     return [
@@ -645,6 +757,7 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
         'totals' => ['their' => $their, 'our' => $our, 'gap' => $gap, 'pct' => $their > 0 ? round(abs($gap) / $their * 100, 1) : 0.0],
         'no_price' => $noPrice,
         'unit_diff' => $unitDiff,
+        'unit_conv' => $unitConv,
         'more'   => (bool) ($parsed['more'] ?? false),
     ];
 }
@@ -657,7 +770,8 @@ function cmp_summary(array $r, string $vatBasis): string
         . ($r['tier'] === 'corporate' ? '기업회원가' : '개인회원가') . '로 비교했습니다.';
     if ($r['miss']) { $s .= ' 일치하는 상품이 없는 ' . count($r['miss']) . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['no_price']) { $s .= ' 견적서에 단가가 없는 ' . $r['no_price'] . '개 품목은 토목몰 단가만 표시했고 상품 금액에서 뺐습니다.'; }
-    if ($r['unit_diff'] ?? 0) { $s .= ' 견적서와 판매 단위가 다른 ' . $r['unit_diff'] . '개 품목은 금액 비교에서 제외했습니다.'; }
+    if ($r['unit_conv'] ?? 0) { $s .= ' 견적서와 판매 단위가 다른 ' . $r['unit_conv'] . '개 품목은 토목몰 판매 단위로 바꿔 비교했습니다.'; }
+    if ($r['unit_diff'] ?? 0) { $s .= ' 판매 단위를 맞출 수 없는 ' . $r['unit_diff'] . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['vat'] === 'in') {
         $s .= $vatBasis === 'answer' ? ' 부가세 포함 금액이라고 하셔서 부가세를 뺀 금액으로 바꿔 비교했습니다.'
             : ' 견적서 단가가 부가세 포함 금액으로 확인되어 부가세를 뺀 금액으로 바꿔 비교했습니다.';
