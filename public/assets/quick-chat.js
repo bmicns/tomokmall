@@ -1010,11 +1010,13 @@
       box.appendChild(sec);
     }
     if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });   // 맨 아래 작은 안내 문구는 뺌(마스터님 12-10)
-    box.appendChild(reportRow(ev));
+    if (CMP_REPORT_ON) box.appendChild(reportRow(ev));
     return box;
   }
 
   // ── 비교견적 오류 신고(마스터님 12-10 — 시안 1안): 결과 맨 아래 [오류 신고하기] → 아래 시트(품목 여러 개·다른 점·기타 글) → /api/chat/compare-report.php
+  // 화면에서 숨김(마스터님 12-10 17시 — 기능 코드·접수 API·관리자 화면은 그대로 둠). 다시 보이게 하려면 true
+  const CMP_REPORT_ON = false;
   const SVG_SIREN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.5 5.5l1.4 1.4M19.5 5.5l-1.4 1.4M2 12h2M20 12h2"/><path d="M10 13a2 2 0 0 1 2-2"/></svg>';
   const RP_REASONS = [['read', '품목명·규격을 잘못 읽었어요'], ['num', '수량·단가를 잘못 읽었어요'], ['match', '다른 제품이 찾아졌어요'], ['etc', '기타']];
   const RP_MEMO_MAX = 200;
