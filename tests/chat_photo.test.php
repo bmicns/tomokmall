@@ -75,6 +75,9 @@ if (!function_exists('imagecreatetruecolor')) {
     $box = [300.0, 400.0, 1300.0, 900.0];
     $after = $kst('2026-12-10 09:00:00');
     ok('시행일 전에는 저장 안 함', chat_photo_save($png, $box, $sid, $kst('2026-12-09 09:00:00')) === null);
+    ok('저장 못 한 까닭: 시행일 전', chat_photo_why() === '시행일 전');
+    ok('저장 못 한 까닭: 표 없음', chat_photo_save($png, null, $sid, $after) === null && chat_photo_why() === '표를 찾지 못함');
+    ok('저장 못 한 까닭: 깨진 사진', chat_photo_save('xx', $box, $sid, $after) === null && str_starts_with(chat_photo_why(), '사진을 열지 못함'));
     ok('표 없으면 저장 안 함', chat_photo_save($png, null, $sid, $after) === null);
     $key = chat_photo_save($png, $box, $sid, $after);
     ok('저장 → 이 상담 키의 사진 키', is_string($key) && chat_photo_key_ok($key, $sid), $key);
