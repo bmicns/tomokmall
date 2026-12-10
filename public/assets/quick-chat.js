@@ -618,8 +618,11 @@
     else if (act === 'del') {
       const it = (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
       clearTimeout(qtyTimers[pid]);
+      // 화면에서 바로 빼고(금액·운반비는 서버 응답으로 바뀜), 실패하면 응답의 목록으로 되돌림 — 마스터님 12-10 '삭제가 느림'
+      quote.items = (quote.items || []).filter(x => (parseInt(x.product_id, 10) || 0) !== pid);
+      listSeq++; syncBadge(); renderList(); tabList.focus();
       listChange({ action: 'remove', product_id: pid }, '빼지 못했어요. 다시 시도해 주세요.')
-        .then(d => { if (d && d.ok) { toast((it ? it.name : '제품') + ' 뺐어요'); tabList.focus(); } });
+        .then(d => { if (d && d.ok) toast((it ? it.name : '제품') + ' 뺐어요'); });
     } else if (act === 'frtip') {
       const tip = b.parentNode.querySelector('.qc-tip');
       const on = !tip.classList.contains('is-on');
@@ -645,6 +648,7 @@
         state.msgs.push({ role: 'ai', text: '수량이 정해지지 않아 견적서로 옮기지 않은 품목: ' + d.skipped.join(', '), error: true });
         save();
       }
+      state.open = false; save();   // 견적 요청 화면으로 넘어가면 상담 창은 닫음(마스터님 12-10)
       location.href = safeUrl(d.url) || '/estimate.php';
       return;
     }
