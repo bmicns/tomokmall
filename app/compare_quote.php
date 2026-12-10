@@ -129,11 +129,14 @@ function cmp_llm_items(array $ocr, ?array &$fail = null): ?string
     $fail   = null;
     if ($apiKey === '') { $fail = ['no_key', 'config openai.api_key 비어 있음', []]; return null; }
     $src = "[OCR 글]\n" . mb_substr($ocr['text'], 0, 6000) . ($ocr['tables'] ? "\n\n[표]\n" . mb_substr(implode("\n\n", $ocr['tables']), 0, 6000) : '');
-    $body = json_encode([
-        'model'           => 'gpt-4o-mini',
+    $model = (string) ($config['openai']['compare_model'] ?? 'gpt-4o-mini');
+    $effort = (string) (getenv('OPENAI_COMPARE_EFFORT') ?: 'none');
+    $extra  = rag_model_params($model, $effort);
+    if (($extra['reasoning_effort'] ?? 'none') === 'none') { $extra['temperature'] = 0; }   // 추론을 켠 추론 모델은 temperature 기본값(1)만 받는다
+    $body = json_encode($extra + [
+        'model'           => $model,
         'response_format' => ['type' => 'json_object'],
-        'temperature'     => 0,
-        'max_tokens'      => 1500,
+        rag_max_tokens_key($model) => 1500,
         'messages'        => [['role' => 'system', 'content' => CMP_PROMPT], ['role' => 'user', 'content' => $src]],
     ], JSON_UNESCAPED_UNICODE);
     $info = [];

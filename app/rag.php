@@ -997,6 +997,18 @@ function rag_log_chat(
  * OpenAI API POST — 단순 curl (기본 45초 타임아웃)
  * 반환: 응답 JSON 문자열, 실패 시 false. $info 에 관리자 기록용 상세(errno·HTTP 코드·걸린 시간)를 채운다.
  */
+/** 모델별 추가 설정 — gpt-5·gpt-6 계열(추론 모델)은 Chat Completions 도구 호출이 reasoning_effort 'none' 일 때만 된다(OpenAI 문서) */
+function rag_model_params(string $model, string $effort = 'none'): array
+{
+    return preg_match('/^gpt-(5|6)/', $model) ? ['reasoning_effort' => $effort] : [];
+}
+
+/** 답 길이 한도 칸 이름 — 추론 모델은 max_tokens 를 받지 않고 max_completion_tokens 만 받는다 */
+function rag_max_tokens_key(string $model): string
+{
+    return preg_match('/^gpt-(5|6)/', $model) ? 'max_completion_tokens' : 'max_tokens';
+}
+
 function rag_curl_post(string $url, string $body, array $headers, ?array &$info = null, int $timeout = 45): string|false
 {
     // 운영 서버 DNS 가 느리거나 멈출 때가 있어(ai-fail.log 12-01~04 'Resolving timed out after 10000 milliseconds' 4건) — 2026-12-09:
@@ -3099,7 +3111,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     }
 
     for ($iter = 0; $iter < $maxIter; $iter++) {
-        $body = json_encode([
+        $body = json_encode(rag_model_params($model) + [
             'model'       => $model,
             'stream'      => false,
             'tools'       => ai_tool_definitions(),
@@ -3269,7 +3281,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     if (!$answered) {
         $left = (int) floor(RAG_TIME_BUDGET - (microtime(true) - $started));
         $curlInfo = [];
-        $raw = $left < 8 ? false : rag_curl_post($chatUrl, json_encode(['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages]),
+        $raw = $left < 8 ? false : rag_curl_post($chatUrl, json_encode(rag_model_params($model) + ['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages]),
             ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $curlInfo, min(45, max(1, $left)));
         $final = $raw === false ? null : json_decode($raw, true);
         $content = (string) ($final['choices'][0]['message']['content'] ?? '');
