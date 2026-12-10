@@ -102,7 +102,7 @@ ok('단가가 하나도 없으면 묻지 않음(none)', cmp_vat_decide($P($it([n
 ok('부가세 포함 → 별도: ÷1.1 반올림', cmp_ex_vat(11000, 'in') === 10000 && cmp_ex_vat(1595, 'in') === 1450 && cmp_ex_vat(9500, 'ex') === 9500 && cmp_ex_vat(null, 'in') === null);
 
 echo "[대안 — 같은 제품이 있는 줄(견적서 단가보다 싼 것만, 낮은 등급은 그레이팅만)]\n";
-$row = static fn(int $id, string $name, string $spec, int $price, string $vendor = '케이토목') => ['id' => $id, 'name' => $name, 'spec' => $spec, 'price' => $price, 'vendor_names' => $vendor];
+$row = static fn(int $id, string $name, string $spec, int $price, string $vendor = '케이토목', string $unit = '개') => ['id' => $id, 'name' => $name, 'spec' => $spec, 'price' => $price, 'vendor_names' => $vendor, 'unit' => $unit];
 $priceOf = static fn(array $r) => (int) $r['price'];
 $mine = $row(1, '안전중하중그레이팅 맨홀(집수정)용', '500*500*50', 70000);
 $cands = [
@@ -139,7 +139,85 @@ ok('덮개류(주철뚜껑 차도용): 같은 규격 다른 업체 → 보도용
     array_column($coverAlts, 'product_id') === [41, 44, 42] && array_column($coverAlts, 'kind') === ['same', 'grade', 'grade'], $coverAlts);
 ok('보도용 대안 문구 = 보행자용', ($coverAlts[1]['tip'] ?? '') === CMP_TIP['pedestrian']);
 $blk = $row(50, '사각보도블록', '300*300*60', 1500);
-ok('블록 등 다른 품목은 낮은 등급 대안 없음', cmp_alts_matched(['name' => '사각보도블록', 'spec' => '300*300*80'] + $item, $row(51, '사각보도블록', '300*300*80', 2000), [$blk], 2500, $priceOf) === []);
+$blkAlts = cmp_alts_matched(['name' => '사각보도블록', 'spec' => '300*300*80'] + $item, $row(51, '사각보도블록', '300*300*80', 2000), [$blk], 2500, $priceOf);
+ok("블록은 '하중 등급 낮음'이 아니라 '두께가 얇은 상품'으로(12-10)", array_column($blkAlts, 'kind') === ['thin'] && !in_array('grade', array_column($blkAlts, 'kind'), true), $blkAlts);
+
+echo "[판매 단위(12-10) — 세는 방법이 같은 단위끼리만 비교]\n";
+ok('단위 묶음: m2·m²·㎡·m 2 = 면적, 개·EA·장·본·조 = 낱개, M = 길이, 빈 글자 = 모름',
+    cmp_unit_class('m 2') === 'm2' && cmp_unit_class('M²') === 'm2' && cmp_unit_class('㎡') === 'm2' && cmp_unit_class('헤베') === 'm2'
+    && cmp_unit_class('EA') === 'ea' && cmp_unit_class('장') === 'ea' && cmp_unit_class('본') === 'ea' && cmp_unit_class('조') === 'ea'
+    && cmp_unit_class('M') === 'm' && cmp_unit_class('롤') === 'roll' && cmp_unit_class('') === '' && cmp_unit_class('박스') === '박스');
+ok('상품 단위: 단위 칸, 없으면 규격 글의 단위', cmp_row_unit(['unit' => 'm²', 'spec' => '']) === 'm²' && cmp_row_unit(['unit' => null, 'spec' => '규격: 230*114*60T | 중량: 3kg | 단위: m 2']) === 'm 2');
+ok('같은지: 같음 true · 다름 false · 상품 단위 모름 false · 견적서 단위 모름 null',
+    cmp_unit_same('m2', ['unit' => '㎡']) === true && cmp_unit_same('m2', ['unit' => '개']) === false && cmp_unit_same('m2', ['spec' => '230*114*60T']) === false && cmp_unit_same('', ['unit' => '개']) === null);
+$sameU = cmp_alts_matched($item, $mine, [$mine, $row(2, '안전중하중그레이팅 맨홀(집수정)용', '500*500*50', 61000, '동아산업', 'm2'), $row(8, '안전중하중그레이팅 맨홀(집수정)용', '500*500*50', 60000, '업체C', 'EA')], 62000, $priceOf);
+ok('같은 규격 다른 업체: 단위가 다른 상품(m²)은 빼고 같은 묶음(EA)은 남김', array_column($sameU, 'product_id') === [8], $sameU);
+$noUnit = cmp_alts_matched(['unit' => ''] + $item, $mine, [$mine, $row(2, '안전중하중그레이팅 맨홀(집수정)용', '500*500*50', 61000, '동아산업', 'm2'), $row(8, '안전중하중그레이팅 맨홀(집수정)용', '500*500*50', 60000, '업체C')], 62000, $priceOf);
+ok('견적서 단위를 못 읽었으면 같은 우리 상품의 단위(개)가 기준', array_column($noUnit, 'product_id') === [8], $noUnit);
+
+echo "[보도블록 — 두께가 얇은 상품(12-10 결정)]\n";
+$bk = static fn(int $id, string $name, string $spec, int $price, string $opt = '', string $unit = 'm2', string $vendor = '케이토목', ?string $cat = '인터로킹U형블럭')
+    => ['id' => $id, 'name' => $name, 'spec' => "규격: {$spec} | 단위: {$unit}", 'spec_option' => $opt, 'price' => $price, 'vendor_names' => $vendor, 'unit' => $unit, 'category_name' => $cat, 'category_id' => 7];
+ok('포장 블록만: 인터로킹·인조화강·점토·잔디·보도블록(분류 이름으로도), 점자·경계·보강토·그레이팅은 아님',
+    cmp_is_paving(['name' => '인터로킹U형블럭']) && cmp_is_paving(['name' => 'U-블록', 'category_name' => '인터로킹U형블럭']) && cmp_is_paving(['name' => '점토블록 유니핑크'])
+    && !cmp_is_paving(['name' => '장애인사각블럭(점자블럭)']) && !cmp_is_paving(['name' => '녹지경계블록']) && !cmp_is_paving(['name' => '보강토블록(민무늬)']) && !cmp_is_paving(['name' => '그레이팅 수로용']));
+ok('두께: 두께 칸 → 60T 표기 → 숫자 3개의 세 번째, 모르면 null',
+    cmp_block_thickness(['dim_t' => '76.0', 'spec' => '230*114*60T']) === 76.0 && cmp_block_thickness(['spec' => '규격: 멀티*150*80T | 단위: m²']) === 80.0
+    && cmp_block_thickness(['spec' => '248*248*80']) === 80.0 && cmp_block_thickness(['spec' => '1200*900']) === null);
+ok('가로세로: 두께를 뺀 숫자', cmp_block_plan(['spec' => '200*200*80T'], 80.0) === [200.0, 200.0] && cmp_block_plan(['spec' => '멀티*150*80T'], 80.0) === [150.0] && cmp_block_plan(['spec' => '80*80*80T'], 80.0) === [80.0, 80.0]);
+ok('용도 표기: 규격·옵션의 보도용·차도용·(보도)·(차도)·보행로용·소형차로용·중형차로용만(품목 이름의 보도는 아님)',
+    cmp_block_use(['spec' => '1200*900*80_컬러(차도)']) === ['use' => 'car', 'label' => '차도용']
+    && cmp_block_use(['spec' => '1200*900*60_컬러(보도)']) === ['use' => 'pedestrian', 'label' => '보도용']
+    && cmp_block_use(['spec' => '200*200*80T', 'spec_option' => '투수, 차도용']) === ['use' => 'car', 'label' => '차도용']
+    && cmp_block_use(['spec' => '230*114*60T', 'spec_option' => '보행로용·소형차로용']) === ['use' => 'car', 'label' => '보행로용, 소형차로용']
+    && cmp_block_use(['spec' => '230*114*75T', 'spec_option' => '중형차로용'])['use'] === 'car'
+    && cmp_block_use(['spec' => '230*114*50T', 'spec_option' => '보행로용'])['use'] === 'pedestrian'
+    && cmp_block_use(['spec' => '300*300*60', 'spec_option' => '컬러_보도'])['use'] === 'pedestrian'
+    && cmp_block_use(['name' => '사각보도블록', 'spec' => '보도블록 300*300*60T']) === ['use' => '', 'label' => '']
+    && cmp_block_use(['spec' => '200*200*60T', 'description' => '보도·차도·광장·주차장 포장']) === ['use' => '', 'label' => '']);
+ok('사용 장소 판정: 보행자 = 표기 있거나 60mm 이상, 승용차 = 차량 표기만(두께로 정하지 않음), 화물차·중장비 = 확인 안 됨',
+    cmp_block_place('', 80.0) === ['pedestrian' => 'ok', 'car' => 'unknown', 'truck' => 'unknown']
+    && cmp_block_place('car', 60.0) === ['pedestrian' => 'ok', 'car' => 'ok', 'truck' => 'unknown']
+    && cmp_block_place('pedestrian', 50.0) === ['pedestrian' => 'ok', 'car' => 'no', 'truck' => 'no']
+    && cmp_block_place('', 50.0)['pedestrian'] === 'unknown');
+$b80 = $bk(60, '인터로킹U형블럭', '220*110*80T_회색', 9600);
+$bc = [
+    $b80,
+    $bk(61, '인터로킹U형블럭', '220*110*60T_회색', 8500),
+    $bk(62, '인터로킹U형블럭', '220*110*60T_적색', 9100),
+    $bk(63, '인터로킹U형블럭', '220*110*60T_칼라', 9800),                      // 견적서 단가보다 비쌈
+    $bk(64, '인터로킹U형블럭', '199*99*60T_회색', 8000),                        // 가로세로 다름
+    $bk(65, '소형고압블록 U형(인터로킹)', '220*110*60T', 7000, '불투수, 보도용', '개', '상용콘크리트'),   // 단위 다름
+    $bk(66, '소형고압블록 U형(인터로킹)', '220*110*60T', 8900, '불투수, 보도용', 'm²', '상용콘크리트'),
+    $bk(67, '장애인사각블럭(점자블럭)', '220*110*60T', 2000, '', 'm2', '케이토목', '장애인사각블럭(점자블럭)'),
+    $bk(68, '인터로킹U형블럭', '220*110*100T_회색', 9000),                      // 더 두꺼움
+];
+$bItem = ['name' => '인터로킹U형블럭', 'spec' => '220×110×80T', 'qty' => 120.0, 'unit' => 'm2', 'price' => 9700, 'unclear' => false];
+$thin = array_values(array_filter(cmp_alts_matched($bItem, $b80, $bc, 9700, $priceOf), static fn($a) => $a['kind'] === 'thin'));
+ok('같은 가로세로·같은 단위·견적서 단가보다 싼 얇은 블록만(색이 같은 것 먼저, 업체명 붙임)', array_column($thin, 'product_id') === [61, 66, 62] && str_contains($thin[1]['spec'], '상용콘크리트'), $thin);
+ok('안내: 두께 차이 줄 + 용도 표기 줄(없으면 확인되지 않음)', ($thin[0]['thin']['notes'] ?? []) === ['견적서 상품보다 두께가 20mm 얇습니다.', '사용 장소에 적합한지 확인되지 않은 상품입니다.']
+    && ($thin[1]['thin']['notes'][1] ?? '') === '보도용 상품입니다.' && $thin[0]['tip'] === CMP_TIP_THIN && $thin[0]['thin']['mm'] === 20.0, $thin[0] ?? null);
+ok('사용 장소 판정을 함께 보냄(표기 없음 = 승용차 확인 안 됨, 보도용 = 승용차 불가)', $thin[0]['thin']['place']['car'] === 'unknown' && $thin[1]['thin']['place']['car'] === 'no' && $thin[1]['thin']['place']['pedestrian'] === 'ok');
+$r80 = $bk(73, '다칼라블랜딩블록(불투수)', '1200*900*80_컬러(차도)', 13800, '', 'm2', '케이토목', '다칼라블랜딩블록(불투수)');
+$sameTag = cmp_alts_matched(['name' => '다칼라블랜딩블록(불투수)', 'spec' => '1200*900*80 차도'] + $bItem, $r80, [$r80,
+    $bk(74, '다칼라블랜딩블록(불투수)', '1200*900*80_컬러(보도)', 13000, '', 'm2', '업체A', '다칼라블랜딩블록(불투수)'),
+    $bk(75, '다칼라블랜딩블록(불투수)', '1200*900*80_컬러(차도)', 13500, '', 'm2', '업체B', '다칼라블랜딩블록(불투수)')], 14000, $priceOf);
+ok("용도 표기가 다른 상품(차도 ↔ 보도)은 '동일 규격' 대안이 아님", array_column($sameTag, 'product_id') === [75], $sameTag);
+ok('견적서 단가가 없으면 얇은 대안 없음', cmp_alts_thin($b80, $bc, null, 'm2', $priceOf) === []);
+ok('견적서 단위를 모르면(같은 상품도 없으면) 얇은 대안 없음', cmp_alts_thin(['name' => '인터로킹U형블럭', 'spec' => '220*110*80T'], $bc, 9700, '', $priceOf) === []);
+ok('투수 ↔ 불투수는 서로 대안이 아님', cmp_alts_thin($bk(70, '인조화강블록(투수)', '200*200*80T(투수)', 11000), [$bk(71, '인조화강블록(불투수)', '200*200*60T(불투수)', 9900), $bk(72, '인조화강블록(투수)', '200*200*60T(투수)', 9900)], 12000, 'm2', $priceOf)[0]['product_id'] === 72);
+ok('분류가 다른 블록은 대안이 아님', cmp_alts_thin(['category_id' => 9] + $b80, $bc, 9700, 'm2', $priceOf) === []);
+ok('60T 줄에는 더 얇은 블록(50T)이 있을 때만', array_column(cmp_alts_thin($bk(80, '점토블록 유니핑크', '230*114*60T', 31400, '보행로용·소형차로용', 'm²', '상용콘크리트', '점토블럭'),
+    [$bk(81, '점토블록 유니핑크', '230*114*50T', 25700, '보행로용', 'm²', '상용콘크리트', '점토블럭'), $bk(82, '점토블럭', '230*114*60T_레드', 720, '', '개', '케이토목', '점토블럭')], 32000, 'm2', $priceOf), 'product_id') === [81]);
+// 일치 상품이 없는 줄(100T — 우리 상품에 없음): 얇은 블록은 '가장 가까운 규격'이 아니라 '두께가 얇은 상품'으로만
+$m100 = ['name' => '인터로킹U형블럭', 'spec' => '220×110×100T', 'qty' => 50.0, 'unit' => 'm2', 'price' => 12000, 'unclear' => false];
+$ma100 = cmp_alts_missing($m100, array_slice($bc, 0, 7), $priceOf, 12000);
+ok("일치 없는 100T 줄: 얇은 블록이 '가장 가까운 규격'으로 나오지 않음", !array_filter($ma100, static fn($a) => $a['kind'] === 'near' && in_array($a['product_id'], [60, 61, 62, 63, 66], true)), $ma100);
+ok('일치 없는 100T 줄: 두꺼운 것부터 2개(80T → 60T), 안내 줄 포함', array_column(array_values(array_filter($ma100, static fn($a) => $a['kind'] === 'thin')), 'product_id') === [60, 61]
+    && array_values(array_filter($ma100, static fn($a) => $a['kind'] === 'thin'))[1]['thin']['notes'][0] === '견적서 상품보다 두께가 40mm 얇습니다.', $ma100);
+ok('일치 없는 줄: 견적서 단가를 모르면 얇은 대안 없음', !array_filter(cmp_alts_missing($m100, $bc, $priceOf), static fn($a) => $a['kind'] === 'thin'));
+ok('일치 없는 줄: 더 두꺼운 블록은 지금처럼 가장 가까운 규격', in_array(68, array_column(array_filter(cmp_alts_missing(['spec' => '220×110×90T'] + $m100, $bc, $priceOf, 12000), static fn($a) => $a['kind'] === 'near'), 'product_id'), true));
+ok('일치 없는 줄: 단위가 다른 상품은 대안에서 뺌', !in_array(65, array_column($ma100, 'product_id'), true));
 
 echo "[대안 — 같은 제품이 없는 줄(싼 것으로 거르지 않음)]\n";
 $missItem = ['name' => '중하중그레이팅 수로용', 'spec' => '300×1000×40', 'qty' => 10.0, 'unit' => '개', 'price' => 45000, 'unclear' => false];
@@ -156,6 +234,8 @@ ok('가장 가까운 규격 2개(같은 등급) → 높은 등급 → 낮은 등
 ok('종류: near·near·up·grade, 낮은 등급만 문구', array_column($ma, 'kind') === ['near', 'near', 'up', 'grade'] && $ma[3]['tip'] === CMP_TIP['pedestrian'] && $ma[2]['tip'] === '');
 ok('비싼 것도 보여 줌(47,000·52,000·80,000 > 45,000)', in_array(80000, array_column($ma, 'price'), true));
 ok('규격 숫자가 없으면 대안 없음', cmp_alts_missing(['spec' => ''] + $missItem, $mc, $priceOf) === []);
+$noU = cmp_alts_missing(['unit' => ''] + $missItem, $mc, $priceOf, 45000);
+ok('일치 없는 줄: 견적서 단위를 못 읽었으면 대안은 보여 주되 가격 차이는 비교하지 않음(cmp=false)', $noU && !array_filter($noU, static fn($a) => ($a['cmp'] ?? true) !== false), $noU);
 
 echo "[비교 결과·안내 글]\n";
 $parsed = ['items' => [
@@ -179,6 +259,15 @@ ok('안내 글: 읽은 수·찾은 수·회원가·제외·단가 없음·부가
 ok('안내 글: 고객이 답한 부가세', str_contains(cmp_summary($b, 'answer'), '부가세 포함 금액이라고 하셔서')
     && str_contains(cmp_summary(['vat' => 'ex'] + $b, 'answer'), '부가세 별도 금액으로 비교했습니다.') && str_contains(cmp_summary(['tier' => 'corporate'] + $b, ''), '기업회원가'));
 ok("안내 글에 ' · ' 묶음 없음", !str_contains($sum, ' · '));
+// 판매 단위: 견적서 m² ↔ 우리 상품 '개' → 같은 규격의 m² 상품으로 바꿈, 없으면 금액 비교에서 뺌
+$clayEa = $row(90, '점토블럭', '230*114*60T_레드', 720, '케이토목', '개');
+$clayM2 = $row(91, '점토블럭', '230*114*60T', 31400, '상용콘크리트', 'm²');
+$pu = ['items' => [['name' => '점토블럭', 'spec' => '230×114×60T', 'qty' => 100.0, 'unit' => 'M2', 'price' => 33000, 'unclear' => false]], 'vat' => '', 'supply' => null, 'tax' => null, 'grand' => null, 'more' => false];
+$bu = cmp_build($pu, 'ex', 'customer', static fn() => $clayEa, static fn() => [$clayEa, $clayM2], $priceOf);
+ok('단위가 다른 상품이 잡히면 같은 규격의 단위가 같은 상품으로', ($bu['rows'][0]['product_id'] ?? 0) === 91 && empty($bu['rows'][0]['unit_diff']) && $bu['totals']['our'] === 3140000 && $bu['unit_diff'] === 0, $bu['rows'][0] ?? null);
+$bu2 = cmp_build($pu, 'ex', 'customer', static fn() => $clayEa, static fn() => [$clayEa], $priceOf);
+ok('단위가 같은 상품이 없으면 그 줄은 금액 비교에서 뺌(합계 0, 우리 단위 표시)', !empty($bu2['rows'][0]['unit_diff']) && $bu2['rows'][0]['our_unit'] === '개' && $bu2['totals']['their'] === 0 && $bu2['unit_diff'] === 1 && $bu2['rows'][0]['alts'] === [], $bu2['rows'][0] ?? null);
+ok('안내 글: 판매 단위가 다른 품목', str_contains(cmp_summary($bu2, ''), '견적서와 판매 단위가 다른 1개 품목은 금액 비교에서 제외했습니다.') && !str_contains(cmp_summary($bu, ''), '판매 단위'));
 $ut = cmp_user_text(['items' => [['name' => '경계석 010-1111-2222', 'spec' => '180×200', 'qty' => 3.0, 'unit' => '개', 'price' => 1, 'unclear' => false]]] + $parsed);
 ok('대화에 남길 글: 앞머리 + 품목 줄', str_starts_with($ut, CMP_PREFIX) && str_contains($ut, '1) 경계석'));
 
