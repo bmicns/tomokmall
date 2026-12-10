@@ -845,7 +845,8 @@
   const SVG_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const SVG_NEXT = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const SVG_TIP = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg>';
-  const qtyText = (q, u) => q == null ? '-' : (Math.round(q * 100) / 100).toLocaleString('ko-KR') + (u || '');
+  const unitX = u => String(u || '').trim().replace(/^(?:[mM]\^?2|㎡)$/, 'm²').replace(/^(?:[mM]\^?3|㎥)$/, 'm³');   // 예전 결과의 m2 도 m²(12-10, 서버 cmp_unit_text 와 같음)
+  const qtyText = (q, u) => q == null ? '-' : (Math.round(q * 100) / 100).toLocaleString('ko-KR') + unitX(u);
   const priceOr = n => n == null ? '-' : won(n);
   const specX = t => String(t || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');   // 300*1000 → 300×1000(화면만)
   const fgOf = d => d != null && d < 0 ? CMP_LO : CMP_HI;
@@ -938,7 +939,96 @@
       box.appendChild(sec);
     }
     if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });   // 맨 아래 작은 안내 문구는 뺌(마스터님 12-10)
+    box.appendChild(reportRow(ev));
     return box;
+  }
+
+  // ── 비교견적 오류 신고(마스터님 12-10 — 시안 1안): 결과 맨 아래 [오류 신고하기] → 아래 시트(품목 여러 개·다른 점·기타 글) → /api/chat/compare-report.php
+  const SVG_SIREN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.5 5.5l1.4 1.4M19.5 5.5l-1.4 1.4M2 12h2M20 12h2"/><path d="M10 13a2 2 0 0 1 2-2"/></svg>';
+  const RP_REASONS = [['read', '품목명·규격을 잘못 읽었어요'], ['num', '수량·단가를 잘못 읽었어요'], ['match', '다른 제품이 찾아졌어요'], ['etc', '기타']];
+  const RP_MEMO_MAX = 200;
+  function reportRow(ev) {
+    const row = document.createElement('div');
+    row.className = 'cq-rp-row';
+    row.innerHTML = `<span>비교 결과가 견적서와 다른가요?</span><button type="button" class="cq-rp-link"><span>오류 신고하기</span>${SVG_SIREN}</button>`;
+    row.querySelector('.cq-rp-link').addEventListener('click', e => reportSheet(ev, row, e.currentTarget));
+    return row;
+  }
+  function reportSheet(ev, row, opener) {
+    // 고를 품목: 표와 같은 순서·이름(같은 제품 줄은 찾은 상품 이름), 서버에는 어느 줄인지(kind·i)와 견적서 품명만 보냄
+    const items = (ev.rows || []).map((r, i) => ({ kind: 'row', i, name: r.name, label: r.our_name || r.name, spec: r.our_spec || r.spec }))
+      .concat((ev.miss || []).map((m, i) => ({ kind: 'miss', i, name: m.name, label: m.name, spec: m.spec })));
+    const sel = new Set();
+    let reason = '';
+    const inner = document.createElement('div');
+    inner.className = 'cq-rp';
+    inner.appendChild(xBtn());
+    inner.insertAdjacentHTML('beforeend', '<h2 class="cq-rp-title" id="cq-rp-title">오류 신고</h2>'
+      + '<div class="cq-rp-q"><span class="cq-rp-qt" id="cq-rp-q1">어느 품목이 다른가요?</span><span class="cq-rp-qs">*복수 선택 가능</span></div>'
+      + '<div class="cq-rp-list" role="group" aria-labelledby="cq-rp-q1"></div>'
+      + '<div class="cq-rp-qt cq-rp-q2" id="cq-rp-q2">어떤 점이 다른가요?</div>'
+      + '<div class="cq-rp-rs" role="radiogroup" aria-labelledby="cq-rp-q2"></div>'
+      + `<textarea class="cq-rp-ta" maxlength="${RP_MEMO_MAX}" aria-label="기타 내용" placeholder="다른 점을 입력해 주세요. (${RP_MEMO_MAX}자 이내)" hidden></textarea>`
+      + '<p class="cq-rp-err" role="alert" hidden></p>'
+      + '<p class="cq-rp-note">고객님의 소중한 의견은 서비스 개선에 큰 힘이 됩니다.</p>'
+      + '<div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="no">취소</button><button type="button" class="qc-btn qc-pri" data-a="ok" disabled>신고하기</button></div>');
+    const list = inner.querySelector('.cq-rp-list'), rs = inner.querySelector('.cq-rp-rs');
+    const ta = inner.querySelector('.cq-rp-ta'), err = inner.querySelector('.cq-rp-err'), ok = inner.querySelector('[data-a="ok"]');
+    const sync = () => { ok.disabled = !sel.size || !reason || (reason === 'etc' && !ta.value.trim()); };
+    items.forEach((o, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cq-rp-ck'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', 'false');
+      b.innerHTML = `<span class="cq-rp-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`
+        + `<span class="cq-rp-it"><span class="cq-rp-nm">${esc(o.label)}</span><span class="cq-rp-sp">${esc(specX(o.spec))}</span></span>`;
+      b.addEventListener('click', () => {
+        const on = !sel.has(k);
+        if (on) sel.add(k); else sel.delete(k);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        sync();
+      });
+      list.appendChild(b);
+    });
+    RP_REASONS.forEach(([code, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cq-rp-r'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+      b.innerHTML = `<span class="cq-rp-dot" aria-hidden="true"></span><span>${esc(label)}</span>`;
+      b.addEventListener('click', () => {
+        reason = code;
+        rs.querySelectorAll('.cq-rp-r').forEach(x => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+        ta.hidden = code !== 'etc';
+        if (code === 'etc') ta.focus();
+        sync();
+      });
+      rs.appendChild(b);
+    });
+    ta.addEventListener('input', sync);
+    inner.querySelector('[data-a="no"]').addEventListener('click', () => closeCmpModal());
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      err.hidden = true;
+      let d = null;
+      try {
+        const r = await fetch('/api/chat/compare-report.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid: state.sid, reason, memo: reason === 'etc' ? ta.value.trim().slice(0, RP_MEMO_MAX) : '',
+            items: [...sel].sort((a, b) => a - b).map(k => ({ kind: items[k].kind, i: items[k].i, name: items[k].name })) }) });
+        d = await r.json();
+      } catch (e) { d = null; }
+      if (!d || !d.ok) {
+        err.textContent = (d && d.error) || '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+        err.hidden = false;
+        sync();
+        return;
+      }
+      closeCmpModal(false);
+      const done = document.createElement('div');
+      done.className = 'cq-rp-done';
+      done.setAttribute('role', 'status');
+      done.textContent = '오류 신고가 접수되었습니다. 담당자가 확인한 뒤 바로잡겠습니다.';
+      row.replaceWith(done);
+    });
+    const dlg = openCmpModal(inner, opener, 'dialog');
+    dlg.parentNode.classList.add('is-sheet');
+    dlg.setAttribute('aria-labelledby', 'cq-rp-title');
   }
 
   // 부가세를 모를 때: 누르면 답이 대화에 들어가고 비교 표가 나온다
