@@ -1091,7 +1091,7 @@
         return;
       }
       closeCmpModal();
-      toast('오류 신고가 접수되었습니다. 담당자가 확인한 뒤 바로잡겠습니다.');   // 카드 대신 창 안 알림(기존 담기 알림과 같은 것, 마스터님 12-10)
+      toast('오류 신고가 접수되었습니다.');   // 카드 대신 창 안 알림(기존 담기 알림과 같은 것, 마스터님 12-10)
       sync();
     });
     const dlg = openCmpModal(inner, opener, 'dialog');
