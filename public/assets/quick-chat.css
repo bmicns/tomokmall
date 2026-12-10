@@ -68,12 +68,7 @@
 }
 .qc-panel .qc-tab:hover { background: #fff; color: var(--color-primary); }
 .qc-panel .qc-tab[aria-selected="true"] { color: var(--color-primary); font-weight: 700; box-shadow: inset 0 -2px 0 var(--color-primary); }
-.qc-badge {
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: #E5E5E5; color: #777; font-size: 11.5px; font-weight: 600;
-}
-.qc-badge.is-on { background: var(--color-primary); color: #fff; }
+.qc-badge { font-size: 13.5px; font-weight: 700; color: var(--color-primary); }   /* 시안 12-10: 배경 없이 파란 글자 */
 
 .qc-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
@@ -190,28 +185,48 @@
 .qc-panel .qc-rec-info:hover, .qc-panel .qc-rec-info[aria-expanded="true"] { background: none; color: #555; }
 .qc-panel .qc-rec-info:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 
-.qc-region { margin-top: 14px; }
-.qc-region-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.qc-region-title { font-size: 13px; font-weight: 600; flex-shrink: 0; }
-.qc-region-note { font-size: 12px; color: #999; text-align: right; }
-.qc-region-note.is-on { color: var(--color-primary); }
-.qc-regions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.qc-panel .qc-rg {
-  height: 34px; padding: 0; border: 1px solid var(--color-border); border-radius: 4px; background: #fff;
-  color: #444; font-size: 12.5px; font-weight: 400;
-}
-.qc-panel .qc-rg:hover { background: #fff; color: var(--color-primary); border-color: var(--color-primary); }
-.qc-panel .qc-rg[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 600; }
+/* 배송 지역(시안 QuickListFreightAfter 12-10): 출발지 한 줄 + 도착지·경유지 시·도/시·군·구(public/assets/freight-region.css 목록) */
+.qc-region { margin-top: 16px; }
+.qc-region-title { margin-bottom: 8px; font-size: 13px; font-weight: 600; line-height: 1.3; }
+.qc-fl { display: flex; align-items: flex-start; gap: 8px; }
+.qc-fl[hidden] { display: none; }
+.qc-lb { flex-shrink: 0; width: 40px; font-size: 13px; line-height: 1.4; color: #777; }
+.qc-fv { min-width: 0; font-size: 13.5px; line-height: 1.4; color: #222; }
+.qc-fl-to { margin-top: 8px; align-items: center; }
+.qc-fl-via { margin-top: 8px; }
+.qc-dds { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qc-panel .qc-dds .dd-btn { font-size: 13.5px; }
+.qc-vchk { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4; color: #222; cursor: pointer; }
+.qc-vchk input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-primary); }
 
-.qc-sum { margin-top: 14px; padding: 12px; border-radius: 8px; background: #F7F7F7; }
-.qc-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; color: #555; }
-.qc-row > span:last-child { text-align: right; }
-.qc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+/* 금액 상자: 줄 높이 24px 고정(ⓘ 가 들어가도 움직이지 않음), 구분선 위아래 8 */
+.qc-sum { margin-top: 16px; padding: 12px; border-radius: 8px; background: #F7F7F7; }
+.qc-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 24px; padding: 0; font-size: 13px; line-height: 1.3; color: #555; }
+.qc-row > span:last-child { text-align: right; color: #222; }
+.qc-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
 .qc-total > span:first-child { font-size: 13.5px; font-weight: 600; }
 .qc-total-val { font-size: 18px; font-weight: 700; color: var(--color-primary); white-space: nowrap; text-align: right; }
 .qc-total-val small { display: block; font-size: 11.5px; font-weight: 400; color: #777; }
-.qc-ship-note { margin: 8px 2px 0; font-size: 12px; line-height: 1.6; color: #777; }
-.qc-ship-note b { color: #444; }
+.qc-fz { display: flex; align-items: center; gap: 4px; }
+
+/* 예상 운반비 ⓘ 말풍선 — 마우스를 올리거나 초점·누르면 */
+.qc-tipw { position: relative; display: inline-flex; }
+.qc-panel .qc-tipb { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #777; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.qc-panel .qc-tipb:hover, .qc-panel .qc-tipb[aria-expanded="true"] { background: transparent; color: var(--color-primary); }
+.qc-panel .qc-tipb:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.qc-tip { display: none; position: absolute; left: -8px; bottom: calc(100% + 8px); z-index: 50; width: 300px; max-width: calc(100vw - 48px); padding: 12px; border: 1px solid #DDD; border-radius: 8px; background: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.12); flex-direction: column; gap: 12px; text-align: left; }
+.qc-tipw:hover .qc-tip, .qc-tipw:focus-within .qc-tip, .qc-tip.is-on { display: flex; }
+.qc-tip-t { font-size: 13px; font-weight: 700; line-height: 1.3; color: #222; }
+.qc-vr + .qc-vr { padding-top: 12px; border-top: 1px solid #E5E5E5; }
+.qc-vr-h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; line-height: 1.3; color: #222; }
+.qc-vr dl { margin: 4px 0 0; display: grid; grid-template-columns: 48px 1fr; column-gap: 8px; row-gap: 2px; font-size: 12px; line-height: 1.5; }
+.qc-vr dt { color: #777; }
+.qc-vr dd { margin: 0; color: #444; }
+.qc-vr-why { margin: 2px 0 0; font-size: 12px; line-height: 1.5; color: #777; }
+
+/* 하단 안내(견적 요청 화면과 같은 문장) */
+.qc-nts { list-style: none; margin: 8px 2px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.4; color: #777; }
+.qc-nts li { margin: 0; }
 
 .qc-list-foot { flex-shrink: 0; display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid #EEE; background: #fff; }
 .qc-panel .qc-btn {

@@ -712,21 +712,23 @@ function render_quick_chat(): void
     }
     // 캐시버스팅: 운영은 app/ 과 웹루트(/html)가 떨어져 있어 __DIR__ 기준 경로로는 파일을 못 찾는다(빈 버전 → 옛 JS 캐시, 2026-11-24) — 웹루트 기준
     $root  = (string) ($_SERVER['DOCUMENT_ROOT'] ?? '') ?: __DIR__ . '/../public';
-    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css') . '-' . (string) @filemtime($root . '/assets/qty-tip.js');
+    $v     = (string) @filemtime($root . '/assets/quick-chat.js') . '-' . (string) @filemtime($root . '/assets/quick-chat.css') . '-' . (string) @filemtime($root . '/assets/qty-tip.js')
+           . '-' . (string) @filemtime($root . '/assets/freight-region.js') . '-' . (string) @filemtime($root . '/assets/freight-region.css');
     ?>
+<link rel="stylesheet" href="/assets/freight-region.css?v=<?= e($v) ?>">
 <link rel="stylesheet" href="/assets/quick-chat.css?v=<?= e($v) ?>">
 <?php
     $photo   = ai_quick_photo_enabled();
     $compare = $photo && ai_compare_quote_enabled();   // 비교견적(12-09) — 사진을 토목몰 가격과 비교(회원 전용)
     $doc     = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
     $xIcon   = '<svg width="%1$d" height="%1$d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    $regions = freight_sido_list();   // 배송 지역 17개 시·도(견적 요청 화면과 같은 목록·순서)
+    $frData  = freight_region_js_data();   // 견적 목록 도착지·경유지 = 견적 요청 화면과 같은 시·도 + 시·군·구 목록(12-10 시안 QuickListFreightAfter)
     ?>
 <button type="button" class="qc-fab" id="qc-fab" aria-controls="qc-panel" aria-expanded="false">
     <?= sprintf($doc, 20) ?>
     <span>AI 빠른 상담</span>
 </button>
-<section class="qc-panel" id="qc-panel" data-regions="<?= e((string) json_encode($regions, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" data-pick="<?= ai_quick_pick_table_enabled() ? '1' : '0' ?>" data-compare="<?= $compare ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
+<section class="qc-panel" id="qc-panel" data-fr="<?= e((string) json_encode($frData, JSON_UNESCAPED_UNICODE)) ?>" data-photo="<?= $photo ? '1' : '0' ?>" data-pick="<?= ai_quick_pick_table_enabled() ? '1' : '0' ?>" data-compare="<?= $compare ? '1' : '0' ?>" role="dialog" aria-labelledby="qc-title" hidden>
     <header class="qc-head">
         <span class="qc-logo"><?= sprintf($doc, 18) ?></span>
         <h2 class="qc-title" id="qc-title">AI 빠른 상담</h2>
@@ -813,6 +815,7 @@ function render_quick_chat(): void
 <script src="/assets/consult-request.js?v=<?= e($cv) ?>"></script>
 <?php endif; ?>
 <script src="/assets/qty-tip.js?v=<?= e($v) ?>"></script>
+<script src="/assets/freight-region.js?v=<?= e($v) ?>"></script>
 <script src="/assets/quick-chat.js?v=<?= e($v) ?>"></script>
     <?php
 }
