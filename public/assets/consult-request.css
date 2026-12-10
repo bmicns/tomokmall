@@ -18,12 +18,9 @@
 .consult-cta-hours { margin: 8px 0 0; font-size: 12px; color: #888888; text-align: center; }
 
 /* 빠른 상담 창 안(창 폭에 맞춰 글자·여백만 줄임) */
-.consult-cta.is-compact { margin-top: 10px; padding: 12px 12px 10px; border-radius: 8px; }
-.consult-cta.is-compact .consult-cta-head { gap: 6px; }
-.consult-cta.is-compact .consult-cta-title { font-size: 13px; }
-.consult-cta.is-compact .consult-cta-desc { margin-top: 4px; font-size: 12px; line-height: 1.55; }
-.consult-cta.is-compact .consult-cta-btn { margin-top: 10px; font-size: 13px; }
-.consult-cta.is-compact .consult-cta-hours { margin-top: 6px; font-size: 11.5px; }
+.consult-cta.is-compact { margin-top: 8px; padding: 0; border: none; border-radius: 0; background: transparent; }   /* 빠른 상담 창: 버튼·상담 시간만(12-10) */
+.consult-cta.is-compact .consult-cta-btn { margin-top: 0; font-size: 13px; }
+.consult-cta.is-compact .consult-cta-hours { margin-top: 4px; font-size: 11.5px; }
 
 /* 상담 시간 외 안내 — 화면 가운데 모달(두 상담 공통, 사용자 요청 2026-11-30) */
 .consult-off-wrap { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); }

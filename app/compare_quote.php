@@ -181,7 +181,7 @@ function cmp_parse(string $json): ?array
             'spec'    => $spec,
             'read'    => $read,
             'qty'     => is_numeric($it['qty'] ?? null) && (float) $it['qty'] > 0 ? (float) $it['qty'] : null,
-            'unit'    => mb_substr(quick_photo_scrub((string) ($it['unit'] ?? '')), 0, 8),
+            'unit'    => cmp_unit_text(mb_substr(quick_photo_scrub((string) ($it['unit'] ?? '')), 0, 8)),
             'price'   => cmp_num($it['unit_price'] ?? null),
             'unclear' => !empty($it['unclear']),
         ];
@@ -649,12 +649,19 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
     ];
 }
 
+/** 견적서 단위 표기 맞추기 (순수 함수): m2·M2·㎡ → m², m3·㎥ → m³ (마스터님 12-10 — 사이트 상품 단위와 같게) */
+function cmp_unit_text(string $u): string
+{
+    $u = trim($u);
+    $u = (string) preg_replace('/^(?:[mM]\^?2|㎡)$/u', 'm²', $u);
+    return (string) preg_replace('/^(?:[mM]\^?3|㎥)$/u', 'm³', $u);
+}
+
 /** 위 결과 → 표 위 안내 글 (순수 함수, 시안 문장) */
 function cmp_summary(array $r, string $vatBasis): string
 {
     $read = count($r['rows']) + count($r['miss']);
-    $s = "견적서에서 품목 {$read}개를 읽어 같은 제품 " . count($r['rows']) . '개를 찾았습니다. '
-        . ($r['tier'] === 'corporate' ? '기업회원가' : '개인회원가') . '로 비교했습니다.';
+    $s = "견적서에서 확인한 {$read}개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.";   // 회원 등급 이름은 쓰지 않음(마스터님 12-10)
     if ($r['miss']) { $s .= ' 일치하는 상품이 없는 ' . count($r['miss']) . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['no_price']) { $s .= ' 견적서에 단가가 없는 ' . $r['no_price'] . '개 품목은 토목몰 단가만 표시했고 상품 금액에서 뺐습니다.'; }
     if ($r['unit_diff'] ?? 0) { $s .= ' 견적서와 판매 단위가 다른 ' . $r['unit_diff'] . '개 품목은 금액 비교에서 제외했습니다.'; }
