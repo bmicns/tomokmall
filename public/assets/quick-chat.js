@@ -804,7 +804,7 @@
     let thumb = '';
     try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); photoFull.set(thumb, image); } catch (e) {}
     if (COMPARE_ON) {
-      request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 읽고 토목몰 가격과 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
+      request({ action: 'photo', image, consent: true }, '견적서 사진 1장', '견적서를 분석하고 상품 가격을 비교하고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
       return;
     }
     request({ action: 'photo', image, consent: true }, '견적서 사진을 보냈어요', '사진에서 품목을 읽고 있어요', 150000, '사진을 읽지 못했습니다. 품목이 적게 보이게 나눠 찍어 다시 올려 주세요.', thumb);
@@ -887,7 +887,7 @@
     return b;
   }
 
-  // 비교 결과 한 덩어리: AI 안내 글 → 표 → 금액 비교 상자 → 카카오톡 상담 → 작은 안내
+  // 비교 결과 한 덩어리: AI 안내 글 → 표 → 금액 비교 상자 → 카카오톡 상담
   function cmpBlock(text, ev) {
     const box = document.createElement('div');
     box.className = 'cq';
@@ -942,11 +942,7 @@
         + `<div class="cq-gap-s" style="color:${dfgOf(gap)}">${gap < 0 ? pct + '% 저렴' : gap > 0 ? pct + '% 높음' : '같음'}</div></div></div>`;
       box.appendChild(sec);
     }
-    if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });
-    const foot = document.createElement('p');
-    foot.className = 'cq-foot';
-    foot.textContent = '견적서 단가는 사진에서 읽은 값으로 실제와 다를 수 있습니다. 금액은 부가세 별도이며 운반비는 포함하지 않았습니다.';
-    box.appendChild(foot);
+    if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });   // 맨 아래 작은 안내 문구는 뺌(마스터님 12-10)
     return box;
   }
 
@@ -959,7 +955,7 @@
       b.type = 'button'; b.className = 'qc-chip cq-chip'; b.textContent = o.label;
       b.addEventListener('click', () => {
         if (busy) return;
-        request({ action: 'compare_vat', answer: o.answer }, o.label, '견적서를 읽고 토목몰 가격과 비교하고 있어요', 70000, '');
+        request({ action: 'compare_vat', answer: o.answer }, o.label, '견적서를 분석하고 상품 가격을 비교하고 있어요', 70000, '');
       });
       wrap.appendChild(b);
     });

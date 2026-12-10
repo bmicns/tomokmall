@@ -154,13 +154,25 @@ function chat_photo_started(?int $now = null): bool
     return $d >= CHAT_PHOTO_FROM;
 }
 
-/** 사진 바이트 + 표 사각형(+ 가릴 글자 자리) → 표 부분만 잘라 줄여 저장. 저장한 키(표 없음·GD 없음·실패 = null) */
+/** 마지막 chat_photo_save 가 저장하지 못한 까닭(저장했으면 '') — 실패 기록용(12-10, 운영에서 사진이 저장되지 않아 원인 확인) */
+function chat_photo_why(?string $set = null): string
+{
+    static $why = '';
+    if ($set !== null) { $why = $set; }
+    return $why;
+}
+
+/** 사진 바이트 + 표 사각형(+ 가릴 글자 자리) → 표 부분만 잘라 줄여 저장. 저장한 키(표 없음·GD 없음·실패 = null, 까닭은 chat_photo_why()) */
 function chat_photo_save(string $bytes, ?array $box, string $sid, ?int $now = null, array $masks = []): ?string
 {
-    if ($box === null || $sid === '' || !function_exists('imagecreatefromstring') || !chat_photo_started($now)) { return null; }
+    chat_photo_why('');
+    if ($box === null) { chat_photo_why('표를 찾지 못함'); return null; }
+    if ($sid === '') { chat_photo_why('상담 키 없음'); return null; }
+    if (!function_exists('imagecreatefromstring')) { chat_photo_why('서버에 GD(사진 처리 기능) 없음'); return null; }
+    if (!chat_photo_started($now)) { chat_photo_why('시행일 전'); return null; }
     try {
         $im = @imagecreatefromstring($bytes);
-        if ($im === false) { return null; }
+        if ($im === false) { chat_photo_why('사진을 열지 못함(' . strlen($bytes) . '바이트)'); return null; }
         $white = imagecolorallocate($im, 255, 255, 255);
         foreach ($masks as $m) {   // 표 안의 전화·이메일 모양은 흰색으로 가림
             imagefilledrectangle($im, (int) floor($m[0]) - 2, (int) floor($m[1]) - 2, (int) ceil($m[2]) + 2, (int) ceil($m[3]) + 2, $white);
@@ -168,14 +180,14 @@ function chat_photo_save(string $bytes, ?array $box, string $sid, ?int $now = nu
         $rect = chat_photo_crop_rect($box, imagesx($im), imagesy($im));
         $cut = $rect ? imagecrop($im, $rect) : false;
         imagedestroy($im);
-        if ($cut === false) { return null; }
+        if ($cut === false) { chat_photo_why('표 부분을 자르지 못함'); return null; }
         $w = imagesx($cut);
         $h = imagesy($cut);
         $scale = min(1.0, CHAT_PHOTO_MAX_SIDE / max($w, $h));
         if ($scale < 1.0) {
             $small = imagescale($cut, max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale)), IMG_BICUBIC);
             imagedestroy($cut);
-            if ($small === false) { return null; }
+            if ($small === false) { chat_photo_why('사진을 줄이지 못함'); return null; }
             $cut = $small;
         }
         // PNG 투명 부분은 흰 바탕으로
@@ -186,14 +198,17 @@ function chat_photo_save(string $bytes, ?array $box, string $sid, ?int $now = nu
         if (!is_dir(CHAT_PHOTO_DIR) && !mkdir(CHAT_PHOTO_DIR, 0755, true) && !is_dir(CHAT_PHOTO_DIR)) {
             imagedestroy($out);
             error_log('chat photo: 폴더를 만들 수 없음');
+            chat_photo_why('저장 폴더를 만들지 못함');
             return null;
         }
         $key = chat_photo_prefix($sid) . '-' . bin2hex(random_bytes(8));
         $ok = imagejpeg($out, chat_photo_path($key), CHAT_PHOTO_QUALITY);
         imagedestroy($out);
+        if (!$ok) { chat_photo_why('파일을 쓰지 못함'); }
         return $ok ? $key : null;
     } catch (\Throwable $e) {
         error_log('chat photo save: ' . $e->getMessage());
+        chat_photo_why('오류: ' . mb_substr($e->getMessage(), 0, 120));
         return null;
     }
 }
