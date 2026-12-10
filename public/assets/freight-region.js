@@ -63,13 +63,14 @@
         else if (e.key === 'Tab') { close(); }
       };
       w.appendChild(b); w.appendChild(ul);
+      w.openList = function () { open(); b.focus(); };
       return w;
     }
-    function pick() {
+    function pick(openGu) {
       host.innerHTML = '';
       var d1 = dd(opt.name + ' 시·도', '시·도', data.sidos.map(function (s) { return [s, s]; }), sido, function (v) {
         sido = v; var gs = data.gus[sido] || [];
-        if (gs.length === 1) { key = gs[0][0]; pick(); setKey(key); } else { key = ''; pick(); setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름
+        if (gs.length === 1) { key = gs[0][0]; pick(); setKey(key); } else { key = ''; pick(true); setKey(''); }  // 시·군이 하나뿐인 시·도(부산·대전 등)는 바로 고름, 아니면 시·군·구 목록을 바로 엶(마스터님 12-10)
       });
       var d2 = dd(opt.name + ' 시·군·구', '시·군·구', (data.gus[sido] || []).map(function (g) { return [g[0], g[1]]; }), key, function (v) {
         key = v; pick(); setKey(v);
@@ -77,6 +78,7 @@
       var b = el('button', { type: 'button', 'class': c.ic, 'aria-label': opt.name + ' 지역 검색', html: SVG });
       b.onclick = srch;
       host.appendChild(d1); host.appendChild(d2); host.appendChild(b);
+      if (openGu === true) d2.openList();
     }
     function srch() {
       host.innerHTML = '';

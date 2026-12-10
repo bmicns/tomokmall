@@ -267,7 +267,7 @@ render_staff_header('품목별 업체정보', 'vendors');
             <div class="form-field"><label>이메일</label><input type="email" id="vm-email" placeholder="vendor@example.com"></div>
             <div class="form-field"><label for="vm-region-sido">지역(출발지) *</label>
                 <div style="display:flex;gap:6px">
-                    <select id="vm-region-sido" aria-label="지역(출발지) 시·도" onchange="vmFillGu('')" style="flex:1 1 0;min-width:0"><option value="">시·도</option></select>
+                    <select id="vm-region-sido" aria-label="지역(출발지) 시·도" onchange="vmFillGu('', true)" style="flex:1 1 0;min-width:0"><option value="">시·도</option></select>
                     <select id="vm-region" aria-label="지역(출발지) 시·군" style="flex:1 1 0;min-width:0"><option value="">시·군</option></select>
                 </div>
             </div>
@@ -359,12 +359,18 @@ const VM_REGIONS = <?= json_encode(array_map(fn($r) => [$r['key'], $r['sido'], $
     const sel = document.getElementById('vm-region-sido');
     [...new Set(VM_REGIONS.map(r => r[1]))].forEach(sd => sel.add(new Option(sd, sd)));
 })();
-function vmFillGu(key){
+function vmFillGu(key, openGu){
     const sido = document.getElementById('vm-region-sido').value;
     const gu = document.getElementById('vm-region');
     gu.length = 1;
     VM_REGIONS.filter(r => r[1] === sido).forEach(r => gu.add(new Option(r[2], r[0])));
     gu.value = key && VM_REGIONS.some(r => r[0] === key && r[1] === sido) ? key : '';
+    // 시·도를 고르면 시·군 목록을 바로 엶(마스터님 12-10 — 운반비 지역 목록과 같게). 시·군이 하나면 바로 고름
+    if (openGu && sido) {
+        if (gu.length === 2) { gu.selectedIndex = 1; return; }
+        gu.focus();
+        try { if (gu.showPicker) gu.showPicker(); } catch (e) { /* 지원 안 하는 브라우저는 포커스만 */ }
+    }
 }
 function vmSetRegion(key){
     const r = VM_REGIONS.find(x => x[0] === key);
