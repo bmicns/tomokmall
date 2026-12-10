@@ -467,11 +467,11 @@ render_header($p['name']);
                 <div class="pf-dest" id="frViaRow" hidden><span class="pf-lb">경유지</span><span id="frViaBox" style="display:contents"></span></div>
                 <button type="button" class="pf-calc" onclick="calcFreight()">운임비 계산</button>
                 <div class="pf-out" id="frOut" aria-live="polite"></div>
+                <!-- 안내 3줄 = 견적 요청 화면·AI 빠른 상담 견적 목록과 같은 문장(마스터님 12-10) -->
                 <ul class="pf-note">
-                    <li>부가세 별도, 지게차 상하차·편도 기준입니다. (단위중량 <?= number_format($unitKg) ?>kg)</li>
-                    <li>크레인·수작업 하차 또는 대형차 진입이 어려운 현장은 추가 운반비가 <br class="pf-br">발생할 수 있습니다.</li>
-                    <li>저상(로베드) 차량이 필요한 화물은 운반비를 별도 안내드립니다.</li>
-                    <li>예상 운반비는 차량 수급 상황에 따라 달라질 수 있으며, 실제 운반비는 <br class="pf-br"><a href="/estimate.php">견적요청</a> 시 확정됩니다.</li>
+                    <li>※ 예상 운반비는 부가세 별도, 지게차 상하차·편도 기준입니다.</li>
+                    <li>※ 크레인·수작업 하차 또는 대형차 진입이 어려운 현장은 추가 운반비가 발생할 수 있습니다.</li>
+                    <li>※ 중량 미확인 품목은 운반비 산정에서 제외되며, 최종 운반비는 담당자 확인 후 안내·확정됩니다.</li>
                 </ul>
             </div>
             <link rel="stylesheet" href="/assets/freight-region.css?v=20261209b">
