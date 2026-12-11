@@ -12,6 +12,9 @@ declare(strict_types=1);
  * - 경유: 같은 시·군 = 기본 운임 + 경유비(다불러 전국화물콜 1800-0510 '경유지 추가 금액(한 곳당)'),
  *         다른 시·군 = 구간별 편도 운임 합계(화물링크 '타지역 경유시 편도운임으로 산출').
  * - 할증: 자동 할증 없음(12-08). 특수 지역·현장 할증은 직원 견적 상세에서 담당자가 운반비에 더한다.
+ * - 고객 안내 금액(12-11 마스터님): 요율표로 계산한 운임에 5%를 더해 안내한다(freight_guide_amount — 구간 운임·경유비마다,
+ *   100원 단위 올림). 실제 운송비는 배송업체에 확인해 견적서에서 담당자가 정한다(추가 할증 칸).
+ *   비율은 /app/.env FREIGHT_GUIDE_MARKUP_PCT 로 배포 없이 바꿀 수 있다(0 = 더하지 않음, 0~30).
  * - 중량 없는 품목: 운임에서 빼고 안내 문구만(12-07).
  * 금액은 부가세 별도·지게차 상하차·편도 기준 예상(참고)이다.
  */
@@ -44,6 +47,7 @@ const FREIGHT_TRUCKS = [
 ];
 // 중량 없는 품목 안내(마스터님 12-07 확정 문구 — 바꾸지 않음)
 const FREIGHT_MISSING_WEIGHT_NOTE = '중량 정보를 알기 어려운 품목은 운반비에 포함되지 않았습니다. 담당자 확인 후 안내드립니다.';
+const FREIGHT_GUIDE_MARKUP_PCT = 5;  // 고객 안내 운임 = 계산 운임 + 5%(12-11 마스터님). /app/.env FREIGHT_GUIDE_MARKUP_PCT 가 있으면 그 값
 const FREIGHT_LOAD_HEIGHT_CM = 400;   // 짐 실은 높이 기준 4.0m(12-08)
 const FREIGHT_ROUTE_TTL      = 86400; // T map 결과 보관 한도(약관: 저장 후 24시간 이상 사용 불가)
 const FREIGHT_CACHE_DIR      = __DIR__ . '/cache/freight';
@@ -307,6 +311,22 @@ function freight_fare(array $list, int $bi): int
     return $sum;
 }
 
+/** 고객 안내 운임 비율(%) — .env FREIGHT_GUIDE_MARKUP_PCT(0~30, 숫자가 아니면 기본 5) */
+function freight_guide_markup_pct(): float
+{
+    $v = getenv('FREIGHT_GUIDE_MARKUP_PCT');
+    if ($v === false || trim((string) $v) === '' || !is_numeric(trim((string) $v))) { return (float) FREIGHT_GUIDE_MARKUP_PCT; }
+    return max(0.0, min(30.0, (float) trim((string) $v)));
+}
+
+/** 계산 운임(원) → 고객 안내 운임(원): 비율만큼 더하고 100원 단위 올림(12-11) */
+function freight_guide_amount(int $won, ?float $pct = null): int
+{
+    $pct ??= freight_guide_markup_pct();
+    if ($won <= 0 || $pct <= 0) { return max(0, $won); }
+    return (int) (ceil(round($won * (100 + $pct) / 100, 2) / 100) * 100);
+}
+
 /** 차량 구성 → '5톤 1대 + 1톤 1대' */
 function freight_trucks_text(array $list): string
 {
@@ -358,12 +378,12 @@ function freight_quote(string $origin, string $dest, ?string $via, float $totalK
             return ['status' => 'negotiate', 'reason' => 'distance', 'km' => array_sum($kms),
                     'msg' => ($same ? '400km가 넘는 장거리는' : '400km가 넘는 구간이 있어') . ' 운반비를 따로 안내해 드립니다.'];
         }
-        $fares[] = freight_fare($list, $bi);
+        $fares[] = freight_guide_amount(freight_fare($list, $bi));   // 고객 안내 운임(+5%, 12-11)
     }
     $lines = [];
     if ($same) {
         $base   = $fares[0];
-        $viaFee = $via !== null ? array_sum(array_map(fn($x) => FREIGHT_TRUCKS[$x['i']]['via'] * $x['count'], $list)) : 0;
+        $viaFee = $via !== null ? freight_guide_amount(array_sum(array_map(fn($x) => FREIGHT_TRUCKS[$x['i']]['via'] * $x['count'], $list))) : 0;
         if ($via !== null) { $lines[] = '기본 운임 ' . number_format($base) . '원 + 경유비 ' . number_format($viaFee) . '원'; }
         $rows  = [['name' => '기본 운임', 'amount' => $base]];
         if ($via !== null) { $rows[] = ['name' => '경유비', 'amount' => $viaFee]; }
