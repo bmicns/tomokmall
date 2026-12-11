@@ -183,17 +183,35 @@ ok('울릉 → negotiate', freight_estimate_lines([['unit_kg' => 100.0, 'qty' =>
 ok('미지 지역 → invalid', freight_estimate_lines([['unit_kg' => 100.0, 'qty' => 1, 'origin' => '경기']], '없는시도')['status'] === 'invalid');
 ok('품목 없음 → invalid', freight_estimate_lines([], '경기 수원')['status'] === 'invalid');
 
+echo "[고객 안내 운임 freight_guide_amount — 계산 운임 + 5% (12-11 마스터님)]\n";
+putenv('FREIGHT_GUIDE_MARKUP_PCT');
+eq('기본 비율 5%', freight_guide_markup_pct(), 5.0);
+eq('100,000 → 105,000', freight_guide_amount(100000), 105000);
+eq('150,000 → 157,500', freight_guide_amount(150000), 157500);
+eq('20,000(경유비) → 21,000', freight_guide_amount(20000), 21000);
+eq('100원 단위 올림(12,345 × 1.05 = 12,962.25 → 13,000)', freight_guide_amount(12345), 13000);
+eq('0원은 0원', freight_guide_amount(0), 0);
+eq('비율 0 = 그대로', freight_guide_amount(150000, 0.0), 150000);
+putenv('FREIGHT_GUIDE_MARKUP_PCT=0');  eq('.env 0 → 더하지 않음', freight_guide_amount(150000), 150000);
+putenv('FREIGHT_GUIDE_MARKUP_PCT=10'); eq('.env 10 → 10%', freight_guide_amount(150000), 165000);
+putenv('FREIGHT_GUIDE_MARKUP_PCT=99'); eq('.env 상한 30%', freight_guide_markup_pct(), 30.0);
+putenv('FREIGHT_GUIDE_MARKUP_PCT=abc'); eq('.env 숫자 아님 → 기본 5%', freight_guide_markup_pct(), 5.0);
+putenv('FREIGHT_GUIDE_MARKUP_PCT');
+$q0 = freight_quote('경기 화성', '경기 수원', null, 800);
+ok('운임 결과 = 요율표 운임 + 5%(화면·견적 카드·직원 계산 모두 같은 값)', $q0['status'] === 'ok'
+    && $q0['total'] === freight_guide_amount(FREIGHT_TRUCKS[0]['r'][freight_bracket_index((float) freight_table_km('경기 화성', '경기 수원'))] * 10000));
+
 echo "[운반비 freight_quote — 요율·경유·길이·장거리]\n";
 $q = freight_quote('경기 화성', '경기 수원', null, 800);
 $bi = freight_bracket_index((float) $kmSuwon);
-ok('800kg → 1톤, 요율표 값(만원×1만)', $q['trucks'] === '1톤 1대' && $q['total'] === FREIGHT_TRUCKS[0]['r'][$bi] * 10000);
+ok('800kg → 1톤, 요율표 값(만원×1만) + 고객 안내 5%', $q['trucks'] === '1톤 1대' && $q['total'] === freight_guide_amount(FREIGHT_TRUCKS[0]['r'][$bi] * 10000));
 $q = freight_quote('경기 화성', '강원 속초', '강원 속초', 3000);
 $b2 = freight_bracket_index((float) freight_table_km('경기 화성', '강원 속초'));
-ok('같은 시·군 경유 = 기본 운임 + 경유비(3.5톤 2만)', $q['status'] === 'ok' && $q['total'] === FREIGHT_TRUCKS[3]['r'][$b2] * 10000 + 20000 && str_contains($q['lines'][0], '경유비 20,000원'));
+ok('같은 시·군 경유 = 기본 운임 + 경유비(3.5톤 2만 → 안내 21,000)', $q['status'] === 'ok' && $q['total'] === freight_guide_amount(FREIGHT_TRUCKS[3]['r'][$b2] * 10000) + 21000 && str_contains($q['lines'][0], '경유비 21,000원'));
 $q = freight_quote('경기 화성', '경남 거제', '부산 부산', 12000);
 $k1 = freight_table_km('경기 화성', '부산 부산'); $k2 = freight_table_km('부산 부산', '경남 거제');
 ok('다른 시·군 경유 = 구간별 운임 합계(18톤)', $q['status'] === 'ok' && $q['trucks'] === '18톤 1대'
-    && $q['total'] === (FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k1)] + FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k2)]) * 10000 && count($q['lines']) === 2);
+    && $q['total'] === freight_guide_amount(FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k1)] * 10000) + freight_guide_amount(FREIGHT_TRUCKS[6]['r'][freight_bracket_index((float) $k2)] * 10000) && count($q['lines']) === 2);
 ok('경유지가 모르는 지역 → invalid', freight_quote('경기 화성', '경기 수원', '없는곳', 800)['status'] === 'invalid');
 ok('길이 6m 제품 1톤 무게 → 5톤(적재함 6.2m)', ($q = freight_quote('경기 화성', '경기 수원', null, 800, 6.0))['trucks'] === '5톤 1대' && $q['by_len'] === true);
 ok('길이 11m → negotiate(10m 넘는 제품)', freight_quote('경기 화성', '경기 수원', null, 800, 11.0)['status'] === 'negotiate');
