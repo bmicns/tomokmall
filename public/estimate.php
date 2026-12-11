@@ -220,31 +220,31 @@ render_header('견적 요청');
 @media print{
   @page{margin:1.2cm}
   header,nav,footer,.no-print,.est-wrap{display:none!important}
-  #print-view{display:block!important;font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000}
+  #print-view{display:block!important;font-family:var(--font);color:#000}
 }
-.pv-title{font-size:38px;font-weight:700;letter-spacing:-2px;text-align:right;padding:8px 0}
-.pv-meta{display:flex;justify-content:space-between;font-size:13px;color:#555;margin-bottom:12px}
+.pv-title{font-size:38px;font-weight:700;line-height:1.3;letter-spacing:-2px;text-align:right;padding:8px 0}
+.pv-meta{display:flex;justify-content:space-between;font-size:13px;color:#333;margin-bottom:12px}
 .pv-parties{display:grid;grid-template-columns:1fr auto;gap:0;align-items:center;margin-bottom:0}
-.pv-party{font-size:12px}
-.pv-party-row{display:flex;gap:8px;padding:5px 0;overflow:hidden;background:linear-gradient(to right,#eee 50%,transparent 50%) no-repeat bottom/100% 1px}
+.pv-party{font-size:12px;line-height:1.4}
+.pv-party-row{display:flex;gap:8px;padding:4px 0;overflow:hidden;border-bottom:1px solid #666666}
 .pv-party-label{font-weight:700;width:68px;flex-shrink:0;white-space:nowrap}
 .pv-party-val{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv-line-thick{border:none;border-top:3px solid #000;margin:10px 0 0}
-.pv-line{border:none;border-top:1px solid #aaa;margin:0}
-.pv-table{width:100%;border-collapse:collapse;font-size:10px;margin-top:0}
-.pv-table th{background:#f7f7f7;padding:5px 7px;font-weight:700;border-bottom:1px solid #aaa;text-align:center}
-.pv-table td{padding:5px 7px;border-bottom:1px solid #ddd;text-align:center}
+.pv-line-thick{border:none;border-top:2px solid #000;margin:12px 0 0}
+.pv-line{border:none;border-top:1px solid #000;margin:0}
+.pv-table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.4;margin-top:0}
+.pv-table th{background:none;color:#000;font-size:12px;padding:8px;font-weight:700;border-bottom:1px solid #000;text-align:center}
+.pv-table td{background:none;color:#000;font-size:12px;padding:8px;border-bottom:1px solid #666666;text-align:center}
 .pv-table td.left{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
 .pv-table td.right{text-align:right;white-space:nowrap}
-.pv-total-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;border-top:3px solid #000;border-bottom:none;font-size:15px;font-weight:700;margin-top:0}
-.pv-vat-row{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:12px;color:#666;border-bottom:1px solid #bbb}
-.pv-final-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;font-size:15px;font-weight:700;background:#f4f4f4;border-top:2px solid #000;border-bottom:2px solid #000;margin-bottom:0}
-.pv-vat-row small{font-size:10px}
-.pv-final-row small{font-size:11px;font-weight:400;color:#555}
-.pv-note{text-align:right;font-size:10px;color:#888;padding:4px 8px 0;line-height:1.6}
-.pv-footer{display:flex;flex-direction:column;gap:16px;margin-top:20px;font-size:12px;color:#555}
-.pv-footer-title{font-size:15px;font-weight:700;color:#222;margin-bottom:6px}
-.pv-notice-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px}
+.pv-total-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;border-top:2px solid #000;border-bottom:1px solid #666666;font-size:15px;font-weight:700;line-height:1.3;margin-top:0}
+.pv-vat-row{display:flex;justify-content:space-between;align-items:center;padding:8px;font-size:12px;line-height:1.4;color:#333;border-bottom:1px solid #666666}
+.pv-final-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;font-size:15px;font-weight:700;line-height:1.3;border-top:2px solid #000;border-bottom:2px solid #000;margin-bottom:0}
+.pv-vat-row small{font-size:12px}
+.pv-final-row small{font-size:12px;font-weight:400;color:#333}
+.pv-note{text-align:right;font-size:12px;color:#333;padding:4px 8px 0;line-height:1.5}
+.pv-footer{display:flex;flex-direction:column;gap:16px;margin-top:24px;font-size:12px;line-height:1.5;color:#333}
+.pv-footer-title{font-size:15px;font-weight:700;line-height:1.3;color:#000;margin-bottom:8px}
+.pv-notice-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:4px}
 
 /* 신청 버튼 */
 .btn-submit-wrap{margin-top:28px}
@@ -1005,7 +1005,7 @@ if (frDest && frDest.get()) refreshFreight(0);
                     <li>발주는 입금 후 진행합니다.</li>
                 </ul>
             </div>
-            <div style="text-align:left;font-size:12px;color:#333;line-height:1.9;flex-shrink:0;margin-left:20px">
+            <div style="text-align:left;font-size:12px;color:#333;line-height:1.6;flex-shrink:0;margin-left:24px">
                 회사명: <strong><?= e(SITE_COMPANY_NAME) ?></strong><br>
                 대표이사: 김동의<br>
                 담당자 연락처: <?= e(SITE_CONTACT_EMAIL) ?><br>
@@ -1014,7 +1014,7 @@ if (frDest && frDest.get()) refreshFreight(0);
         </div>
         <div>
             <div class="pv-footer-title">입금은행</div>
-            <p style="margin:0;color:#555">하나은행 &nbsp; 238-910024-56104<br>예금주 (주)비엠아이씨앤에스</p>
+            <p style="margin:0;color:#333">하나은행 &nbsp; 238-910024-56104<br>예금주 (주)비엠아이씨앤에스</p>
         </div>
     </div>
 </div>
