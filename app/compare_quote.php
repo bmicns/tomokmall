@@ -565,6 +565,21 @@ function cmp_block_perm(array $row): string
  * 판매 단위가 같거나 맞출 수 있고($unitRef·$item — cmp_quote_in_unit), 그 단위의 견적서 단가보다 싼 것. 두꺼운 것부터(한 단계 얇은 것 먼저) $max 개.
  * 대안마다 thin = 두께 차이(mm)·용도 표기·사용 장소별 판정·안내 줄.
  */
+/** 두께 차이가 이만큼 이하면 같은 두께로 본다(mm — 점토블럭 75T·76T, 12-11 마스터님) */
+const CMP_SAME_THICK_MM = 1.0;
+
+/** 포장 블록 두 상품이 같은 크기인지 (순수 함수) — 가로세로가 같고 두께 차이가 CMP_SAME_THICK_MM 이하 */
+function cmp_same_block_size(array $a, array $b): bool
+{
+    if (!cmp_is_paving($a) || !cmp_is_paving($b)) { return false; }
+    $ta = cmp_block_thickness($a);
+    $tb = cmp_block_thickness($b);
+    if ($ta === null || $tb === null || abs($ta - $tb) > CMP_SAME_THICK_MM) { return false; }
+    $pa = cmp_block_plan($a, $ta);
+    $pb = cmp_block_plan($b, $tb);
+    return count($pa) >= 2 && count($pb) >= 2 && array_slice($pa, 0, 2) === array_slice($pb, 0, 2);
+}
+
 function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, callable $priceOf, int $max = 3, ?array $item = null): array
 {
     if ($quote === null || $unitRef === '' || !cmp_is_paving($want)) { return []; }
@@ -581,7 +596,7 @@ function cmp_alts_thin(array $want, array $cands, ?int $quote, string $unitRef, 
         if ($qu === null) { continue; }
         if (isset($want['category_id'], $r['category_id']) && (int) $want['category_id'] !== (int) $r['category_id']) { continue; }
         $t = cmp_block_thickness($r);
-        if ($t === null || $t >= $wt || cmp_block_plan($r, $t) !== $plan) { continue; }
+        if ($t === null || $wt - $t <= CMP_SAME_THICK_MM || cmp_block_plan($r, $t) !== $plan) { continue; }   // 1mm 차이(75T·76T)는 같은 두께
         $rp = cmp_block_perm($r);
         if ($perm !== '' && $rp !== '' && $rp !== $perm) { continue; }
         $p = $priceOf($r);
@@ -629,7 +644,8 @@ function cmp_alts_matched(array $item, array $mine, array $cands, ?int $quote, c
         if ($p <= 0 || $p >= $qu['quote']) { continue; }
         $nums = cmp_spec_nums($r);
         $cls  = cmp_load_class($r);
-        if ($nums === $myNums && $cls === $myClass && quick_match_name_key((string) $r['name']) === quick_match_name_key((string) $mine['name'])
+        $sameBlock = cmp_same_block_size($mine, $r) && isset($mine['category_id'], $r['category_id']) && (int) $mine['category_id'] === (int) $r['category_id'];   // 같은 분류·같은 크기 포장 블록(75T·76T, 업체마다 다른 이름)
+        if (($nums === $myNums || $sameBlock) && $cls === $myClass && ($sameBlock || quick_match_name_key((string) $r['name']) === quick_match_name_key((string) $mine['name']))
             && cmp_cover_use((string) ($r['spec'] ?? '')) === cmp_cover_use((string) ($mine['spec'] ?? '')) && !cmp_tag_conflict($mine, $r)) {
             $same[] = cmp_alt($r, 'same', $p, null, true) + $conv;
             continue;
