@@ -907,9 +907,6 @@
   const CMP_LO = '#004EA1', CMP_HI = '#222222', CMP_HI_D = '#777777';   // 토목몰이 싸면 파랑, 비싸면 검정·회색(12-09 확정)
   const CMP_WHY = { same: '동일 규격의 타사 상품', near: '가장 가까운 규격', up: '하중 등급 높음', grade: '하중 등급이 낮은 상품', thin: '두께가 얇은 상품' };
   // 두께가 얇은 블록을 담을 때 고르는 사용 장소(12-10 마스터님) — 판정(ok·no·unknown)은 서버가 상품마다 보냄(app/compare_quote.php cmp_block_place)
-  const CMP_PLACES = [['pedestrian', '보행자 통행 구역'], ['car', '승용차 통행 구역'], ['truck', '화물차·중장비 통행 구역']];
-  const CMP_PLACE_NO = '차량이 다니는 곳에는 사용할 수 없습니다.';
-  const CMP_PLACE_UNKNOWN = '선택하신 장소에 사용할 수 있는지 확인되지 않은 상품입니다. 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.';
   const SVG_UP = '<svg class="cq-ar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>';
   const SVG_DN = '<svg class="cq-ar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>';
   const SVG_PLUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -927,6 +924,12 @@
     if (d == null) return '';
     if (d === 0) return `<div class="cq-df" style="color:${CMP_HI_D}">같음</div>`;
     return `<div class="cq-df" style="color:${dfgOf(d)}"><span>${won(Math.abs(d))}</span><span class="qc-sr">${d < 0 ? ' 저렴' : ' 높음'}</span>${d < 0 ? SVG_DN : SVG_UP}</div>`;
+  }
+  // 판매 단위를 맞춘 줄(12-10): 견적서에 적힌 원래 단가를 작은 글자로('㎡당 33,000원')
+  const perUnit = (u, n) => (u || '개') + '당 ' + won(n);
+  function origHtml(r) {
+    const o = r.quote_orig;
+    return o && o.theirs != null ? `<div class="cq-df" style="color:${CMP_HI_D}">${esc(perUnit(o.unit, o.theirs))}</div>` : '';
   }
   function addBtn(label, onClick) {
     const b = document.createElement('button');
@@ -973,11 +976,11 @@
       c1.appendChild(nameCell(r.our_name || r.name, r.our_spec || r.spec, false));
       if ((r.alts || []).length) c1.appendChild(altLink(r.alts.length, op => altModal(r, true, op)));
       tr.appendChild(c1);
-      tr.insertAdjacentHTML('beforeend', `<td class="cq-qt">${esc(qtyText(r.qty, r.unit))}</td><td class="cq-pc">${esc(priceOr(r.theirs))}</td>`
+      tr.insertAdjacentHTML('beforeend', `<td class="cq-qt">${esc(qtyText(r.qty, r.unit))}</td><td class="cq-pc">${esc(priceOr(r.theirs))}${origHtml(r)}</td>`
         + `<td class="cq-pc"><div style="font-weight:${d != null && d < 0 ? 700 : 400};color:${fgOf(d)}">${esc(won(r.ours))}</div>${r.unit_diff ? `<div class="cq-df" style="color:${CMP_HI_D}">판매 단위 ${esc(r.our_unit || '확인 필요')}</div>` : diffHtml(d)}</td>`);
       const c5 = document.createElement('td');
       c5.className = 'cq-ac';
-      c5.appendChild(addBtn((r.our_name || r.name) + ' ' + (r.our_spec || ''), () => cmpAdd(r.product_id, r.qty)));
+      c5.appendChild(addBtn((r.our_name || r.name) + ' ' + (r.our_spec || ''), () => cmpAdd(r.product_id, r.unit_diff ? null : r.qty)));   // 단위를 맞출 수 없는 줄은 수량 미정으로 담음
       tr.appendChild(c5);
       tbody.appendChild(tr);
     });
@@ -1205,65 +1208,42 @@
     dlg.setAttribute('aria-labelledby', 'cq-warn-msg');
   }
 
-  // 두께가 얇은 블록 대안: 담기 전에 사용 장소를 고른다 — 맞으면 바로 담고, 아니면 이유를 알리고 담지 않는다(12-10 마스터님)
-  function placeModal(a, onOk) {
-    const t = a.thin || {}, place = t.place || {};
-    const inner = document.createElement('div');
-    inner.className = 'cq-warn cq-place';
-    const ask = () => {
-      inner.innerHTML = `<p class="cq-warn-msg" id="cq-warn-msg">${esc((t.notes || [])[0] || '')}</p><p class="cq-warn-q">사용 장소를 선택해 주세요.</p>`
-        + `<div class="cq-place-list">${CMP_PLACES.map(([k, label]) => `<button type="button" class="qc-btn qc-sec" data-p="${k}">${esc(label)}</button>`).join('')}</div>`
-        + '<div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="no">취소</button></div>';
-      inner.querySelector('[data-a="no"]').addEventListener('click', () => closeCmpModal());
-      inner.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
-        const st = place[b.dataset.p] || 'unknown';
-        if (st === 'ok') { closeCmpModal(); onOk(); return; }
-        const msg = st === 'no' ? (t.label ? t.label + ' 상품입니다. ' : '') + CMP_PLACE_NO : CMP_PLACE_UNKNOWN;
-        inner.innerHTML = `<p class="cq-warn-msg cq-place-res" id="cq-warn-msg" tabindex="-1">${esc(msg)}</p><div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="back">다시 선택</button><button type="button" class="qc-btn qc-pri" data-a="ok">확인</button></div>`;
-        inner.querySelector('[data-a="back"]').addEventListener('click', ask);
-        inner.querySelector('[data-a="ok"]').addEventListener('click', () => closeCmpModal());
-        inner.querySelector('[data-a="ok"]').focus();
-      }));
-      const f = inner.querySelector('[data-p]');
-      if (f && document.body.contains(inner)) f.focus();
-    };
-    ask();
-    const back = cmpModalEl ? { el: cmpModalEl, opener: cmpModalOpener } : null;
-    if (back) { cmpModalEl.hidden = true; cmpModalEl = null; }
-    const dlg = openCmpModal(inner, back ? null : document.activeElement, 'alertdialog');
-    cmpBack = back;
-    dlg.setAttribute('aria-labelledby', 'cq-warn-msg');
-  }
-
   // 대안 상품 창: 견적서 상품(규격·수량 / 견적서 단가) → 구매 가능 상품 목록(왜 대안인지, 견적서 단가와 차이, [+])
   function altModal(r, matched, opener) {
+    const q0 = r.quote_orig || r;   // 견적서에 적힌 단위·수량·단가(판매 단위를 맞춘 줄은 quote_orig)
     const inner = document.createElement('div');
     inner.className = 'cq-altbox';
     inner.appendChild(xBtn());
     inner.insertAdjacentHTML('beforeend', '<h2 class="cq-alt-title" id="cq-alt-title">대안 상품</h2>'
       + `<div class="cq-cur"><div class="cq-cur-label">견적서 상품</div><div class="cq-cur-name" title="${esc(r.name)}">${esc(r.name)}</div>`
-      + `<div class="cq-cur-row"><div class="cq-cur-meta"><div>${esc(specX(r.spec))}</div><div>수량 ${esc(qtyText(r.qty, r.unit))}</div></div>`
-      + `<div class="cq-cur-price"><div class="cq-cur-label">견적서 단가</div><div class="cq-cur-won">${esc(priceOr(r.theirs))}</div></div></div></div>`
+      + `<div class="cq-cur-row"><div class="cq-cur-meta"><div>${esc(specX(r.spec))}</div><div>수량 ${esc(qtyText(q0.qty, q0.unit))}</div></div>`
+      + `<div class="cq-cur-price"><div class="cq-cur-label">견적서 단가</div><div class="cq-cur-won">${esc(priceOr(q0.theirs))}</div></div></div></div>`
       + '<div class="cq-mg cq-mg-head"><span>구매 가능 상품</span><span>구매 단가</span><span></span></div>');
+    const mineConv = matched && r.quote_orig ? { unit: r.unit, theirs: r.theirs, qty: r.qty } : null;   // 판매 단위를 맞춘 줄(안내 문장은 보이지 않음 — 12-11)
     const list = document.createElement('div');
     const altRow = (a) => {
       const row = document.createElement('div');
       row.className = 'cq-mg cq-mr';
-      const d = r.theirs == null || a.cmp === false || (a.same_product && r.unit_diff) ? null : a.price - r.theirs;
+      const base = a.conv ? a.conv.theirs : q0.theirs;   // 이 상품의 판매 단위에 맞춘 견적서 단가
+      const qty = a.conv ? a.conv.qty : q0.qty;
+      const d = base == null || a.cmp === false || (a.same_product && r.unit_diff) ? null : a.price - base;
       const why = a.kind === 'same' && a.same_product ? '동일 상품' : (CMP_WHY[a.kind] || '');
       const low = a.kind === 'grade' || a.kind === 'thin';
       const left = document.createElement('div');
       left.style.minWidth = '0';
       left.appendChild(nameCell(a.name, a.spec, false));
-      left.insertAdjacentHTML('beforeend', `<div class="cq-why${low ? ' is-low' : ''}">${esc(why)}${a.tip ? `<button type="button" class="cq-tip" aria-label="주의 안내: ${esc(a.tip)}">${SVG_TIP}<span class="cq-bub" role="tooltip">${esc(a.tip)}</span></button>` : ''}</div>`
-        + ((a.thin && a.thin.notes) || []).map(n => `<div class="cq-note">${esc(n)}</div>`).join(''));
+      // 얇은 블록 안내(두께 차이·용도 표기)는 줄 아래가 아니라 ⓘ 말풍선 안에(12-11 마스터님 — 줄 높이)
+      const notes = ((a.thin && a.thin.notes) || []).join(' ');   // 두께 차이·용도 표기는 한 문단으로 이어서(12-11)
+      const tipLines = (notes ? [notes] : []).concat(a.tip ? [a.tip] : []);
+      left.insertAdjacentHTML('beforeend', `<div class="cq-why${low ? ' is-low' : ''}">${esc(why)}${tipLines.length ? `<button type="button" class="cq-tip" aria-label="안내: ${esc(tipLines.join(' '))}">${SVG_TIP}<span class="cq-bub" role="tooltip">${tipLines.map(t => `<span class="cq-bub-line">${esc(t)}</span>`).join('')}</span></button>` : ''}</div>`);
       row.appendChild(left);
       row.insertAdjacentHTML('beforeend', `<div class="cq-mp"><div style="font-size:13px;font-weight:700;color:${fgOf(d)}">${esc(won(a.price))}</div>${diffHtml(d)}</div>`);
-      row.appendChild(addBtn(a.name + ' ' + (a.spec || ''), () => a.kind === 'thin' && a.thin ? placeModal(a, () => cmpAdd(a.product_id, r.qty))
-        : a.tip ? warnModal(a.tip, () => cmpAdd(a.product_id, r.qty)) : cmpAdd(a.product_id, r.qty)));
+      row.appendChild(addBtn(a.name + ' ' + (a.spec || ''), () => a.kind === 'thin' ? cmpAdd(a.product_id, qty)   // 얇은 블록은 바로 담기(12-11 마스터님)
+        : a.tip ? warnModal(a.tip, () => cmpAdd(a.product_id, qty)) : cmpAdd(a.product_id, qty)));
       list.appendChild(row);
     };
-    if (matched) altRow({ product_id: r.product_id, name: r.our_name, spec: r.our_spec, price: r.ours, kind: 'same', same_product: true, tip: '' });
+    if (matched) altRow({ product_id: r.product_id, name: r.our_name, spec: r.our_spec, price: r.ours, kind: 'same', same_product: true, tip: '',
+      conv: mineConv });
     (r.alts || []).forEach(altRow);
     inner.appendChild(list);
     const dlg = openCmpModal(inner, opener, 'dialog');
