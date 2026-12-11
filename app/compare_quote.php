@@ -3,7 +3,7 @@ declare(strict_types=1);
 /**
  * 비교견적 (app/compare_quote.php) — AI 빠른 상담 창 '비교견적 해보기'(마스터님 결정 2026-12-07~09, 시안 'CompareQuoteAfter')
  *
- * 흐름: 다른 업체 견적서 사진 → CLOVA OCR(General, 표 추출) → gpt-4o-mini 1회로 품목·규격·수량·단가·부가세 표기·합계를 JSON 으로
+ * 흐름: 다른 업체 견적서 사진 → CLOVA OCR(General, 표 추출) → AI 1회(config openai.compare_model — gpt-6-luna, 2026-12-10 이전 gpt-4o-mini)로 품목·규격·수량·단가·부가세 표기·합계를 JSON 으로
  *       → 부가세 기준 맞추기(우리 가격 = 부가세 별도) → 같은 상품 찾기(app/quick_match.php) → 회원가(개인·기업)로 비교 + 대안.
  * 부가세(12-09 결정): ① 견적서 글자(부가세 포함/별도) ② 없으면 ×1.1 계산(품목 합계 ↔ 공급가액·합계) ③ 그래도 모르면 고객에게 묻는다.
  * 대안(12-08·09 결정):
@@ -120,7 +120,7 @@ function cmp_clova_read(string $bytes, string $mime, ?array &$fail = null): ?str
     return null;
 }
 
-/** OCR 글·표 → gpt-4o-mini 1회 → 품목 JSON 글. 실패 시 null + $fail */
+/** OCR 글·표 → AI 1회(compare_model) → 품목 JSON 글. 실패 시 null + $fail */
 function cmp_llm_items(array $ocr, ?array &$fail = null): ?string
 {
     global $config;
@@ -129,11 +129,14 @@ function cmp_llm_items(array $ocr, ?array &$fail = null): ?string
     $fail   = null;
     if ($apiKey === '') { $fail = ['no_key', 'config openai.api_key 비어 있음', []]; return null; }
     $src = "[OCR 글]\n" . mb_substr($ocr['text'], 0, 6000) . ($ocr['tables'] ? "\n\n[표]\n" . mb_substr(implode("\n\n", $ocr['tables']), 0, 6000) : '');
-    $body = json_encode([
-        'model'           => 'gpt-4o-mini',
+    $model = (string) ($config['openai']['compare_model'] ?? 'gpt-6-luna');
+    $effort = (string) ($config['openai']['compare_effort'] ?? 'none');
+    $extra  = rag_model_params($model, $effort);
+    if (($extra['reasoning_effort'] ?? 'none') === 'none') { $extra['temperature'] = 0; }   // 추론을 켠 추론 모델은 temperature 기본값(1)만 받는다
+    $body = json_encode($extra + [
+        'model'           => $model,
         'response_format' => ['type' => 'json_object'],
-        'temperature'     => 0,
-        'max_tokens'      => 1500,
+        rag_max_tokens_key($model) => 1500,
         'messages'        => [['role' => 'system', 'content' => CMP_PROMPT], ['role' => 'user', 'content' => $src]],
     ], JSON_UNESCAPED_UNICODE);
     $info = [];
@@ -181,7 +184,7 @@ function cmp_parse(string $json): ?array
             'spec'    => $spec,
             'read'    => $read,
             'qty'     => is_numeric($it['qty'] ?? null) && (float) $it['qty'] > 0 ? (float) $it['qty'] : null,
-            'unit'    => mb_substr(quick_photo_scrub((string) ($it['unit'] ?? '')), 0, 8),
+            'unit'    => cmp_unit_text(mb_substr(quick_photo_scrub((string) ($it['unit'] ?? '')), 0, 8)),
             'price'   => cmp_num($it['unit_price'] ?? null),
             'unclear' => !empty($it['unclear']),
         ];
@@ -778,12 +781,19 @@ function cmp_build(array $parsed, string $vatMode, string $tier, callable $find,
     ];
 }
 
+/** 견적서 단위 표기 맞추기 (순수 함수): m2·M2·㎡ → m², m3·㎥ → m³ (마스터님 12-10 — 사이트 상품 단위와 같게) */
+function cmp_unit_text(string $u): string
+{
+    $u = trim($u);
+    $u = (string) preg_replace('/^(?:[mM]\^?2|㎡)$/u', 'm²', $u);
+    return (string) preg_replace('/^(?:[mM]\^?3|㎥)$/u', 'm³', $u);
+}
+
 /** 위 결과 → 표 위 안내 글 (순수 함수, 시안 문장) */
 function cmp_summary(array $r, string $vatBasis): string
 {
     $read = count($r['rows']) + count($r['miss']);
-    $s = "견적서에서 품목 {$read}개를 읽어 같은 제품 " . count($r['rows']) . '개를 찾았습니다. '
-        . ($r['tier'] === 'corporate' ? '기업회원가' : '개인회원가') . '로 비교했습니다.';
+    $s = "견적서에서 확인한 {$read}개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.";   // 회원 등급 이름은 쓰지 않음(마스터님 12-10)
     if ($r['miss']) { $s .= ' 일치하는 상품이 없는 ' . count($r['miss']) . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['no_price']) { $s .= ' 견적서에 단가가 없는 ' . $r['no_price'] . '개 품목은 토목몰 단가만 표시했고 상품 금액에서 뺐습니다.'; }
     // 판매 단위를 바꿔 비교한 품목(unit_conv)은 안내 글에 쓰지 않는다(12-11 마스터님)

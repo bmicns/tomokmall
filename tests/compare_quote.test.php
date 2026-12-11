@@ -265,11 +265,14 @@ ok('부가세 포함 단가 → 별도(10,450 → 9,500)', $b['rows'][0]['theirs
 ok('합계: 단가 있는 같은 제품만(경계석 30개) — 없는 상품·단가 없는 줄 제외', $b['totals'] === ['their' => 285000, 'our' => 276000, 'gap' => -9000, 'pct' => 3.2] && $b['no_price'] === 1, $b['totals']);
 ok('없는 상품 줄에 대안', array_column($b['miss'][0]['alts'], 'product_id') === [20, 21, 23, 24]);
 $sum = cmp_summary($b, 'text');
-ok('안내 글: 읽은 수·찾은 수·회원가·제외·단가 없음·부가세·10개 넘음', str_contains($sum, '품목 4개를 읽어 같은 제품 2개를 찾았습니다. 개인회원가로 비교했습니다.')
+ok('안내 글: 확인한 수·제외·단가 없음·부가세·10개 넘음(회원 등급 이름 없음 — 12-10)', str_starts_with($sum, '견적서에서 확인한 4개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.')
+    && !str_contains($sum, '회원가')
     && str_contains($sum, '일치하는 상품이 없는 2개 품목은 금액 비교에서 제외했습니다.') && str_contains($sum, '단가가 없는 1개 품목')
     && str_contains($sum, '부가세 포함 금액으로 확인되어') && str_contains($sum, '나눠 찍어'), $sum);
 ok('안내 글: 고객이 답한 부가세', str_contains(cmp_summary($b, 'answer'), '부가세 포함 금액이라고 하셔서')
-    && str_contains(cmp_summary(['vat' => 'ex'] + $b, 'answer'), '부가세 별도 금액으로 비교했습니다.') && str_contains(cmp_summary(['tier' => 'corporate'] + $b, ''), '기업회원가'));
+    && str_contains(cmp_summary(['vat' => 'ex'] + $b, 'answer'), '부가세 별도 금액으로 비교했습니다.') && !str_contains(cmp_summary(['tier' => 'corporate'] + $b, ''), '회원가'));
+ok('단위 표기: m2·M2·㎡ → m², m3·㎥ → m³, 그 밖은 그대로', cmp_unit_text('m2') === 'm²' && cmp_unit_text(' M2 ') === 'm²' && cmp_unit_text('㎡') === 'm²'
+    && cmp_unit_text('m^2') === 'm²' && cmp_unit_text('m3') === 'm³' && cmp_unit_text('㎥') === 'm³' && cmp_unit_text('m') === 'm' && cmp_unit_text('개') === '개' && cmp_unit_text('m²') === 'm²');
 ok("안내 글에 ' · ' 묶음 없음", !str_contains($sum, ' · '));
 // 판매 단위: 견적서 m² ↔ 우리 상품 '개' → 같은 규격의 m² 상품으로 바꿈, 없으면 견적서 단가·수량을 우리 단위로 맞춤, 맞출 수 없으면 금액 비교에서 뺌
 $clayEa = $row(90, '점토블럭', '230*114*60T_레드', 720, '케이토목', '개');
@@ -392,13 +395,13 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     ok('비교 표(compare_quote): 같은 제품 1줄·없는 상품 1줄·개인회원가', ($d['ok'] ?? false) && ($ev['type'] ?? '') === 'compare_quote' && count($ev['rows'] ?? []) === 1
         && count($ev['miss'] ?? []) === 1 && ($ev['tier'] ?? '') === 'customer' && ($ev['rows'][0]['theirs'] ?? 0) === 999999, $d);
     ok("'나' 글은 비교견적 앞머리(화면은 '견적서 사진 1장')", str_starts_with((string) ($d['asked'] ?? ''), CMP_PREFIX));
-    ok('안내 글: 시안 문장', str_contains((string) ($d['text'] ?? ''), '품목 2개를 읽어 같은 제품 1개를 찾았습니다.'), $d['text'] ?? '');
+    ok('안내 글: 시안 문장', str_contains((string) ($d['text'] ?? ''), '견적서에서 확인한 2개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.'), $d['text'] ?? '');
     $r1 = json_decode((string) @file_get_contents("{$tmp}/req-1.json"), true);
     $h1 = json_decode((string) @file_get_contents("{$tmp}/hdr-1.json"), true);
     ok('CLOVA 요청: V2·표 추출·사진 base64·비밀키 머리글', ($r1['version'] ?? '') === 'V2' && ($r1['enableTableDetection'] ?? false) === true
         && ($r1['images'][0]['format'] ?? '') === 'png' && ($r1['images'][0]['data'] ?? '') !== '' && ($h1['X-OCR-SECRET'] ?? $h1['X-Ocr-Secret'] ?? '') === 'test-not-a-secret');
     $r2 = json_decode((string) @file_get_contents("{$tmp}/req-2.json"), true);
-    ok('AI 요청: gpt-4o-mini 1회·글만(사진 없음)·전화번호 지움', ($r2['model'] ?? '') === 'gpt-4o-mini' && !is_file("{$tmp}/req-3.json")
+    ok('AI 요청: gpt-6-luna(추론 none) 1회·글만(사진 없음)·전화번호 지움', ($r2['model'] ?? '') === 'gpt-6-luna' && ($r2['reasoning_effort'] ?? '') === 'none' && isset($r2['max_completion_tokens']) && !isset($r2['max_tokens']) && !is_file("{$tmp}/req-3.json")
         && !str_contains((string) json_encode($r2), 'base64') && !str_contains((string) json_encode($r2, JSON_UNESCAPED_UNICODE), '9876'));
     $saved = $pdo->prepare('SELECT messages FROM ai_sessions WHERE session_key = ?');
     $saved->execute([$sid]);

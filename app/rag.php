@@ -997,6 +997,119 @@ function rag_log_chat(
  * OpenAI API POST — 단순 curl (기본 45초 타임아웃)
  * 반환: 응답 JSON 문자열, 실패 시 false. $info 에 관리자 기록용 상세(errno·HTTP 코드·걸린 시간)를 채운다.
  */
+/** 추론 모델(gpt-5·gpt-6 계열)인지 (순수 함수) — 이 계열은 max_tokens·temperature·도구 호출 방식이 gpt-4o 와 다르다 */
+function rag_is_reasoning_model(string $model): bool
+{
+    return preg_match('/^gpt-(5|6)/', $model) === 1;
+}
+
+/** 모델별 추가 설정(Chat Completions) — 추론 모델만 reasoning_effort 를 붙인다 (순수 함수) */
+function rag_model_params(string $model, string $effort = 'none'): array
+{
+    return rag_is_reasoning_model($model) ? ['reasoning_effort' => $effort] : [];
+}
+
+/** 답 길이 한도 칸 이름 — 추론 모델은 max_tokens 를 받지 않고 max_completion_tokens 만 받는다 (순수 함수) */
+function rag_max_tokens_key(string $model): string
+{
+    return rag_is_reasoning_model($model) ? 'max_completion_tokens' : 'max_tokens';
+}
+
+/**
+ * Chat Completions 요청 → Responses API 요청 (순수 함수, 2026-12-10).
+ * 추론 모델은 Chat Completions 에서 도구 호출과 추론(reasoning_effort low 이상)을 함께 쓸 수 없다(OpenAI 400 — /v1/responses 를 쓰라고 답함).
+ * 추론을 끄면(none) 답 안에 초안과 고친 글을 이어 쓰는 일이 잦아(시험 35턴 중 8턴) 상담은 Responses API + 추론 low 로 보낸다.
+ */
+function rag_responses_payload(array $chat, string $effort): array
+{
+    $input = [];
+    foreach ((array) ($chat['messages'] ?? []) as $m) {
+        $role = (string) ($m['role'] ?? '');
+        if ($role === 'tool') {
+            $input[] = ['type' => 'function_call_output', 'call_id' => (string) ($m['tool_call_id'] ?? ''), 'output' => (string) ($m['content'] ?? '')];
+            continue;
+        }
+        if ($role === 'assistant' && !empty($m['tool_calls'])) {
+            if ((string) ($m['content'] ?? '') !== '') { $input[] = ['role' => 'assistant', 'content' => (string) $m['content']]; }
+            foreach ((array) $m['tool_calls'] as $tc) {
+                $input[] = ['type' => 'function_call', 'call_id' => (string) ($tc['id'] ?? ''), 'name' => (string) ($tc['function']['name'] ?? ''),
+                            'arguments' => (string) ($tc['function']['arguments'] ?? '{}')];
+            }
+            continue;
+        }
+        $input[] = ['role' => $role, 'content' => (string) ($m['content'] ?? '')];
+    }
+    $tools = [];
+    foreach ((array) ($chat['tools'] ?? []) as $t) {
+        $f = (array) ($t['function'] ?? []);
+        $tools[] = ['type' => 'function', 'name' => (string) ($f['name'] ?? ''), 'description' => (string) ($f['description'] ?? ''),
+                    'parameters' => $f['parameters'] ?? ['type' => 'object', 'properties' => new stdClass()]];
+    }
+    $choice = $chat['tool_choice'] ?? 'auto';
+    if (is_array($choice)) { $choice = ['type' => 'function', 'name' => (string) ($choice['function']['name'] ?? '')]; }
+    return ['model' => (string) ($chat['model'] ?? ''), 'input' => $input, 'tools' => $tools, 'tool_choice' => $choice,
+            'reasoning' => ['effort' => $effort], 'store' => false];
+}
+
+/** Responses API 응답 → Chat Completions 응답 모양 (순수 함수) — rag_process 는 한 가지 모양만 읽는다 */
+function rag_responses_to_chat(array $resp): array
+{
+    if (!empty($resp['error'])) { return ['error' => $resp['error']]; }
+    $text  = '';
+    $calls = [];
+    foreach ((array) ($resp['output'] ?? []) as $item) {
+        $type = (string) ($item['type'] ?? '');
+        if ($type === 'message') {
+            foreach ((array) ($item['content'] ?? []) as $c) {
+                if (($c['type'] ?? '') === 'output_text') { $text .= (string) ($c['text'] ?? ''); }
+            }
+        } elseif ($type === 'function_call') {
+            $calls[] = ['id' => (string) ($item['call_id'] ?? ''), 'type' => 'function',
+                        'function' => ['name' => (string) ($item['name'] ?? ''), 'arguments' => (string) ($item['arguments'] ?? '{}')]];
+        }
+    }
+    $message = ['role' => 'assistant', 'content' => $text !== '' ? $text : null];
+    if ($calls) { $message['tool_calls'] = $calls; }
+    return ['choices' => [['index' => 0, 'message' => $message, 'finish_reason' => $calls ? 'tool_calls' : 'stop']], 'usage' => $resp['usage'] ?? null];
+}
+
+/** 모델이 답 끝에 붙인 끝 표시 글자('[END]'·'[PROMPT]' 뒤는 같은 답을 다시 쓴 것 — 시험 12-10)를 잘라 낸다 (순수 함수) */
+function rag_model_text_clean(string $text): string
+{
+    $cut = preg_split('/\s*\[(?:END|PROMPT)\]/u', $text, 2);
+    return rtrim((string) ($cut[0] ?? $text));
+}
+
+/**
+ * 상담 AI 호출 1회 — 요청($payload)과 돌려주는 JSON 글 모두 Chat Completions 모양.
+ * 추론 모델 + 도구 + 실제 OpenAI 주소면 Responses API(추론 $config openai.effort, 기본 low)로 바꿔 보내고 응답을 같은 모양으로 되돌린다.
+ * 테스트 목업 주소(127.0.0.1)나 추론 'none' 이면 Chat Completions 그대로(추론 모델은 reasoning_effort none).
+ * OpenAI 안전 검사가 같은 요청을 드물게 막을 때(code pc_blocked — 시험 161회 중 1회)는 남은 시간 안에서 한 번 더 보낸다.
+ */
+function rag_chat_call(string $chatUrl, array $payload, string $apiKey, ?array &$info = null, int $timeout = 45): string|false
+{
+    global $config;
+    $model   = (string) ($payload['model'] ?? '');
+    $effort  = (string) ($config['openai']['effort'] ?? 'low');
+    $headers = ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey];
+    $useResponses = rag_is_reasoning_model($model) && $effort !== 'none' && !empty($payload['tools'])
+        && $chatUrl === 'https://api.openai.com/v1/chat/completions';
+    $begin = microtime(true);
+    for ($try = 1; ; $try++) {
+        $left = max(1, (int) ceil($timeout - (microtime(true) - $begin)));
+        if ($useResponses) {
+            $raw = rag_curl_post('https://api.openai.com/v1/responses', (string) json_encode(rag_responses_payload($payload, $effort), JSON_UNESCAPED_UNICODE), $headers, $info, $left);
+            if ($raw !== false && is_array($d = json_decode($raw, true))) {
+                $raw = (string) json_encode(rag_responses_to_chat($d), JSON_UNESCAPED_UNICODE);
+            }
+        } else {
+            $raw = rag_curl_post($chatUrl, (string) json_encode(rag_model_params($model) + $payload), $headers, $info, $left);
+        }
+        $blocked = $raw !== false && $try === 1 && str_contains($raw, 'pc_blocked') && ($timeout - (microtime(true) - $begin)) >= 15;
+        if (!$blocked) { return $raw; }
+    }
+}
+
 function rag_curl_post(string $url, string $body, array $headers, ?array &$info = null, int $timeout = 45): string|false
 {
     // 운영 서버 DNS 가 느리거나 멈출 때가 있어(ai-fail.log 12-01~04 'Resolving timed out after 10000 milliseconds' 4건) — 2026-12-09:
@@ -2073,7 +2186,9 @@ function rag_similar_lead(string $text, array $similars): string
         }
         $keep[] = $ln;
     }
-    $body = trim((string) preg_replace('/\n{3,}/u', "\n\n", implode("\n", $keep)));
+    $body = implode("\n", $keep);
+    if ($detail !== '') { $body = str_replace($detail, '', $body); }   // 무엇이 다른지(detail)는 서버가 둘째 줄에 한 번만 — 모델이 따로 쓴 같은 문장은 뺀다(gpt-6-luna 시험 12-10)
+    $body = trim((string) preg_replace('/\n{3,}/u', "\n\n", (string) preg_replace('/^[ \t]+$/mu', '', $body)));
     return $lead . ($detail !== '' ? "\n" . $detail : '') . ($body !== '' ? "\n\n" . $body : '');
 }
 
@@ -3099,7 +3214,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     }
 
     for ($iter = 0; $iter < $maxIter; $iter++) {
-        $body = json_encode([
+        $payload = [
             'model'       => $model,
             'stream'      => false,
             'tools'       => ai_tool_definitions(),
@@ -3107,7 +3222,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
                 : ($forceAdd ? ['type' => 'function', 'function' => ['name' => 'add_to_cart']]
                 : ($forceUpdate ? ['type' => 'function', 'function' => ['name' => 'update_cart']] : 'auto')),
             'messages'    => $oaiMessages,
-        ]);
+        ];
         $forceSearch = false;
         $forceAdd    = false;
         $forceUpdate = false;
@@ -3120,13 +3235,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
                 ['step' => $iter + 1, 'elapsed' => round(microtime(true) - $started, 1)], $failExtra);
         }
         $curlInfo = [];
-        $raw = rag_curl_post(
-            $chatUrl,
-            $body,
-            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
-            $curlInfo,
-            min(45, $left)
-        );
+        $raw = rag_chat_call($chatUrl, $payload, $apiKey, $curlInfo, min(45, $left));
         $failCtx = $curlInfo + ['step' => $iter + 1, 'elapsed' => round(microtime(true) - $started, 1)];
         if ($raw === false) {
             [$fc, $fd] = rag_fail_from_curl($curlInfo);
@@ -3143,7 +3252,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
         $choice       = $resp['choices'][0]     ?? [];
         $message      = $choice['message']       ?? [];
         $finishReason = $choice['finish_reason'] ?? 'stop';
-        $content      = $message['content']      ?? '';
+        $content      = rag_model_text_clean((string) ($message['content'] ?? ''));
         $toolCalls    = $message['tool_calls']   ?? [];
 
         $noTool = empty($toolCalls);   // 도구를 지정해 강제로 부르면 finish_reason 이 'stop' 으로 온다 — 도구 호출이 있으면 실행
@@ -3269,10 +3378,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     if (!$answered) {
         $left = (int) floor(RAG_TIME_BUDGET - (microtime(true) - $started));
         $curlInfo = [];
-        $raw = $left < 8 ? false : rag_curl_post($chatUrl, json_encode(['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages]),
-            ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], $curlInfo, min(45, max(1, $left)));
+        $raw = $left < 8 ? false : rag_chat_call($chatUrl, ['model' => $model, 'stream' => false, 'tools' => ai_tool_definitions(), 'tool_choice' => 'none', 'messages' => $oaiMessages],
+            $apiKey, $curlInfo, min(45, max(1, $left)));
         $final = $raw === false ? null : json_decode($raw, true);
-        $content = (string) ($final['choices'][0]['message']['content'] ?? '');
+        $content = rag_model_text_clean((string) ($final['choices'][0]['message']['content'] ?? ''));
         if ($content !== '') {
             $responseText .= ($responseText !== '' ? "\n" : '') . $content;
         } elseif ($responseText === '' && $preToolText === '') {

@@ -44,8 +44,10 @@
   // 추천 제품 표·직접 담기(마스터님 요청 12-09 — app/features.php FEATURE_AI_QUICK_PICK_TABLE): 답 아래 추천 표, 줄마다 [담기]
   const PICK = panel.dataset.pick === '1';
   const COMPARE_ON = PHOTO_ON && panel.dataset.compare === '1';
-  let REGIONS = [];
-  try { REGIONS = JSON.parse(panel.dataset.regions || '[]'); } catch (e) {}
+  // 견적 목록 도착지·경유지 = 시·도 + 시·군·구(견적 요청 화면과 같은 목록 — public/assets/freight-region.js, 시안 QuickListFreightAfter 12-10)
+  let FR_DATA = null;
+  try { FR_DATA = JSON.parse(panel.dataset.fr || 'null'); } catch (e) {}
+  let frUi = null;           // 배송 지역 칸(다시 그려도 드롭다운은 그대로 둠)
 
   let state = load();
   let busy = false;
@@ -437,12 +439,73 @@
   // 권장 수량 '수량 안내' 레이어(기존 상담 표와 같게 — public/assets/qty-tip.js, 12-01). 서버가 기억한 근거(qty_basis)가 있는 품목만
   const tipOf = it => (typeof qtyTipRows === 'function' && it.qty_basis) ? qtyTipRows(it.qty_basis) : null;
 
+  // 하단 안내 = 견적 요청 화면과 같은 문장(마스터님 12-10)
+  const FR_NOTES = [
+    '※ 예상 운반비는 부가세 별도, 지게차 상하차·편도 기준입니다.',
+    '※ 크레인·수작업 하차 또는 대형차 진입이 어려운 현장은 추가 운반비가 발생할 수 있습니다.',
+    '※ 중량 미확인 품목은 운반비 산정에서 제외되며, 최종 운반비는 담당자 확인 후 안내·확정됩니다.',
+    '※ 저상(로베드) 차량이 필요한 화물은 운반비를 별도 안내드립니다.'
+  ];
+  const FR_CLS = { sel: '', ic: 'qc-fic', qw: 'qc-fqw', q: 'qc-fq', sg: 'qc-fsg' };
+
+  // 배송 지역 칸: 출발지(업체 지역, 한 줄) + 도착지 시·도·시·군·구 + '경유지 추가' 체크 → 경유지 시·도·시·군·구
+  function frBuild() {
+    const box = document.createElement('div');
+    box.className = 'qc-region';
+    box.innerHTML = '<div class="qc-region-title">배송 지역</div>'
+      + '<div class="qc-fl"><span class="qc-lb">출발지</span><span class="qc-fv"></span></div>'
+      + '<div class="qc-fl qc-fl-to"><span class="qc-lb">도착지</span><div class="qc-dds" data-fr="dest"></div></div>'
+      + '<div class="qc-fl qc-fl-via"><span class="qc-lb"></span><label class="qc-vchk"><input type="checkbox">경유지 추가</label></div>'
+      + '<div class="qc-fl qc-fl-to" data-fr="via-row" hidden><span class="qc-lb">경유지</span><div class="qc-dds" data-fr="via"></div></div>';
+    const ui = {
+      box, from: box.querySelector('.qc-fv'), destHost: box.querySelector('[data-fr="dest"]'),
+      viaHost: box.querySelector('[data-fr="via"]'), viaRow: box.querySelector('[data-fr="via-row"]'),
+      viaOn: box.querySelector('.qc-vchk input'), dest: null, via: null, sid: state.sid
+    };
+    ui.viaOn.addEventListener('change', () => {
+      ui.viaRow.hidden = !ui.viaOn.checked;
+      if (!ui.viaOn.checked && quote && quote.via) frSend();
+    });
+    return ui;
+  }
+  function frMake(host, name, value) {
+    if (typeof window.FreightRegion !== 'function' || !FR_DATA) return null;
+    return window.FreightRegion(host, { data: FR_DATA, cls: FR_CLS, name, value: value || '', autoOpen: true, noSearch: true, onChange: () => frSend() });
+  }
+  // 서버 견적 표의 지역과 화면 드롭다운 맞추기(다른 대화로 바뀌었거나 상담에서 지역을 말한 경우만 다시 만듦)
+  function frSync() {
+    const from = [...new Set((quote.from || []).map(o => o.vendor ? o.label + '(' + o.vendor + ')' : o.label))];   // 예: 경기도 평택시(상용콘크리트), 경기 화성시(동아산업)
+    frUi.from.textContent = from.length ? from.join(', ') : '-';
+    const rk = quote.region_key || '', vk = quote.via || '';
+    if (!frUi.dest || frUi.dest.get() !== rk) frUi.dest = frMake(frUi.destHost, '도착지', rk);
+    if (vk && !frUi.viaOn.checked) { frUi.viaOn.checked = true; frUi.viaRow.hidden = false; }
+    if (!frUi.via || (vk && frUi.via.get() !== vk)) frUi.via = frMake(frUi.viaHost, '경유지', vk);
+  }
+  function frSend() {
+    if (!frUi || !quote) return;
+    const region = frUi.dest ? frUi.dest.get() : '';
+    const via = frUi.viaOn.checked && frUi.via ? frUi.via.get() : '';
+    if (region === (quote.region_key || '') && via === (quote.via || '')) return;
+    quote.region_key = region || null; quote.region = region || null; quote.via = via || null;   // 응답 전에 다시 그려도 고른 값이 유지되게
+    listChange({ action: 'region', region, via }, '배송 지역을 바꾸지 못했어요. 다시 시도해 주세요.');
+  }
+  // 예상 운반비 ⓘ 말풍선(마우스를 올리거나 초점·누르면): 업체마다 운임·출발지·경유지·거리·차량
+  function frTip(parts, via) {
+    const vr = parts.map(p => `<div class="qc-vr">
+        <div class="qc-vr-h"><span>${esc(p.vendor || p.label)}</span><span>${won(parseInt(p.freight, 10) || 0)}</span></div>
+        <dl><dt>출발지</dt><dd>${esc(p.label)}</dd>${via ? `<dt>경유지</dt><dd>${esc(via)}</dd>` : ''}<dt>거리</dt><dd>약 ${Math.round(Number(p.km) || 0).toLocaleString('ko-KR')}km</dd><dt>차량</dt><dd>${esc(p.trucks)}</dd></dl>
+        ${p.len_note ? `<p class="qc-vr-why">${esc(p.len_note)}</p>` : ''}
+      </div>`).join('');
+    return `<span class="qc-tipw"><button type="button" class="qc-tipb" data-act="frtip" data-key="frtip" aria-label="업체별 운반비 보기" aria-expanded="false" aria-describedby="qc-fr-tip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg></button><div class="qc-tip" id="qc-fr-tip" role="tooltip"><div class="qc-tip-t">업체별 운반비</div>${vr}</div></span>`;
+  }
+
   function renderList() {
     if (typeof closeQtyTip === 'function') closeQtyTip(false);   // 다시 그리면 버튼이 바뀌므로 열린 레이어는 닫음
     const keep = document.activeElement && listBox.contains(document.activeElement) ? document.activeElement.dataset.key : '';
     const items = quote ? (quote.items || []) : [];
     reqBtn.disabled = false;
     if (!items.length) {
+      frUi = null;
       listBox.innerHTML = '<div class="qc-empty">아직 담은 제품이 없어요.<br>대화에서 자재를 물어보면 여기에 쌓여요.</div>';
       return;
     }
@@ -474,31 +537,31 @@
         </div>`;
     }).join('');
 
-    const region = quote.region || '';
+    // 처음 그릴 때(또는 빈 목록 다음)만 틀을 만들고, 배송 지역 칸은 그대로 두어 열린 드롭다운·고른 값이 유지되게
+    if (!frUi || !listBox.contains(frUi.box)) {
+      listBox.innerHTML = '<div class="qc-items"></div>';
+      frUi = frBuild();
+      listBox.appendChild(frUi.box);
+      const sum = document.createElement('div'); sum.className = 'qc-sum'; listBox.appendChild(sum);
+      const nts = document.createElement('ul'); nts.className = 'qc-nts';
+      FR_NOTES.forEach(t => { const li = document.createElement('li'); li.textContent = t; nts.appendChild(li); });
+      listBox.appendChild(nts);
+    }
+    listBox.querySelector('.qc-items').innerHTML = rows;
+    frSync();
+
     const f = quote.freight || {};
     const st = f.status || 'none';
-    // 수량 미정(0) 품목이 있으면 서버는 중량을 몰라 운반비를 계산하지 않음 — 수량을 정하라고 안내(계산은 그대로)
-    const undecided = st === 'missing_weight' && items.some(it => (parseInt(it.quantity, 10) || 0) <= 0);
-    const fText = !region || st === 'none' ? '-' : st === 'ok' ? won(f.amount) : st === 'negotiate' ? '별도 협의' : undecided ? '-' : '별도 확인';   // 수량 미정 품목이 있으면 '-'(11-26 사용자 요청)
-    const note = !region ? '현장 시·도를 골라 주세요'
-      : st === 'ok' ? region + ' · 예상 운반비 ' + won(f.amount)
-      : st === 'negotiate' ? region + ' · 운반비 별도 협의'
-      : undecided ? region + ' · 수량을 정하면 운반비가 계산돼요' : region + ' · 운반비 별도 확인';
-    const chips = REGIONS.map(r => `<button type="button" class="qc-rg" data-act="region" data-region="${esc(r)}" data-key="rg-${esc(r)}" aria-pressed="${r === region ? 'true' : 'false'}">${esc(r)}</button>`).join('');
+    // 수량 미정(0) 품목이 있으면 서버가 운반비를 계산하지 않음(undecided) — 표기 '-'(11-26 사용자 요청)
+    const fText = st === 'ok' ? won(f.amount) : st === 'negotiate' ? '별도 안내' : (st === 'missing_weight' || st === 'error') ? '별도 확인' : '-';
+    const parts = st === 'ok' ? (f.parts || []) : [];
     const goods = parseInt(quote.goods_total, 10) || 0;
     const hasFinal = quote.final !== null && quote.final !== undefined;
-    listBox.innerHTML = `<div class="qc-items">${rows}</div>
-      <div class="qc-region">
-        <div class="qc-region-head"><span class="qc-region-title">배송 지역</span><span class="qc-region-note${region ? ' is-on' : ''}">${esc(note)}</span></div>
-        <div class="qc-regions" role="group" aria-label="배송 지역 (시·도)">${chips}</div>
-      </div>
-      <div class="qc-sum">
+    listBox.querySelector('.qc-sum').innerHTML = `
         <div class="qc-row"><span>상품 합계</span><span>${won(goods)}${quote.has_inquiry ? ' + 문의' : ''}</span></div>
-        <div class="qc-row"><span>예상 운반비</span><span>${esc(fText)}</span></div>
+        <div class="qc-row"><span class="qc-fz">예상 운반비${parts.length ? frTip(parts, f.via) : ''}</span><span>${esc(fText)}</span></div>
         <div class="qc-row"><span>부가세 10%</span><span>${quote.vat === null || quote.vat === undefined ? '-' : won(quote.vat)}</span></div>
-        <div class="qc-total"><span>예상 합계</span><span class="qc-total-val">${hasFinal ? won(quote.final) : '담당자 문의'}${quote.has_inquiry && hasFinal ? '<small>+ 가격 문의 품목</small>' : ''}</span></div>
-      </div>
-      <p class="qc-ship-note">운반비는 화물 시세 기준 <b>예상치(참고용)</b>이며, 실제 금액은 견적요청시 확정됩니다.</p>`;
+        <div class="qc-total"><span>예상 합계</span><span class="qc-total-val">${hasFinal ? won(quote.final) : '담당자 문의'}${quote.has_inquiry && hasFinal ? '<small>+ 가격 문의 품목</small>' : ''}</span></div>`;
     if (keep) {
       const el = listBox.querySelector(`[data-key="${CSS.escape(keep)}"]`);
       if (el && !el.disabled) el.focus();
@@ -555,13 +618,15 @@
     else if (act === 'del') {
       const it = (quote.items || []).find(x => (parseInt(x.product_id, 10) || 0) === pid);
       clearTimeout(qtyTimers[pid]);
+      // 화면에서 바로 빼고(금액·운반비는 서버 응답으로 바뀜), 실패하면 응답의 목록으로 되돌림 — 마스터님 12-10 '삭제가 느림'
+      quote.items = (quote.items || []).filter(x => (parseInt(x.product_id, 10) || 0) !== pid);
+      listSeq++; syncBadge(); renderList(); tabList.focus();
       listChange({ action: 'remove', product_id: pid }, '빼지 못했어요. 다시 시도해 주세요.')
-        .then(d => { if (d && d.ok) { toast((it ? it.name : '제품') + ' 뺐어요'); tabList.focus(); } });
-    } else if (act === 'region') {
-      const r = b.dataset.region;
-      const next = r === (quote.region || '') ? '' : r;   // 고른 지역을 다시 누르면 풀림
-      listBox.querySelectorAll('.qc-rg').forEach(x => x.setAttribute('aria-pressed', x.dataset.region === next ? 'true' : 'false'));
-      listChange({ action: 'region', region: next }, '배송 지역을 바꾸지 못했어요. 다시 시도해 주세요.');
+        .then(d => { if (d && d.ok) toast((it ? it.name : '제품') + ' 뺐어요'); });
+    } else if (act === 'frtip') {
+      const tip = b.parentNode.querySelector('.qc-tip');
+      const on = !tip.classList.contains('is-on');
+      tip.classList.toggle('is-on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false');
     }
   });
 
@@ -583,6 +648,7 @@
         state.msgs.push({ role: 'ai', text: '수량이 정해지지 않아 견적서로 옮기지 않은 품목: ' + d.skipped.join(', '), error: true });
         save();
       }
+      state.open = false; save();   // 견적 요청 화면으로 넘어가면 상담 창은 닫음(마스터님 12-10)
       location.href = safeUrl(d.url) || '/estimate.php';
       return;
     }
@@ -847,7 +913,8 @@
   const SVG_X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const SVG_NEXT = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   const SVG_TIP = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/></svg>';
-  const qtyText = (q, u) => q == null ? '-' : (Math.round(q * 100) / 100).toLocaleString('ko-KR') + (u || '');
+  const unitX = u => String(u || '').trim().replace(/^(?:[mM]\^?2|㎡)$/, 'm²').replace(/^(?:[mM]\^?3|㎥)$/, 'm³');   // 예전 결과의 m2 도 m²(12-10, 서버 cmp_unit_text 와 같음)
+  const qtyText = (q, u) => q == null ? '-' : (Math.round(q * 100) / 100).toLocaleString('ko-KR') + unitX(u);
   const priceOr = n => n == null ? '-' : won(n);
   const specX = t => String(t || '').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');   // 300*1000 → 300×1000(화면만)
   const fgOf = d => d != null && d < 0 ? CMP_LO : CMP_HI;
@@ -946,7 +1013,95 @@
       box.appendChild(sec);
     }
     if (typeof renderConsultCta === 'function') renderConsultCta(box, { compact: true });   // 맨 아래 작은 안내 문구는 뺌(마스터님 12-10)
+    if (CMP_REPORT_ON) box.appendChild(reportRow(ev));
     return box;
+  }
+
+  // ── 비교견적 오류 신고(마스터님 12-10 — 시안 1안): 결과 맨 아래 [오류 신고하기] → 아래 시트(품목 여러 개·다른 점·기타 글) → /api/chat/compare-report.php
+  // 화면에서 숨김(마스터님 12-10 17시 — 기능 코드·접수 API·관리자 화면은 그대로 둠). 다시 보이게 하려면 true
+  const CMP_REPORT_ON = false;
+  const SVG_SIREN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.5 5.5l1.4 1.4M19.5 5.5l-1.4 1.4M2 12h2M20 12h2"/><path d="M10 13a2 2 0 0 1 2-2"/></svg>';
+  const RP_REASONS = [['read', '품목명·규격을 잘못 읽었어요'], ['num', '수량·단가를 잘못 읽었어요'], ['match', '다른 제품이 찾아졌어요'], ['etc', '기타']];
+  const RP_MEMO_MAX = 200;
+  function reportRow(ev) {
+    const row = document.createElement('div');
+    row.className = 'cq-rp-row';
+    row.innerHTML = `<span>비교 결과가 견적서와 다른가요?</span><button type="button" class="cq-rp-link"><span>오류 신고하기</span>${SVG_SIREN}</button>`;
+    row.querySelector('.cq-rp-link').addEventListener('click', e => reportSheet(ev, row, e.currentTarget));
+    return row;
+  }
+  function reportSheet(ev, row, opener) {
+    // 고를 품목: 표와 같은 순서·이름(같은 제품 줄은 찾은 상품 이름), 서버에는 어느 줄인지(kind·i)와 견적서 품명만 보냄
+    const items = (ev.rows || []).map((r, i) => ({ kind: 'row', i, name: r.name, label: r.our_name || r.name, spec: r.our_spec || r.spec }))
+      .concat((ev.miss || []).map((m, i) => ({ kind: 'miss', i, name: m.name, label: m.name, spec: m.spec })));
+    const sel = new Set();
+    let reason = '';
+    const inner = document.createElement('div');
+    inner.className = 'cq-rp';
+    inner.appendChild(xBtn());
+    inner.insertAdjacentHTML('beforeend', '<h2 class="cq-rp-title" id="cq-rp-title">오류 신고</h2>'
+      + '<div class="cq-rp-q"><span class="cq-rp-qt" id="cq-rp-q1">어느 품목이 다른가요?</span><span class="cq-rp-qs">*복수 선택 가능</span></div>'
+      + '<div class="cq-rp-list" role="group" aria-labelledby="cq-rp-q1"></div>'
+      + '<div class="cq-rp-qt cq-rp-q2" id="cq-rp-q2">어떤 점이 다른가요?</div>'
+      + '<div class="cq-rp-rs" role="radiogroup" aria-labelledby="cq-rp-q2"></div>'
+      + `<textarea class="cq-rp-ta" maxlength="${RP_MEMO_MAX}" aria-label="기타 내용" placeholder="다른 점을 입력해 주세요. (${RP_MEMO_MAX}자 이내)" hidden></textarea>`
+      + '<p class="cq-rp-err" role="alert" hidden></p>'
+      + '<p class="cq-rp-note">고객님의 소중한 의견은 서비스 개선에 큰 힘이 됩니다.</p>'
+      + '<div class="cq-btns"><button type="button" class="qc-btn qc-sec" data-a="no">취소</button><button type="button" class="qc-btn qc-pri" data-a="ok" disabled>신고하기</button></div>');
+    const list = inner.querySelector('.cq-rp-list'), rs = inner.querySelector('.cq-rp-rs');
+    const ta = inner.querySelector('.cq-rp-ta'), err = inner.querySelector('.cq-rp-err'), ok = inner.querySelector('[data-a="ok"]');
+    const sync = () => { ok.disabled = !sel.size || !reason || (reason === 'etc' && !ta.value.trim()); };
+    items.forEach((o, k) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cq-rp-ck'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', 'false');
+      b.innerHTML = `<span class="cq-rp-box" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`
+        + `<span class="cq-rp-it"><span class="cq-rp-nm">${esc(o.label)}</span><span class="cq-rp-sp">${esc(specX(o.spec))}</span></span>`;
+      b.addEventListener('click', () => {
+        const on = !sel.has(k);
+        if (on) sel.add(k); else sel.delete(k);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        sync();
+      });
+      list.appendChild(b);
+    });
+    RP_REASONS.forEach(([code, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cq-rp-r'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false');
+      b.innerHTML = `<span class="cq-rp-dot" aria-hidden="true"></span><span>${esc(label)}</span>`;
+      b.addEventListener('click', () => {
+        reason = code;
+        rs.querySelectorAll('.cq-rp-r').forEach(x => x.setAttribute('aria-checked', x === b ? 'true' : 'false'));
+        ta.hidden = code !== 'etc';
+        if (code === 'etc') ta.focus();
+        sync();
+      });
+      rs.appendChild(b);
+    });
+    ta.addEventListener('input', sync);
+    inner.querySelector('[data-a="no"]').addEventListener('click', () => closeCmpModal());
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      err.hidden = true;
+      let d = null;
+      try {
+        const r = await fetch('/api/chat/compare-report.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid: state.sid, reason, memo: reason === 'etc' ? ta.value.trim().slice(0, RP_MEMO_MAX) : '',
+            items: [...sel].sort((a, b) => a - b).map(k => ({ kind: items[k].kind, i: items[k].i, name: items[k].name })) }) });
+        d = await r.json();
+      } catch (e) { d = null; }
+      if (!d || !d.ok) {
+        err.textContent = (d && d.error) || '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+        err.hidden = false;
+        sync();
+        return;
+      }
+      closeCmpModal();
+      toast('오류 신고가 접수되었습니다.');   // 카드 대신 창 안 알림(기존 담기 알림과 같은 것, 마스터님 12-10)
+      sync();
+    });
+    const dlg = openCmpModal(inner, opener, 'dialog');
+    dlg.parentNode.classList.add('is-sheet');
+    dlg.setAttribute('aria-labelledby', 'cq-rp-title');
   }
 
   // 부가세를 모를 때: 누르면 답이 대화에 들어가고 비교 표가 나온다

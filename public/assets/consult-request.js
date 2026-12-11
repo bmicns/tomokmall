@@ -98,7 +98,10 @@ function renderConsultCta(container, opts) {
   const sec = document.createElement('section');
   sec.className = 'consult-cta' + (opts && opts.compact ? ' is-compact' : '');
   sec.setAttribute('aria-label', '상담원 연결');
-  sec.innerHTML = `
+  // 빠른 상담 창(compact)은 창이 작아 버튼·상담 가능 시간만(마스터님 12-10) — 제목·설명·테두리 없음
+  sec.innerHTML = opts && opts.compact ? `
+    <button type="button" class="consult-cta-btn">${CONSULT_KAKAO_SVG}<span>카카오톡 채널 1:1 상담하기</span></button>
+    <p class="consult-cta-hours">${CONSULT_HOURS_TEXT}</p>` : `
     <div class="consult-cta-head">
       <svg width="${opts && opts.compact ? 16 : 18}" height="${opts && opts.compact ? 16 : 18}" viewBox="0 0 24 24" fill="none" stroke="#004EA1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0"></path><rect x="3" y="13" width="4" height="6" rx="1.5"></rect><rect x="17" y="13" width="4" height="6" rx="1.5"></rect><path d="M19 19c0 1.5-2 2.5-5 2.5"></path></svg>
       <span class="consult-cta-title">어떤 제품이 맞는지 확신이 서지 않으세요?</span>

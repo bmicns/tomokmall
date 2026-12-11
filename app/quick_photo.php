@@ -3,7 +3,7 @@ declare(strict_types=1);
 /**
  * 빠른 견적 창 '견적서 사진 첨부' (app/quick_photo.php) — 사용자 결정 2026-11-24 A10(안내·동의 후 그대로 보내기)
  *
- * 책임: 손님이 올린 견적서·자재 목록 사진을 확인(jpg·png, 10MB)하고, OpenAI(gpt-4o)로 품목·규격·수량만 읽어
+ * 책임: 손님이 올린 견적서·자재 목록 사진을 확인(jpg·png, 10MB)하고, OpenAI(config openai.compare_model)로 품목·규격·수량만 읽어
  *       빠른 견적 창이 찾고 담을 수 있는 글('[견적서 사진에서 읽은 품목]')로 바꾼다.
  * 지키는 것: 사진은 서버에 저장하지 않는다(요청 메모리에서만 쓰고 버림). 이름·상호·전화번호·주소·이메일은 읽지 않게 지시하고,
  *       돌아온 글에서도 전화번호·이메일 모양은 지운다. 손님 동의(consent) 없는 요청은 받지 않는다(호출부).
@@ -158,10 +158,11 @@ function quick_photo_read(string $bytes, string $mime, ?array &$fail = null): ?s
     $url    = $config['openai']['chat_url'] ?? 'https://api.openai.com/v1/chat/completions';
     $fail   = null;
     if ($apiKey === '') { $fail = ['no_key', 'config openai.api_key 비어 있음', []]; return null; }
-    $body = json_encode([
-        'model'           => 'gpt-4o',
+    $model = (string) ($config['openai']['compare_model'] ?? 'gpt-6-luna');   // 2026-12-10 이전 gpt-4o(2027-01-14 종료)
+    $body = json_encode(rag_model_params($model) + [
+        'model'           => $model,
         'response_format' => ['type' => 'json_object'],
-        'max_tokens'      => 800,
+        rag_max_tokens_key($model) => 800,
         'messages'        => [[
             'role'    => 'user',
             'content' => [
