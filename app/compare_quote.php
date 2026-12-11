@@ -786,7 +786,7 @@ function cmp_summary(array $r, string $vatBasis): string
         . ($r['tier'] === 'corporate' ? '기업회원가' : '개인회원가') . '로 비교했습니다.';
     if ($r['miss']) { $s .= ' 일치하는 상품이 없는 ' . count($r['miss']) . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['no_price']) { $s .= ' 견적서에 단가가 없는 ' . $r['no_price'] . '개 품목은 토목몰 단가만 표시했고 상품 금액에서 뺐습니다.'; }
-    if ($r['unit_conv'] ?? 0) { $s .= ' 견적서와 판매 단위가 다른 ' . $r['unit_conv'] . '개 품목은 토목몰 판매 단위로 바꿔 비교했습니다.'; }
+    // 판매 단위를 바꿔 비교한 품목(unit_conv)은 안내 글에 쓰지 않는다(12-11 마스터님)
     if ($r['unit_diff'] ?? 0) { $s .= ' 판매 단위를 맞출 수 없는 ' . $r['unit_diff'] . '개 품목은 금액 비교에서 제외했습니다.'; }
     if ($r['vat'] === 'in') {
         $s .= $vatBasis === 'answer' ? ' 부가세 포함 금액이라고 하셔서 부가세를 뺀 금액으로 바꿔 비교했습니다.'

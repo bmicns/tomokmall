@@ -284,7 +284,7 @@ $r2 = $bu2['rows'][0] ?? [];
 ok('단위가 같은 상품이 없으면 견적서 쪽을 우리 판매 단위로 맞춤: 100m² × 33,000원 → 3,814개(올림) × 865원',
     empty($r2['unit_diff']) && $r2['unit'] === '개' && $r2['qty'] === 3814.0 && $r2['theirs'] === 865 && $r2['quote_orig'] === ['unit' => '㎡', 'qty' => 100.0, 'theirs' => 33000] && $bu2['unit_conv'] === 1 && $bu2['unit_diff'] === 0, $r2);
 ok('맞춘 줄의 합계: 견적서 금액은 적힌 그대로(3,300,000), 우리 금액은 우리 단가 × 맞춘 수량(720 × 3,814)', $bu2['totals']['their'] === 3300000 && $bu2['totals']['our'] === (int) round(720 * 3814), $bu2['totals']);
-ok('안내 글: 판매 단위를 바꿔 비교한 품목', str_contains(cmp_summary($bu2, ''), '견적서와 판매 단위가 다른 1개 품목은 토목몰 판매 단위로 바꿔 비교했습니다.') && !str_contains(cmp_summary($bu, ''), '판매 단위'));
+ok('안내 글: 판매 단위를 바꿔 비교한 품목은 쓰지 않음(12-11)', !str_contains(cmp_summary($bu2, ''), '판매 단위') && !str_contains(cmp_summary($bu, ''), '판매 단위'));
 $puRoll = ['items' => [['unit' => '롤'] + $pu['items'][0]]] + $pu;
 $bu3 = cmp_build($puRoll, 'ex', 'customer', static fn() => $clayEa, static fn() => [$clayEa], $priceOf);
 ok('맞출 수 없는 단위(롤 ↔ 개)는 그 줄만 금액 비교에서 뺌(합계 0, 우리 단위 표시)', !empty($bu3['rows'][0]['unit_diff']) && $bu3['rows'][0]['our_unit'] === '개' && $bu3['totals']['their'] === 0 && $bu3['unit_diff'] === 1 && $bu3['unit_conv'] === 0

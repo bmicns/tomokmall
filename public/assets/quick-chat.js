@@ -1078,7 +1078,8 @@
       left.style.minWidth = '0';
       left.appendChild(nameCell(a.name, a.spec, false));
       // 얇은 블록 안내(두께 차이·용도 표기)는 줄 아래가 아니라 ⓘ 말풍선 안에(12-11 마스터님 — 줄 높이)
-      const tipLines = ((a.thin && a.thin.notes) || []).concat(a.tip ? [a.tip] : []);
+      const notes = ((a.thin && a.thin.notes) || []).join(' ');   // 두께 차이·용도 표기는 한 문단으로 이어서(12-11)
+      const tipLines = (notes ? [notes] : []).concat(a.tip ? [a.tip] : []);
       left.insertAdjacentHTML('beforeend', `<div class="cq-why${low ? ' is-low' : ''}">${esc(why)}${tipLines.length ? `<button type="button" class="cq-tip" aria-label="안내: ${esc(tipLines.join(' '))}">${SVG_TIP}<span class="cq-bub" role="tooltip">${tipLines.map(t => `<span class="cq-bub-line">${esc(t)}</span>`).join('')}</span></button>` : ''}</div>`);
       row.appendChild(left);
       row.insertAdjacentHTML('beforeend', `<div class="cq-mp"><div style="font-size:13px;font-weight:700;color:${fgOf(d)}">${esc(won(a.price))}</div>${diffHtml(d)}</div>`);
