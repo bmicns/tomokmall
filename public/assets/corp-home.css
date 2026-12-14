@@ -60,10 +60,10 @@ body.mode-corp .footer-inner { max-width: 1360px; padding: 28px 24px 32px; }
 .ch-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 44px 0 32px; }
 .ch-hero-title { margin: 0; font-size: 48px; font-weight: 600; color: var(--ch-title); letter-spacing: -1.2px; line-height: 1.2; }
 .ch-hero-sub { margin: 10px 0 0; font-size: 22px; font-weight: 500; color: #333333; letter-spacing: -0.5px; }
-.ch-search { position: relative; display: flex; width: 100%; max-width: 600px; margin-top: 26px; border: 2px solid var(--ch-primary); background: #FFFFFF; }
+.ch-search { position: relative; display: flex; width: 100%; max-width: 600px; margin-top: 26px; border: 2px solid var(--ch-primary); border-radius: 4px; background: #FFFFFF; }   /* 모서리 4px(스타일 가이드), 버튼 오른쪽 모서리를 틀 안쪽(2px)에 맞춰 흰 틈 없앰(마스터님 12-14) */
 .ch-search input { flex: 1; min-width: 0; height: 46px; border: 0; outline: none; padding: 0 18px; font-size: 15px; color: #222222; background: transparent; }
 .ch-search input::placeholder { color: #8A8A8A; }
-.ch-search button { display: flex; align-items: center; gap: 6px; padding: 0 24px; border: 0; background: var(--ch-primary); color: #FFFFFF; font-size: 15px; font-weight: 600; cursor: pointer; }
+.ch-search button { display: flex; align-items: center; gap: 6px; padding: 0 24px; border: 0; border-radius: 0 2px 2px 0; background: var(--ch-primary); color: #FFFFFF; font-size: 15px; font-weight: 600; cursor: pointer; }
 .ch-search button:hover { background: var(--ch-primary-hover); }
 .ch-search:focus-within { box-shadow: 0 0 0 3px rgba(0, 74, 159, .18); }
 .ch-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
