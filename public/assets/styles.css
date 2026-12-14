@@ -176,7 +176,7 @@ a { color: inherit; text-decoration: none; }
   transition: background 0.15s, color 0.15s;
   flex-shrink: 0;
 }
-.btn-header-search:hover { background: var(--color-primary); color: #fff; }
+.btn-header-search:hover { background: none; color: var(--color-primary); }   /* 마우스를 올려도 파란 배경으로 바뀌지 않게(마스터님 12-14) — 펼친 상태(aria-expanded)는 그대로 */
 
 /* AI 상담 버튼 */
 .btn-header-ai {
@@ -2124,10 +2124,10 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .gh-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:56px 0 40px}
 .gh-hero-title{font-size:48px;font-weight:600;color:var(--color-primary);letter-spacing:-1.2px;line-height:1.2}
 .gh-hero-sub{margin-top:10px;font-size:24px;font-weight:500;color:#333333;letter-spacing:-0.5px}
-.gh-search{display:flex;width:100%;max-width:600px;margin-top:28px;border:2px solid var(--color-primary);background:#fff}
+.gh-search{display:flex;width:100%;max-width:600px;margin-top:28px;border:2px solid var(--color-primary);border-radius:4px;overflow:hidden;background:#fff}   /* 모서리 4px(스타일 가이드 '헤더 검색창 4px'), 버튼은 직각으로 두고 틀이 잘라 흰 틈 없앰(마스터님 12-14) */
 .gh-search input{flex:1;min-width:0;height:46px;border:0;outline:none;padding:0 18px;font-size:15px;font-family:var(--font);color:var(--color-text-primary);background:transparent}
 .gh-search input::placeholder{color:#8A8A8A}
-.gh-search button{flex-shrink:0;height:46px;padding:0 24px;border:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:600;gap:6px}
+.gh-search button{flex-shrink:0;height:46px;padding:0 24px;border:0;border-radius:0;background:var(--color-primary);color:#fff;font-size:15px;font-weight:600;gap:6px}
 .gh-search button:hover{background:var(--color-primary-hover)}
 .gh-search:focus-within{box-shadow:0 0 0 3px rgba(0,78,161,0.18)}
 .gh-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
