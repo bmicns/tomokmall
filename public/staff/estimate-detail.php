@@ -4,6 +4,7 @@ require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/auth.php';
 require __DIR__ . '/../../app/staff_layout.php';
 require __DIR__ . '/../../app/payment.php';
+require __DIR__ . '/../../app/po_shipment_ui.php';
 
 $staffUser = require_staff();
 require_once __DIR__ . '/../../app/estimate_expire.php';  // 발송 7일 지난 견적 → 기간 만료
@@ -64,6 +65,7 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 ?>
 <style>
 .est-layout{display:grid;grid-template-columns:1fr 290px;gap:20px;align-items:start}
+.est-layout>div{min-width:0}
 .est-section{margin-bottom:20px}
 .est-section-title{font-size:13px;font-weight:700;color:#1a2035;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #e8eaed}
 .item-table{width:100%;border-collapse:collapse;font-size:13px}
@@ -73,7 +75,8 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .price-input{width:90px;border:1px solid #e0e0e0;border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}
 .price-input:focus{border-color:#003580;outline:none}
 .num-input{width:60px;border:1px solid #e0e0e0;border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}
-.side-panel{display:flex;flex-direction:column;gap:14px}
+.side-panel{display:flex;flex-direction:column;gap:16px;margin-top:37px}
+@media(max-width:900px){.side-panel{margin-top:0}}
 .info-box{background:#fff;border:1px solid #e8eaed;border-radius:8px;padding:16px}
 .info-box-title{font-size:12px;font-weight:700;color:#003580;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f0f0f0}
 .info-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;font-size:12px}
@@ -83,6 +86,12 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
 .total-row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;padding:3px 0}
 .total-row.grand{font-weight:800;font-size:14px;color:#003580;border-top:1px solid #e8eaed;padding-top:8px;margin-top:4px}
 .action-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.smemo{display:block;width:100%;height:80px;border:1px solid #DDDDDD;border-radius:4px;padding:8px 12px;font-size:13px;line-height:1.5;font-family:inherit;color:#1a2035;background:#fff;resize:none;outline:none}
+.smemo::placeholder{color:#aaa}
+.smemo:focus{border-color:#003580}
+.smemo-f{display:flex;justify-content:flex-end;margin-top:8px}
+.smemo-btn{height:32px;padding:0 12px;border:1px solid #DDDDDD;border-radius:4px;background:#fff;color:#444;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}
+.smemo-btn:hover{background:#f5f5f5}
 .memo-area{width:100%;border:1px solid #e8eaed;border-radius:4px;padding:8px;font-size:12px;min-height:80px;resize:vertical;outline:none;font-family:inherit}
 .memo-area:focus{border-color:#003580}
 .fee-field{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -207,6 +216,8 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         </div>
     </div>
 
+    <?php pos_render_sections($estimate); // 발주서·송장(12-15, 표가 없으면 안 보임) ?>
+
     <!-- 배송 요청사항 -->
     <div class="est-section">
         <div class="est-section-title">요청 정보</div>
@@ -241,13 +252,8 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
     <!-- 직원 메모 -->
     <div class="est-section">
         <div class="est-section-title">직원 메모 (내부용)</div>
-        <?php if ($isEditable): ?>
-        <textarea class="memo-area" id="staff-memo" placeholder="내부 메모 (고객에게 발송되지 않습니다)"><?= $h($estimate['staff_memo'] ?? '') ?></textarea>
-        <?php else: ?>
-        <div style="background:#f8f9fb;padding:12px;border-radius:8px;font-size:13px;min-height:60px">
-            <?= nl2br($h($estimate['staff_memo'] ?? '')) ?: '<span style="color:#aaa">메모 없음</span>' ?>
-        </div>
-        <?php endif; ?>
+        <textarea class="smemo" id="staff-memo" aria-label="직원 메모" maxlength="1000" placeholder="고객에게 보이지 않는 내부 메모입니다."><?= $h($estimate['staff_memo'] ?? '') ?></textarea>
+        <div class="smemo-f"><button type="button" class="smemo-btn" onclick="saveMemo()">저장</button></div>
     </div>
 </div>
 
@@ -346,12 +352,9 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
     <!-- 고객 결제 -->
     <div class="info-box">
         <div class="info-box-title">고객 결제<?= payment_config()['mode'] === 'test' ? ' (테스트)' : '' ?></div>
-        <div class="total-row"><span style="color:#888">회원 구분</span><span><?= in_array($payInfo['owner_role'], ['corporate','staff','admin'], true) ? '기업회원가' : '개인회원가' ?></span></div>
-        <div class="total-row"><span style="color:#888">상품 금액</span><span><?= number_format($pa['goods']) ?>원</span></div>
-        <div class="total-row"><span style="color:#888">부가세</span><span><?= number_format($pa['vat']) ?>원</span></div>
-        <div class="total-row grand"><span>결제 금액</span><span><?= $pa['ok'] ? number_format($pa['final']) . '원' : '가격 문의 품목 있음' ?></span></div>
+        <div class="total-row"><span style="color:#888">회원 구분</span><span><?= in_array($payInfo['owner_role'], ['corporate','staff','admin'], true) ? '기업회원' : '개인회원' ?></span></div>
         <?php if ($payLatest): ?>
-        <div class="total-row" style="padding-top:8px;border-top:1px solid #e8eaed;margin-top:4px">
+        <div class="total-row">
             <span style="color:#888">결제 상태</span>
             <span><?php
                 $ps = ($praw['status'] ?? '');
@@ -362,9 +365,12 @@ render_staff_header("견적 #{$id} 상세", 'estimates');
         </div>
         <?php if (payment_method_label($praw) !== ''): ?><div class="total-row"><span style="color:#888">결제 수단</span><span><?= $h(payment_method_label($praw)) ?></span></div><?php endif; ?>
         <div class="total-row"><span style="color:#888">결제 번호</span><span style="font-size:11px;font-family:monospace"><?= $h($payLatest['payment_id']) ?></span></div>
-        <?php if ($isAdmin && $payLatest['order_status'] !== 'CANCELED' && ($payLatest['payment_status'] === 'DONE' || $ps === 'VIRTUAL_ACCOUNT_ISSUED')): ?>
-        <button class="btn btn-secondary" style="width:100%;height:36px;margin-top:8px" onclick="cancelPayment('<?= $h($payLatest['payment_id']) ?>')">결제 취소</button>
         <?php endif; ?>
+        <div class="total-row" style="padding-top:8px;border-top:1px solid #e8eaed;margin-top:4px"><span style="color:#888">상품 금액</span><span><?= number_format($pa['goods']) ?>원</span></div>
+        <div class="total-row"><span style="color:#888">부가세</span><span><?= number_format($pa['vat']) ?>원</span></div>
+        <div class="total-row grand"><span>결제 금액</span><span><?= $pa['ok'] ? number_format($pa['final']) . '원' : '가격 문의 품목 있음' ?></span></div>
+        <?php if ($isAdmin && $payLatest && $payLatest['order_status'] !== 'CANCELED' && ($payLatest['payment_status'] === 'DONE' || ($praw['status'] ?? '') === 'VIRTUAL_ACCOUNT_ISSUED')): ?>
+        <button class="btn btn-secondary" style="width:100%;height:36px;margin-top:8px" onclick="cancelPayment('<?= $h($payLatest['payment_id']) ?>')">결제 취소</button>
         <?php endif; ?>
     </div>
     <?php endif; ?>
@@ -492,6 +498,17 @@ async function saveEstimate() {
     }
     alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
     return false;
+}
+
+// 직원 메모만 저장(견적 상태와 관계없이 — 12-14 시안)
+async function saveMemo() {
+    const res = await fetch('/api/staff/po-shipment.php', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ action: 'memo', estimate_id: ESTIMATE_ID, memo: document.getElementById('staff-memo').value }),
+    });
+    const data = await res.json().catch(() => null);
+    if (data && data.ok) { showToast('저장되었습니다.'); return; }
+    alert('저장 실패: ' + ((data && data.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
 }
 
 async function sendEstimate() {

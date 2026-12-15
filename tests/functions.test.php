@@ -1961,5 +1961,14 @@ $kept = rag_last_quote_only($evs);
 ok('한 턴 견적 카드는 마지막 하나만', count($kept) === 4 && $kept[2]['n'] === 2 && $kept[3]['type'] === 'legal_sources');
 eq('견적 카드 없으면 그대로', rag_last_quote_only([['type' => 'a']]), [['type' => 'a']]);
 
+// 팝빌 팩스(12-15): 번호 정리·결과 코드 해석
+require_once __DIR__ . '/../app/popbill_fax.php';
+eq('팩스 번호: 하이픈 제거', popbill_fax_number('031-000-0001'), '0310000001');
+eq('팩스 번호: 너무 짧으면 빈 값', popbill_fax_number('1234'), '');
+eq('팩스 결과: 완료+100 = 성공', popbill_fax_result_map(3, 100)[0], 'SUCCESS');
+eq('팩스 결과: 완료+504 = 실패(잘못된 수신번호)', popbill_fax_result_map(3, 504), ['FAIL', '504', '잘못된 수신번호']);
+eq('팩스 결과: 취소 = 실패', popbill_fax_result_map(4, 0)[0], 'FAIL');
+ok('팩스 결과: 전송중이면 아직 없음', popbill_fax_result_map(2, 0) === null);
+
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 exit($fail > 0 ? 1 : 0);

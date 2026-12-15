@@ -119,7 +119,7 @@ function product_inactive_source_codes(PDO $pdo): array
 /** 비활성 업체 상품을 활성으로 바꾸려 할 때 보여 줄 문구 */
 function product_inactive_vendor_msg(int $n): string
 {
-    return "비활성 업체의 상품 {$n}개가 들어 있어 활성으로 바꿀 수 없습니다. 품목별 업체정보 → 업체 목록에서 업체를 먼저 다시 활성으로 바꿔 주세요.";
+    return "비활성 업체의 상품 {$n}개가 들어 있어 활성으로 바꿀 수 없습니다. 업체 정보 → 납품업체에서 업체를 먼저 다시 활성으로 바꿔 주세요.";
 }
 
 /**
