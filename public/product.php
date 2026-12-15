@@ -143,14 +143,17 @@ render_header($p['name']);
 .pd-breadcrumb a{color:#aaa;text-decoration:none}
 .pd-breadcrumb a:hover{color:var(--color-primary)}
 /* ── 본문 2열 ─────────────────────────────────────── */
-.pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:8px;overflow:hidden}
+.pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:8px;overflow:hidden;overflow:clip}   /* clip: 오른쪽 정보 고정(sticky)이 동작하도록(hidden 은 막음) */
 /* 이미지 영역 */
-.pd-img-area{background:#fff;display:flex;align-items:center;justify-content:center;min-height:420px;padding:32px}   /* 상품 사진 흰 바탕과 구분되지 않게 흰색(마스터님 12-15) */
+.pd-img-area{background:#fff;display:flex;align-items:flex-start;justify-content:center;min-height:420px;padding:32px;border-right:1px solid var(--color-border)}   /* 사진 윗정렬(마스터님 12-15). 가운데 세로선은 오른쪽이 고정돼도 끊기지 않게 이 칸이 그림 */   /* 상품 사진 흰 바탕과 구분되지 않게 흰색(마스터님 12-15) */
 /* 상세 이미지: 세로로 긴 이미지(제조사 소개 이미지 등)도 영역을 채우게 높이 한도 840px(예전 400px — 작게 보였음, 2026-11-17) */
 .pd-img-area img{width:100%;height:auto;max-height:840px;object-fit:contain;display:block}
 .pd-img-empty-msg{color:var(--color-text-secondary);font-size:14px}
 /* 정보 영역 */
-.pd-info-area{border-left:1px solid var(--color-border);padding:32px 28px;display:flex;flex-direction:column;gap:0}
+.pd-info-area{padding:32px 28px;display:flex;flex-direction:column;gap:0}
+/* 데스크톱: 오른쪽 정보는 스크롤해도 화면 위에 고정, 왼쪽 사진 칸과 밑단이 맞으면 함께 올라감(마스터님 12-15). top 은 스크립트가 헤더 높이에 맞춤 */
+/* 왼쪽 사진도 같은 방식: 오른쪽 정보가 더 길면 사진이 화면 위에 남고, 밑단이 맞으면 함께 올라감 — 짧은 쪽이 고정되는 셈 */
+@media(min-width:801px){.pd-info-area{position:sticky;top:0;align-self:start;background:#fff}.pd-img-area > img{position:sticky;top:0}}
 .pd-product-name{font-size:24px;font-weight:400;color:var(--color-text-primary);line-height:1.3;margin-bottom:6px;letter-spacing:-0.5px}
 /* 상품명: 우측 정보 영역 전체 너비 사용(긴 이름만 줄바꿈) */
 .pd-info-area > .pd-product-name{overflow-wrap:anywhere}
@@ -272,7 +275,8 @@ render_header($p['name']);
   .pd-body{grid-template-columns:1fr}
   .pd-img-area{min-height:280px;padding:20px}
   .pd-img-area img{max-height:560px}
-  .pd-info-area{border-left:none;border-top:1px solid var(--color-border)}
+  .pd-img-area{border-right:none}
+  .pd-info-area{border-top:1px solid var(--color-border)}
   .pd-price-val{font-size:24px}
   .pd-price-grade .pd-price-val{font-size:15px}
   .gallery-layout{grid-template-columns:minmax(0,1fr)}
@@ -708,6 +712,32 @@ render_header($p['name']);
 </div>
 
 <script>
+// 오른쪽 상품 정보·왼쪽 사진 고정(데스크톱, 12-15): 헤더 바로 아래에 붙음. 화면보다 길면 내릴 땐 아래(견적 버튼)까지, 올릴 땐 위까지 보이게 top 을 조절
+['.pd-info-area', '.pd-img-area > img'].forEach(function (sel) {
+    var box = document.querySelector(sel);
+    if (!box) { return; }
+    var gapTop = sel === '.pd-info-area' ? 0 : 32;   // 사진은 칸 안쪽 여백(32px)만큼 띄움
+    var mq = window.matchMedia('(min-width: 801px)');
+    var gap = 12, top = null, lastY = window.scrollY;
+    function headerH() {
+        var h = document.querySelector('.site-header');
+        return h ? h.getBoundingClientRect().height : 0;
+    }
+    function update() {
+        var y = window.scrollY;
+        if (!mq.matches) { box.style.top = ''; top = null; lastY = y; return; }
+        var maxTop = headerH() + gap + gapTop;
+        var minTop = Math.min(maxTop, window.innerHeight - box.offsetHeight - gap - gapTop);
+        top = top === null ? maxTop : top - (y - lastY);
+        top = Math.max(minTop, Math.min(maxTop, top));
+        box.style.top = top + 'px';
+        lastY = y;
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    if (window.ResizeObserver) { new ResizeObserver(update).observe(box); }
+    update();
+});
 function showTab(name) {
     document.querySelectorAll('#tab-btn-gallery, #tab-btn-others').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.pd-tab-panel').forEach(p => p.classList.remove('active'));
