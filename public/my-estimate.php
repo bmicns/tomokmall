@@ -74,6 +74,11 @@ render_header($paid ? '주문상세' : '견적서');
 .me-back{display:inline-block;margin-bottom:12px;font-size:12.5px;color:var(--color-text-secondary);text-decoration:none}
 .me-back:hover{color:var(--color-text-primary)}
 .me-title{font-size:20px;font-weight:700;margin-bottom:18px}
+/* [견적서 출력] = 인쇄·PDF 저장 화면(새 창, 12-15 마스터님) — 테두리 버튼 중 40, 마우스 올림 = 배경만 옅게 */
+.me-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.me-head .me-title{margin-bottom:0}
+.me-docbtn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border:1px solid var(--color-border);border-radius:4px;background:#fff;color:var(--color-text-primary);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.me-docbtn:hover{background:#F5F5F5}
 .me-h3{font-size:15px;font-weight:700;margin:0 0 8px}
 .me-cnt,.me-test{font-size:12.5px;font-weight:400;color:var(--color-text-secondary)}
 .me-test{margin-left:6px}
@@ -118,7 +123,10 @@ render_header($paid ? '주문상세' : '견적서');
 
 <div class="me-wrap">
     <a class="me-back" href="/my-estimates.php">← 견적 목록</a>
-    <div class="me-title"><?= $paid ? '주문상세' : '견적서' ?></div>
+    <div class="me-head">
+        <div class="me-title"><?= $paid ? '주문상세' : '견적서' ?></div>
+        <?php if ($status !== 'CANCELED'): ?><a class="me-docbtn" href="/my-estimate-doc.php?id=<?= (int) $id ?>" target="_blank" rel="noopener">견적서 출력</a><?php endif; ?>
+    </div>
 
     <div class="me-h3">견적 정보</div>
     <table class="me-info">

@@ -13,7 +13,7 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     $menus = [
         ['key' => 'estimates', 'label' => '견적 목록',   'url' => '/staff/index.php'],
         ['key' => 'inventory', 'label' => '재고현황',    'url' => '/staff/inventory.php'],
-        ['key' => 'vendors',   'label' => '품목별 업체', 'url' => '/staff/vendors.php'],
+        ['key' => 'vendors',   'label' => '업체 정보', 'url' => '/staff/vendors.php'],
     ];
 
     $user = current_user();

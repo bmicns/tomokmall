@@ -219,32 +219,44 @@ render_header('견적 요청');
 #print-view{display:none}
 @media print{
   @page{margin:1.2cm}
-  header,nav,footer,.no-print,.est-wrap{display:none!important}
-  #print-view{display:block!important;font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000}
+  header,nav,footer,.no-print,.est-wrap,.qc-fab,.qc-panel{display:none!important}
+  #print-view{display:block!important;font-family:var(--font);color:#000}
 }
-.pv-title{font-size:38px;font-weight:700;letter-spacing:-2px;text-align:right;padding:8px 0}
-.pv-meta{display:flex;justify-content:space-between;font-size:13px;color:#555;margin-bottom:12px}
-.pv-parties{display:grid;grid-template-columns:1fr auto;gap:0;align-items:center;margin-bottom:0}
-.pv-party{font-size:12px}
-.pv-party-row{display:flex;gap:8px;padding:5px 0;overflow:hidden;background:linear-gradient(to right,#eee 50%,transparent 50%) no-repeat bottom/100% 1px}
-.pv-party-label{font-weight:700;width:68px;flex-shrink:0;white-space:nowrap}
-.pv-party-val{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv-line-thick{border:none;border-top:3px solid #000;margin:10px 0 0}
-.pv-line{border:none;border-top:1px solid #aaa;margin:0}
-.pv-table{width:100%;border-collapse:collapse;font-size:10px;margin-top:0}
-.pv-table th{background:#f7f7f7;padding:5px 7px;font-weight:700;border-bottom:1px solid #aaa;text-align:center}
-.pv-table td{padding:5px 7px;border-bottom:1px solid #ddd;text-align:center}
-.pv-table td.left{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
-.pv-table td.right{text-align:right;white-space:nowrap}
-.pv-total-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;border-top:3px solid #000;border-bottom:none;font-size:15px;font-weight:700;margin-top:0}
-.pv-vat-row{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:12px;color:#666;border-bottom:1px solid #bbb}
-.pv-final-row{display:flex;justify-content:space-between;align-items:center;padding:12px 8px;font-size:15px;font-weight:700;background:#f4f4f4;border-top:2px solid #000;border-bottom:2px solid #000;margin-bottom:0}
-.pv-vat-row small{font-size:10px}
-.pv-final-row small{font-size:11px;font-weight:400;color:#555}
-.pv-note{text-align:right;font-size:10px;color:#888;padding:4px 8px 0;line-height:1.6}
-.pv-footer{display:flex;flex-direction:column;gap:16px;margin-top:20px;font-size:12px;color:#555}
-.pv-footer-title{font-size:15px;font-weight:700;color:#222;margin-bottom:6px}
-.pv-notice-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px}
+/* 견적서 인쇄본 = 시안 '견적서 A4(After)'(12-15 마스터님 확정): 인쇄·팩스 문서 가이드 — 굵은 선 2px #000, 표·상자 1px #000, 표 줄 1px #666666, 상자는 가로선만, 서명란 없음 */
+#print-view{font-size:12px;line-height:1.4}
+#print-view th,#print-view td{font-size:12px;line-height:1.4}   /* 전역 표 글자 크기 덮기 */
+.pv-top{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;border-bottom:2px solid #000}
+.pv-title{font-size:32px;font-weight:700;letter-spacing:8px;line-height:1.3;white-space:nowrap}
+.pv-meta{width:auto;border-collapse:collapse}
+.pv-meta th{text-align:left;font-weight:700;padding:2px 12px 2px 0;white-space:nowrap;background:none;color:#000;border:none}
+.pv-meta td{text-align:right;color:#333;padding:2px 0;white-space:nowrap;border:none}
+.pv-parties{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.pv-pbox{border-top:1px solid #000;border-bottom:1px solid #000}
+.pv-pbox-h{font-weight:700;padding:8px;border-bottom:1px solid #000}
+.pv-pbox table{width:100%;border-collapse:collapse}
+.pv-pbox th{width:72px;text-align:left;font-weight:700;padding:4px 8px;white-space:nowrap;vertical-align:top;background:none;color:#000;border:none}
+.pv-pbox td{padding:4px 8px 4px 0;color:#333;border:none;word-break:keep-all;overflow-wrap:anywhere}
+.pv-pbox tr:first-child th,.pv-pbox tr:first-child td{padding-top:8px}
+.pv-pbox tr:last-child th,.pv-pbox tr:last-child td{padding-bottom:8px}
+.pv-sec{font-size:13px;font-weight:700;margin:16px 0 8px;line-height:1.3}
+.pv-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;line-height:1.4}
+.pv-table th{background:none;color:#000;font-size:12px;font-weight:700;padding:8px;border-top:1px solid #000;border-bottom:1px solid #000;text-align:left;white-space:nowrap}
+.pv-table td{background:none;color:#000;font-size:12px;padding:8px;border-bottom:1px solid #666666;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.pv-table .r{text-align:right;white-space:nowrap}
+.pv-table .c{text-align:center}
+.pv-table tbody.pv-sum td{border-bottom:none;padding:4px 8px;color:#333}
+.pv-table tbody.pv-sum tr:first-child td{padding-top:8px}
+.pv-table tbody.pv-sum tr.v td{padding-bottom:8px}
+#print-view .pv-table tbody.pv-sum tr.g td.k,#print-view .pv-table tbody.pv-sum tr.g td.r{border-top:2px solid #000;padding-top:8px;font-size:14px;font-weight:700;color:#000}
+.pv-table tbody.pv-sum td.k small{display:block;font-size:12px;font-weight:400;color:#333;margin:2px 0 0}
+.pv-notes{margin-top:8px;color:#333;line-height:1.5}
+.pv-notes div{padding-left:16px;text-indent:-16px}
+.pv-kv{width:100%;border-collapse:collapse;border-top:1px solid #000}
+.pv-kv th{width:104px;text-align:left;font-weight:700;padding:8px;border-bottom:1px solid #666666;white-space:nowrap;vertical-align:top;background:none;color:#000}
+.pv-kv td{padding:8px;border-bottom:1px solid #666666;color:#222}
+.pv-foot{margin-top:24px;text-align:center;font-size:13px;line-height:1.4}
+.pv-foot-d{margin-top:8px}
+.pv-seal{margin-top:16px}
 
 /* 신청 버튼 */
 .btn-submit-wrap{margin-top:28px}
@@ -882,43 +894,42 @@ async function payNow(estimateId, btn) {
 async function doPrint() {
     // 운임 계산 중이면 결과를 기다린 뒤 인쇄 (화면·인쇄 금액 일치)
     await frPromise;
-    // 폼 데이터 → 인쇄 뷰에 반영
     const fd = new FormData(document.getElementById('est-form'));
-    document.getElementById('pv-company').textContent  = fd.get('company_name') || '-';
-    document.getElementById('pv-buyer').textContent    = fd.get('customer_name') || '-';
-    document.getElementById('pv-phone').textContent    = fd.get('phone') || '-';
-    document.getElementById('pv-address').textContent  = fd.get('site_address') || '-';
+    const put = (id, v) => { document.getElementById(id).textContent = v; };
+    put('pv-buyer',   fd.get('customer_name') || '-');
+    put('pv-phone',   fd.get('phone') || '-');
+    put('pv-email',   fd.get('email') || '-');
+    put('pv-address', fd.get('site_address') || '-');
     const d = document.getElementById('delivery-date').value;
     const t = document.getElementById('delivery-time').value;
-    document.getElementById('pv-delivery').textContent = d ? `${d} ${t||''}`.trim() : '미정';
-    // 품목 동기화
-    const tbody = document.getElementById('pv-tbody');
+    put('pv-delivery', d ? `${d.replace(/-/g, '.')} ${t || ''}`.trim() : '미정');
+    // 품목: 규격 곱하기 표시는 '×'(시안 12-14), 단위 칸 분리
     let html = '';
     itemRows().forEach((row, i) => {
-        const name  = row.querySelector('td:first-child')?.textContent.trim() || '';
-        const spec  = row.dataset.spec || '-';
+        const name  = row.querySelector('td:first-child')?.childNodes[0]?.textContent.trim() || row.querySelector('td:first-child')?.textContent.trim() || '';
+        const spec  = (row.dataset.specShow || row.dataset.spec || '-').replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×');
         const qty   = rowQty(row);
         const price = parseInt(row.dataset.price) || 0;
         const sub   = price * qty;
-        html += `<tr>
-            <td>${i+1}</td>
-            <td class="left">${esc(name)}</td>
-            <td class="left">${esc(spec)}</td>
-            <td>${qty}</td>
-            <td class="right">${price>0?price.toLocaleString()+' 원':'-'}</td>
-            <td class="right">${sub>0?sub.toLocaleString()+' 원':'-'}</td>
-        </tr>`;
+        html += `<tr><td class="c">${i + 1}</td><td>${esc(name)}</td><td>${esc(spec)}</td><td class="c">${esc(row.dataset.unit || '-')}</td>`
+              + `<td class="r">${qty.toLocaleString()}</td><td class="r">${price > 0 ? price.toLocaleString() + '원' : '문의'}</td>`
+              + `<td class="r">${sub > 0 ? sub.toLocaleString() + '원' : '-'}</td></tr>`;
     });
-    tbody.innerHTML = html;
-    const a = amountTexts(' 원');
-    document.getElementById('pv-total').textContent       = a.total;
-    document.getElementById('pv-region').textContent      = a.region;
-    document.getElementById('pv-freight').textContent     = a.freight;
-    document.getElementById('pv-vat-basis').textContent   = a.vatBasis;
-    document.getElementById('pv-vat').textContent         = a.vat;
-    document.getElementById('pv-final').textContent       = a.final;
-    document.getElementById('pv-final-suffix').textContent = a.finalSuffix;
-    setNotes(document.getElementById('pv-note'), a.notes);
+    document.getElementById('pv-tbody').innerHTML = html;
+    const a   = amountTexts('원');
+    const fOk = FR.state === 'ok';
+    put('pv-total',   a.total);
+    put('pv-freight', fOk ? a.freight : '미산정');
+    put('pv-vat-label', fOk ? '부가세 (10%)' : '부가세 (10%, 운반비 제외)');
+    put('pv-vat',     a.vat);
+    put('pv-final',   a.final);
+    put('pv-final-sub', fOk ? '부가세 및 예상 운반비 포함' : '부가세 포함, 운반비 제외');
+    put('pv-region',  a.region);
+    const notes = [];
+    if (!fOk && a.vat !== '-') notes.push('※ 현재 견적금액에는 운반비가 포함되어 있지 않습니다.');
+    notes.push('※ 예상 운반비는 화물 시세 기준 참고 금액(부가세 별도, 지게차 상하차, 편도)이며, 담당자 확인 후 확정됩니다.');
+    if (a.finalSuffix.includes('문의')) notes.push("※ '문의' 품목은 금액에 포함되지 않았으며, 담당자가 별도로 안내드립니다.");
+    setNotes(document.getElementById('pv-note'), notes);
     window.print();
 }
 
@@ -927,95 +938,84 @@ recalcTotal();
 if (frDest && frDest.get()) refreshFreight(0);
 </script>
 
-<!-- 인쇄 전용 견적서 -->
+<!-- 인쇄 전용 견적서(시안 '견적서 A4(After)' 12-15 확정 — 확정 전이라 금액 이름은 '예상 견적금액') -->
+<?php
+$pvToday = date('Y.m.d');
+$pvUntil = date('Y.m.d', strtotime('+7 days'));
+$pvCorp  = ($user['role'] ?? '') === 'corporate';
+?>
 <div id="print-view">
-    <div class="pv-meta">
-        <span>견적NO: EST-<?= date('Ymd') ?>-<?= str_pad((string)rand(1,999),3,'0',STR_PAD_LEFT) ?></span>
-        <span>견적일: <?= date('Y.m.d') ?></span>
+    <div class="pv-top">
+        <div class="pv-title">견적서</div>
+        <table class="pv-meta">
+            <tr><th>견적번호</th><td>EST-<?= date('Ymd') ?>-<?= rand(1, 999) ?></td></tr>
+            <tr><th>견적일</th><td><?= $pvToday ?></td></tr>
+            <tr><th>유효기간</th><td><?= $pvUntil ?>까지</td></tr>
+        </table>
     </div>
 
     <div class="pv-parties">
-        <div class="pv-party">
-            <div class="pv-party-row"><span class="pv-party-label">회사명</span><span class="pv-party-val" id="pv-company">-</span></div>
-            <div class="pv-party-row"><span class="pv-party-label">구매자명</span><span class="pv-party-val" id="pv-buyer">-</span></div>
-            <div class="pv-party-row"><span class="pv-party-label">연락처</span><span class="pv-party-val" id="pv-phone">-</span></div>
-            <div class="pv-party-row"><span class="pv-party-label">현장주소</span><span class="pv-party-val" id="pv-address">-</span></div>
-            <div class="pv-party-row"><span class="pv-party-label">납품희망일</span><span class="pv-party-val" id="pv-delivery">-</span></div>
+        <div class="pv-pbox">
+            <div class="pv-pbox-h">고객</div>
+            <table>
+                <tr><th><?= $pvCorp ? '담당자' : '고객명' ?></th><td id="pv-buyer">-</td></tr>
+                <tr><th>전화</th><td id="pv-phone">-</td></tr>
+                <tr><th>이메일</th><td id="pv-email">-</td></tr>
+                <tr><th>현장 주소</th><td id="pv-address">-</td></tr>
+            </table>
         </div>
-        <div class="pv-title">견&nbsp;&nbsp;적&nbsp;&nbsp;서</div>
+        <div class="pv-pbox">
+            <div class="pv-pbox-h">공급자</div>
+            <table>
+                <tr><th>상호</th><td><?= e(SITE_COMPANY_NAME) ?></td></tr>
+                <tr><th>대표이사</th><td>김동의</td></tr>
+                <tr><th>전화</th><td><?= e(SITE_CONTACT_PHONE) ?></td></tr>
+                <tr><th>이메일</th><td><?= e(SITE_CONTACT_EMAIL) ?></td></tr>
+            </table>
+        </div>
     </div>
 
-    <hr class="pv-line-thick">
+    <div class="pv-sec">견적 품목</div>
     <table class="pv-table">
         <thead>
             <tr>
-                <th style="width:40px">No</th>
+                <th style="width:40px" class="c">No</th>
                 <th>품목명</th>
-                <th style="width:160px">규격</th>
-                <th style="width:60px">수량</th>
-                <th style="width:110px">단가</th>
-                <th style="width:120px">금액</th>
+                <th style="width:150px">규격</th>
+                <th style="width:48px" class="c">단위</th>
+                <th style="width:56px" class="r">수량</th>
+                <th style="width:88px" class="r">단가</th>
+                <th style="width:96px" class="r">금액</th>
             </tr>
         </thead>
-        <tbody id="pv-tbody">
-            <?php foreach ($cartItems as $i => $item):
-                $osp = parse_spec_field($item['spec'] ?? '');
-            ?>
-            <tr>
-                <td><?= $i+1 ?></td>
-                <td class="left"><?= e($item['name']) ?></td>
-                <td class="left"><?= e($osp['spec']) ?></td>
-                <td><?= (int)$item['quantity'] ?></td>
-                <td class="right"><?= $item['unit_price']>0 ? number_format((int)$item['unit_price']).' 원' : '-' ?></td>
-                <td class="right"><?= $item['subtotal']>0 ? number_format((int)$item['subtotal']).' 원' : '-' ?></td>
-            </tr>
-            <?php endforeach; ?>
+        <tbody id="pv-tbody"></tbody>
+        <tbody class="pv-sum">
+            <tr><td colspan="3"></td><td class="k" colspan="3">상품 합계 (부가세 별도)</td><td class="r" id="pv-total">-</td></tr>
+            <tr><td colspan="3"></td><td class="k" colspan="3">예상 운반비 (부가세 별도)</td><td class="r" id="pv-freight">미산정</td></tr>
+            <tr class="v"><td colspan="3"></td><td class="k" colspan="3" id="pv-vat-label">부가세 (10%, 운반비 제외)</td><td class="r" id="pv-vat">-</td></tr>
+            <tr class="g"><td colspan="3"></td><td class="k" colspan="3">예상 견적금액<small id="pv-final-sub">부가세 포함, 운반비 제외</small></td><td class="r" id="pv-final">-</td></tr>
         </tbody>
     </table>
+    <div class="pv-notes" id="pv-note"></div>
 
-    <div class="pv-total-row">
-        <span>상품 합계 (부가세 별도)</span>
-        <span id="pv-total"><?= $cartTotal > 0 ? number_format($cartTotal).' 원'.($hasInquiry ? ' + 문의' : '') : '담당자 문의' ?></span>
-    </div>
-    <div class="pv-vat-row">
-        <span>배송 지역</span>
-        <span id="pv-region">미선택</span>
-    </div>
-    <div class="pv-vat-row">
-        <span>예상 운임비 (부가세 별도)</span>
-        <span id="pv-freight">지역 선택 시 산출</span>
-    </div>
-    <div class="pv-vat-row">
-        <span>부가세 (10%) <small id="pv-vat-basis">(상품 합계 기준, 운임 제외)</small></span>
-        <span id="pv-vat"><?= $cartTotal > 0 ? number_format($sum0['vat']).' 원' : '-' ?></span>
-    </div>
-    <div class="pv-final-row">
-        <span>최종 예상 결제금액 (부가세 포함)</span>
-        <span><span id="pv-final"><?= $cartTotal > 0 ? number_format($sum0['final']).' 원' : '담당자 문의' ?></span><small id="pv-final-suffix"><?= $cartTotal > 0 ? ' + 운임 별도'.($hasInquiry ? ' + 문의 품목' : '') : '' ?></small></span>
-    </div>
-    <div id="pv-note" class="pv-note">※ 예상 운임비는 화물 시세 기준 참고 금액(부가세 별도·지게차 상하차·편도)이며, 실제 운임은 담당자 확인 후 확정됩니다.</div>
+    <div class="pv-sec">견적 조건</div>
+    <table class="pv-kv">
+        <tr><th>납품 희망일</th><td id="pv-delivery">미정</td></tr>
+        <tr><th>배송 지역</th><td id="pv-region">미선택</td></tr>
+        <tr><th>유의사항</th><td>상품 재고 및 납품 일정은 주문 전 확인해 주시기 바랍니다.<br>주문은 결제 완료 후 진행됩니다.</td></tr>
+    </table>
 
-    <div class="pv-footer">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start">
-            <div>
-                <div class="pv-footer-title">견적시 유의사항</div>
-                <ul class="pv-notice-list">
-                    <li>본 견적서의 유효기간은 7일 입니다.</li>
-                    <li>발주 전 재고 유무를 다시 확인하여 주시기 바랍니다.</li>
-                    <li>발주는 입금 후 진행합니다.</li>
-                </ul>
-            </div>
-            <div style="text-align:left;font-size:12px;color:#333;line-height:1.9;flex-shrink:0;margin-left:20px">
-                회사명: <strong><?= e(SITE_COMPANY_NAME) ?></strong><br>
-                대표이사: 김동의<br>
-                담당자 연락처: <?= e(SITE_CONTACT_EMAIL) ?><br>
-                전화번호: <?= e(SITE_CONTACT_PHONE) ?>
-            </div>
-        </div>
-        <div>
-            <div class="pv-footer-title">입금은행</div>
-            <p style="margin:0;color:#555">하나은행 &nbsp; 238-910024-56104<br>예금주 (주)비엠아이씨앤에스</p>
-        </div>
+    <div class="pv-sec">입금 계좌</div>
+    <table class="pv-kv">
+        <tr><th>은행명</th><td>하나은행</td></tr>
+        <tr><th>계좌번호</th><td>238-910024-56104</td></tr>
+        <tr><th>예금주</th><td>(주)비엠아이씨앤에스</td></tr>
+    </table>
+
+    <div class="pv-foot">
+        <div>위와 같이 견적합니다.</div>
+        <div class="pv-foot-d"><?= $pvToday ?></div>
+        <div class="pv-seal"><?= e(SITE_COMPANY_NAME) ?></div>
     </div>
 </div>
 
