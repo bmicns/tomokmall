@@ -291,7 +291,7 @@ render_staff_header('업체 정보', 'vendors');
             <div class="cm-f"><label for="cm-name">업체명<i>*</i></label><input type="text" id="cm-name" maxlength="120" placeholder="예) 한빛화물"><div class="em" id="cm-name-err" hidden>업체명을 입력해 주세요.</div></div>
             <div class="cm-f"><label for="cm-contact">담당자</label><input type="text" id="cm-contact" maxlength="80" placeholder="예) 김기사"></div>
             <div class="cm-f"><label for="cm-phone">연락처</label><input type="tel" id="cm-phone" maxlength="40" placeholder="예) 010-0000-0000"><div class="em" id="cm-phone-err" hidden>연락처를 다시 확인해 주세요.</div></div>
-            <div class="cm-f"><label for="cm-fax">팩스<i>*</i></label><input type="tel" id="cm-fax" maxlength="40" placeholder="예) 031-000-0000"><div class="em" id="cm-fax-err" hidden></div><div class="help" id="cm-fax-help">배송의뢰서를 이 번호로 팩스 전송합니다.</div></div>
+            <div class="cm-f"><label for="cm-fax">팩스<i>*</i></label><input type="tel" id="cm-fax" maxlength="40" placeholder="예) 031-000-0000"><div class="em" id="cm-fax-err" hidden></div><div class="help" id="cm-fax-help">운송의뢰서를 이 번호로 팩스 전송합니다.</div></div>
             <div class="cm-f span2"><label for="cm-memo">메모</label><textarea id="cm-memo" maxlength="255" placeholder="차량 종류, 배차 가능 지역 등"></textarea></div>
         </div>
         <div class="cm-ft">
