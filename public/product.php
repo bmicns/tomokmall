@@ -301,6 +301,12 @@ render_header($p['name']);
   .pd-spec-val{min-width:0;overflow-wrap:anywhere}
   /* 견적에 넣기·견적 요청: 한 줄 2개(좁으면 글자 줄바꿈 없이 균등) */
   .btn-pd-action{min-width:0;flex:1 1 0;padding:0 8px}
+  /* 모바일: 상세정보는 고정하지 않고 견적 버튼 줄만 화면 하단에 고정(마스터님 12-15, 쿠팡·11번가 모바일 방식) */
+  .pd-btn-row{position:fixed;left:0;right:0;bottom:0;z-index:700;margin:0;padding:8px 16px calc(8px + env(safe-area-inset-bottom));gap:8px;background:#fff;border-top:1px solid var(--color-border);box-shadow:0 -4px 12px rgba(0,0,0,0.06)}
+  .pd-btn-row .btn-pd-action{height:48px}
+  .pd-login-notice{padding-top:0}
+  body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}   /* 고정 버튼 줄에 아래 내용(하단 정보 포함)이 가려지지 않게 */
+  body .qc-fab{bottom:calc(104px + env(safe-area-inset-bottom))}   /* AI 빠른 상담 버튼이 버튼 줄과 겹치지 않게 */
   /* 하단 탭·다른 규격 */
   .pd-tabs-wrap{margin-top:28px}
   .pd-tab-btn{height:46px;font-size:14px}
