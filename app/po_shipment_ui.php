@@ -33,7 +33,8 @@ function pos_render_sections(array $estimate): void
             'items' => array_map(fn($x) => ['id' => $x['estimate_item_id'], 'name' => $x['name'], 'spec' => $x['spec'], 'unit' => $x['unit'], 'qty' => $x['qty'], 'price' => $prices[$x['estimate_item_id']] ?? null], $g['items']),
             'po' => $po ? ['id' => (int) $po['id'], 'out' => pos_dt_input($po['out_requested_at']), 'in' => pos_dt_input($po['delivery_at']), 'memo' => (string) ($po['request_memo'] ?? '')] : null,
             'ship' => $sh ? ['id' => (int) $sh['id'], 'carrier' => (int) $sh['carrier_id'], 'to' => (string) ($sh['unload_address'] ?? ''), 'up' => pos_dt_input($sh['load_at']), 'dn' => pos_dt_input($sh['unload_at']),
-                'veh' => $sh['vehicles'], 'fee' => (int) $sh['confirmed_freight'], 'memo' => (string) ($sh['request_memo'] ?? '')] : null,
+                'veh' => $sh['vehicles'], 'fee' => (int) $sh['confirmed_freight'], 'memo' => (string) ($sh['request_memo'] ?? ''),
+                'lm' => pos_handling_split($sh['load_method'] ?? null), 'um' => pos_handling_split($sh['unload_method'] ?? null)] : null,
             'guessVeh' => pos_guess_vehicles($g['kg']),
             'poDefaultIn' => pos_dt_input($estimate['requested_delivery_at'] ?? null),
         ];
@@ -229,6 +230,10 @@ function pos_render_sections(array $estimate): void
                     <div class="ff span2"><label for="sh-to">하차지</label><input id="sh-to" type="text" maxlength="255"></div>
                     <div class="ff"><label for="sh-up">상차 일시</label><input id="sh-up" type="datetime-local"></div>
                     <div class="ff"><label for="sh-dn">하차 일시</label><input id="sh-dn" type="datetime-local"></div>
+                    <div class="ff"><label for="sh-lm">상차 방법</label><select id="sh-lm" data-eq="sh-le" data-in="sh-lm-in"><option value="">선택</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?><option value="_">직접 입력</option></select><input id="sh-lm-in" type="text" maxlength="40" placeholder="상차 방법 입력" aria-label="상차 방법 직접 입력" hidden></div>
+                    <div class="ff"><label for="sh-le">장비 준비</label><select id="sh-le"><?php foreach (POS_HANDLING_EQUIP as $e): ?><option><?= $h($e) ?></option><?php endforeach; ?></select></div>
+                    <div class="ff"><label for="sh-um">하차 방법</label><select id="sh-um" data-eq="sh-ue" data-in="sh-um-in"><option value="">선택</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?><option value="_">직접 입력</option></select><input id="sh-um-in" type="text" maxlength="40" placeholder="하차 방법 입력" aria-label="하차 방법 직접 입력" hidden></div>
+                    <div class="ff"><label for="sh-ue">장비 준비</label><select id="sh-ue"><?php foreach (POS_HANDLING_EQUIP as $e): ?><option><?= $h($e) ?></option><?php endforeach; ?></select></div>
                     <div class="ff span2"><div class="vh"><span class="lbl">차량</span><span class="lbl">대수</span></div>
                         <div id="sh-vehs" style="display:flex;flex-direction:column;gap:8px"></div>
                         <button type="button" class="vadd" onclick="posAddVeh()">+ 차량 추가</button></div>
@@ -357,17 +362,36 @@ function pos_render_sections(array $estimate): void
         $('sh-kg').value = cur.kg.toLocaleString() + 'kg';
         $('sh-fee').value = s.fee ? s.fee.toLocaleString() : '';
         $('sh-memo').value = s.memo || '';
+        setHandling('sh-lm', s.lm); setHandling('sh-um', s.um);
         $('sh-err').textContent = '';
         vehs = JSON.parse(JSON.stringify(s.veh && s.veh.length ? s.veh : cur.guessVeh));
         drawVehs();
         show('pos-sh');
     };
+    // 상차·하차 방법(12-15): 방법을 고르면 옆 '장비 준비' 목록이 바로 열림(운반비 지역 고르기와 같은 흐름), '직접 입력'은 입력칸
+    function handlingMethod(id) { const sel = $(id); return sel.value === '_' ? $(sel.dataset.in).value.trim() : sel.value; }
+    function setHandling(id, v) {
+        const sel = $(id), inp = $(sel.dataset.in), m = (v && v[0]) || '', known = [...sel.options].some((o) => o.value === m && m !== '_');
+        sel.value = m === '' ? '' : (known ? m : '_');
+        inp.value = known ? '' : m;
+        inp.hidden = sel.value !== '_';
+        $(sel.dataset.eq).value = (v && v[1]) || '미정';
+    }
+    ['sh-lm', 'sh-um'].forEach((id) => $(id).addEventListener('change', () => {
+        const sel = $(id), inp = $(sel.dataset.in), eq = $(sel.dataset.eq);
+        inp.hidden = sel.value !== '_';
+        if (sel.value === '_') { inp.focus(); return; }
+        if (sel.value === '') { return; }
+        eq.focus();
+        try { eq.showPicker(); } catch (e) { /* 목록을 열 수 없는 브라우저는 칸에 포커스만 */ }
+    }));
     window.posSaveShip = async function () {
         if (!$('sh-car').value) { $('sh-err').textContent = '운송업체를 선택해 주세요.'; return; }
         if ($('sh-fee').value.trim() === '') { $('sh-err').textContent = '확정 운송비를 입력해 주세요.'; return; }
         $('sh-save').disabled = true;
         const d = await post({ action: 'save_ship', vendor_id: cur.vendorId, carrier_id: +$('sh-car').value, unload_address: $('sh-to').value,
-            load_at: $('sh-up').value, unload_at: $('sh-dn').value, vehicles: vehs, fee: num($('sh-fee').value), memo: $('sh-memo').value });
+            load_at: $('sh-up').value, unload_at: $('sh-dn').value, vehicles: vehs, fee: num($('sh-fee').value), memo: $('sh-memo').value,
+            load_method: handlingMethod('sh-lm'), load_equip: $('sh-le').value, unload_method: handlingMethod('sh-um'), unload_equip: $('sh-ue').value });
         $('sh-save').disabled = false;
         if (d && d.ok) { location.reload(); return; }
         $('sh-err').textContent = (d && d.error) || '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
