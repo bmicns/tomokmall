@@ -1980,5 +1980,13 @@ eq('상차 방법: 나누기', pos_handling_split('지게차 (현장 준비)'), 
 ok('상차 방법: 목록에 없는 방법은 저장 안 함', pos_handling_value('사다리차', '현장 준비') === null);
 eq('상차 방법: 빈 값', pos_handling_split(null), ['', '미정']);
 
+// 빈 분류 숨기기(12-15): 자신·모든 하위에 활성 상품이 없는 분류(대분류 포함, 임의 깊이)
+$ceTree = [11 => null, 256 => 11, 26 => 256, 27 => 256, 9 => 11, 14 => null, 271 => 14, 900 => 271];
+$ceEmpty = category_empty_ids($ceTree, [27 => 3, 900 => 1, 9 => 0]);
+sort($ceEmpty);
+eq('빈 분류: 상품 0개 분류와 빈 중분류만', $ceEmpty, [9, 26]);
+eq('빈 분류: 상품이 하나도 없으면 대분류까지 숨김', category_empty_ids([14 => null, 271 => 14], []), [14, 271]);
+eq('빈 분류: 부모 고리가 있어도 멈춤', category_empty_ids([1 => 2, 2 => 1, 3 => null], [1 => 1]), [3]);
+
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 exit($fail > 0 ? 1 : 0);
