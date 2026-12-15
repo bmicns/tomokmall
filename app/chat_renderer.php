@@ -311,7 +311,8 @@ render_header('AI 자재 상담', 'chat');
   /* 수량 칸 아래 '권장 N개' + 수량 안내 레이어(사용자 결정 2026-11-30 QtyBasis After — 계산식은 답변 글 대신 여기) */
   .compare-rec { display: flex; align-items: center; gap: 3px; margin-top: 5px; font-size: 11.5px; color: #777777; white-space: nowrap; }
   .compare-rec-info { width: 20px; height: 20px; padding: 0; border: none; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #999999; border-radius: 50%; }
-  .compare-rec-info:hover, .compare-rec-info[aria-expanded="true"] { color: #555555; }
+  .compare-rec-info:hover { background: none; color: #999999; }   /* 마우스를 올려도 효과 없음(공통 button:hover 파란 배경 덮기 — 마스터님 12-15) */
+  .compare-rec-info[aria-expanded="true"] { background: none; color: #555555; }
   .compare-rec-info:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
   .btn-compare-add {
     background: var(--color-primary); color: #fff; border: none;
