@@ -1845,6 +1845,9 @@ mark.hl{background:#fff3b0;color:inherit;padding:0 1px;border-radius:2px;font-we
 
 /* ── 상품 목록: 좌측 필터 레이아웃 (모바일 우선) ─────────────────── */
 .pt-layout{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+/* 필터 위 여백 = 목록 머리('품목보기' 줄) 위 여백(데스크톱·태블릿 24px, 모바일 18px). 데스크톱은 필터 상자 위와 제목 줄이 같은 선,
+   접힌 필터(태블릿·모바일)도 메뉴 줄과의 간격이 데스크톱과 같아짐(마스터님 2026-12-15) */
+.pt-filter{margin-top:24px}
 .pt-list-main{min-width:0}
 .fltbox{border:1px solid var(--color-border);border-radius:8px;background:#fff;overflow:hidden}
 .fltbox>summary{display:flex;align-items:center;gap:8px;padding:12px 14px;font-size:13px;font-weight:800;cursor:pointer;list-style:none}
@@ -1916,8 +1919,7 @@ mark.hl{background:#fff3b0;color:inherit;padding:0 1px;border-radius:2px;font-we
   .pt-layout.pt-nofilter{grid-template-columns:1fr}
   /* 헤더(sticky) 아래에 붙음. 필터가 화면보다 길면 products.php 스크립트가 top을 조절해 내릴 땐 하단, 올릴 땐 상단이 보이게 함 */
   .pt-filter{position:sticky;top:calc(var(--header-h) + var(--gnb-bar-h) + 12px)}
-  /* 필터 상자 위를 오른쪽 '품목보기' 제목 줄과 같은 선에 맞춤(목록 머리 위 여백 24px 만큼 내림 — 마스터님 2026-12-15) */
-  .pt-filter{margin-top:24px}
+
   .fltbox>summary{display:none}
   .flt-body{display:block !important;border-top:0}
   .fltbox.is-collapsible>summary{display:flex;min-height:44px;box-sizing:border-box}
@@ -2355,6 +2357,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   .flt-top a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px; font-size: 13px; }
   /* 상품 목록 툴바: [정렬] [목록검색 입력 | 검색] 한 줄, 높이 44px */
   .pt-table-header { padding-top: 18px; }
+  .pt-filter { margin-top: 18px; }   /* 목록 머리 위 여백과 같게(12-15) */
   .pt-table-title { font-size: 18px; }
   .pt-head-right { gap: 8px; }
   .pt-sort-form { flex: 0 0 auto; }
