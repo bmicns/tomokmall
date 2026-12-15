@@ -46,10 +46,12 @@ function quick_match_tags(string $text): array
     return $out;
 }
 
-/** 꼬리표 말을 뺀 품명 키 — '주철 맨홀뚜껑 차도용' → '주철맨홀뚜껑', '블럭' = '블록' (순수 함수) */
+/** 꼬리표 말을 뺀 품명 키 — '주철 맨홀뚜껑 차도용' → '주철맨홀뚜껑', 'PC 집수정' → '집수정', '블럭' = '블록' (순수 함수) */
 function quick_match_core_key(string $name): string
 {
     $s = (string) preg_replace('/안전\s*중하중|중하중|불투수|투수|우수|오수|전기|통신|정화조|(?<!보)(?:보도|차도)용|(?<!보)(?:보도|차도)(?![가-힣])/u', ' ', $name);
+    // 앞에 붙은 재질 표시 'PC'(프리캐스트 콘크리트)는 뺀다 — 'PC 집수정' ↔ '사각맨홀(집수정)'(12-14 주간 분석). 'PVC' 등 다른 영문은 그대로
+    $s = (string) preg_replace('/^\s*(?:pc|피씨)(?![a-z])/iu', ' ', $s);
     return str_replace('블럭', '블록', quick_match_name_key($s));
 }
 
@@ -165,7 +167,8 @@ function quick_match_pick(string $name, string $spec, array $rows): ?array
         $score = quick_match_name_score($name, (string) ($r['name'] ?? ''));
         if ($score === 0) { continue; }
         // 꼬리표가 서로 다르면 같은 상품이 아니다('우수' ↔ '오수', '보도용' ↔ '차도용', '중하중' ↔ '안전중하중') — 12-09 시험에서 '우수'가 '오수' 상품으로 잡힘
-        $rowTags = quick_match_tags((string) ($r['name'] ?? '') . ' ' . $specText);
+        // 상품 옵션 칸도 함께 본다(12-14 주간 분석: 상용콘크리트 'BS 규격 원형 주철 맨홀뚜껑 D600' 은 보도용·차도용이 옵션 칸에만 있어 규격 글로는 구분 못 함)
+        $rowTags = quick_match_tags((string) ($r['name'] ?? '') . ' ' . $specText . ' ' . (string) ($r['spec_option'] ?? ''));
         $hits = 0;
         foreach ($wantTags as $g => $v) {
             if (!isset($rowTags[$g])) { continue; }

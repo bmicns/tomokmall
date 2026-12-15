@@ -1146,6 +1146,9 @@ eq('③ GPT 가 옛 폭(500)을 다시 넘김 → 400, 제품 길이·통행 유
 $m4 = array_merge($m3, $u('설치 구간이 총 20m야. 몇 개 필요해?'));
 $c3 = ['query' => '그레이팅', 'width_mm' => 400, 'product_length_mm' => 1000, 'traffic' => 'car'];
 eq('④ 설치 20m 를 제품 길이(20000)로 넘김 → 설치 길이 20m, 직전 표 제품으로 수량', $prep(['query' => '그레이팅', 'product_length_mm' => 20000], $cx($m4, ['recent_cards' => $rc, 'recent_cond' => $c3, 'only_recent' => true])), ['query' => '그레이팅', 'traffic' => 'car', 'length_m' => 20.0, 'width_mm' => 400.0, 'product_length_mm' => 1000.0, 'only_ids' => [11, 12]]);
+eq('④-2 수량 질문에 GPT 가 앞서 보인 제품을 exclude_ids 로 넘김 → 버리고 직전 표로 좁힘', $prep(['query' => '그레이팅', 'length_m' => 20, 'exclude_ids' => [11, 12]], $cx($m4, ['recent_cards' => $rc, 'recent_cond' => $c3, 'only_recent' => true]))['only_ids'] ?? null, [11, 12]);
+eq('④-3 수량 질문의 exclude_ids 는 입력에서 빠짐', isset($prep(['query' => '그레이팅', 'length_m' => 20, 'exclude_ids' => [11, 12]], $cx($m4, ['recent_cards' => $rc, 'recent_cond' => $c3, 'only_recent' => true]))['exclude_ids']), false);
+eq('④-4 \'다른 제품\' 요청(exclude 목록 있음)은 exclude_ids 를 그대로 유지', $prep(['query' => '그레이팅', 'exclude_ids' => [11]], $cx($m4, ['recent_cards' => $rc, 'recent_cond' => $c3, 'only_recent' => true, 'exclude' => [11, 12]]))['exclude_ids'] ?? null, [11, 12]);
 $m7 = array_merge($m4, $u('앞에 보여준 제품은 빼고 다른 제품 추천해줘.', '조건은 그대로 두고 좀 더 저렴한 제품으로 찾아줘.', '폭 500인 수로관인데 길이는 2m인 제품 찾아줘.'));
 $c4 = ['query' => '그레이팅', 'width_mm' => 400, 'product_length_mm' => 1000, 'length_m' => 20, 'traffic' => 'car'];
 eq('⑦ 다른 품목(수로관): 이번 말의 폭·제품 길이만, 그레이팅 설치 길이는 가져오지 않음(GPT 판단)', $prep(['query' => '수로관', 'spec_mm' => 500, 'length_m' => 2], $cx($m7, ['recent_cards' => $rc, 'recent_cond' => $c4])), ['query' => '수로관', 'traffic' => 'car', 'product_length_mm' => 2000.0, 'width_mm' => 500.0]);

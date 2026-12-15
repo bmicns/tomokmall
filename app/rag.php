@@ -1726,6 +1726,11 @@ function rag_prepare_search_input(array $input, array $ctx): array
         $why = ['no_table' => '직전 표 없음', 'condition' => '직전 표와 조건이 다름', 'unit' => '직전 표 판매 단위가 섞임', 'no_basis' => '비교할 금액 기준 없음'];
         $fills[] = isset($b['max_est_cost']) ? "max_est_cost {$b['max_est_cost']}(직전 표 최저 예상 자재비)" : (isset($b['max_unit_price']) ? "max_unit_price {$b['max_unit_price']}/{$b['price_unit']}(직전 표 최저 단가, 같은 규격)" : '금액 기준 없음(' . ($why[$b['cheaper_incomparable']] ?? '비교 불가') . ')');
     }
+    // 수량·비교·적합 여부 질문인데 GPT 가 앞서 보인 제품을 only_ids 대신 exclude_ids 로 넘기면(luna 시험 E-6·E-7 '20m 몇 개 필요해') 그 제품이 빠져 다른 제품이 나온다 → exclude_ids 를 버리고 직전 표로 좁힌다(12-14)
+    if (!empty($ctx['only_recent']) && $recentIds && $sameFamily && empty($ctx['exclude']) && ai_int_list($input['only_ids'] ?? null) === [] && ai_int_list($input['exclude_ids'] ?? null) !== []) {
+        unset($input['exclude_ids']);
+        $fills[] = 'exclude_ids 뺌(수량·비교 질문은 앞서 보인 제품을 빼지 않고 직전 표로 좁힘)';
+    }
     if (!empty($ctx['only_recent']) && $recentIds && $sameFamily && ai_int_list($input['only_ids'] ?? null) === [] && ai_int_list($input['exclude_ids'] ?? null) === []) {
         $input['only_ids'] = $recentIds;
         $fills[] = 'only_ids 직전 표 ' . count($recentIds) . '개(수량·비교·적합 여부는 직전 추천 제품으로)';

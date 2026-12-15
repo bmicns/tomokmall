@@ -514,8 +514,7 @@
       const unit = parseInt(it.unit_price, 10) || 0;
       const qty = parseInt(it.quantity, 10) || 0;
       const s = subOf(it);
-      const tip = tipOf(it);
-      const rec = tip ? qtyTipRec(tip) : '';
+      // 권장 수량은 대화 추천 표에만, 견적 목록에는 보이지 않음(마스터님 12-15)
       const spec = it.spec ? esc(String(it.spec).replace(/(\d)\s*[*xX]\s*(?=\d)/g, '$1×')) + ' · ' : '';   // 300*1000 → 300×1000(화면만)
       return `<div class="qc-item" data-pid="${pid}">
           <div class="qc-item-top">
@@ -533,7 +532,6 @@
             </div>
             <span class="qc-sub${s.muted ? ' is-muted' : ''}">${s.text}</span>
           </div>
-          ${tip && rec ? `<div class="qc-rec">권장 ${esc(rec)}<button type="button" class="qc-rec-info" data-act="tip" data-key="tip-${pid}" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button></div>` : ''}
         </div>`;
     }).join('');
 
