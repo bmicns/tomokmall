@@ -206,14 +206,33 @@ render_header($p['name']);
 .pd-tab-panel{display:none;border:none;padding:28px 0}
 .pd-tab-panel.active{display:block}
 /* 시공사례 갤러리 */
-.gallery-layout{display:grid;grid-template-columns:196px 1fr;gap:16px}
-.gallery-thumbs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;align-content:start}
-.gallery-thumb{width:auto;height:88px;border:1px solid var(--color-border);border-radius:4px;overflow:hidden;cursor:pointer}
-.gallery-thumb img{width:100%;height:100%;object-fit:cover}
+.gallery-layout{display:grid;grid-template-columns:196px minmax(0,1fr);gap:16px}
+/* 썸네일: 정사각형으로 통일(가운데 기준 잘라 채움 — 마스터님 2026-12-15) */
+.gallery-thumbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}
+.gallery-thumb{width:auto;aspect-ratio:1/1;border:1px solid var(--color-border);border-radius:4px;overflow:hidden;cursor:pointer;background:#fff}
+.gallery-thumb img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .gallery-thumb.active,.gallery-thumb:hover{border-color:#004ea1}
-/* 큰 사진 칸: 작은 원본도 세로를 칸 높이에 꽉 채움(가로는 비율대로, 넘치면 칸 폭에 맞춤 — 마스터님 2026-12-07) */
-.gallery-main{flex:1;border-radius:8px;overflow:hidden;background:#f7f7f7;height:500px;display:flex;align-items:center;justify-content:center}
-.gallery-main img{width:100%;height:100%;object-fit:contain}
+/* 큰 사진 칸: 흰 바탕·원본 비율 그대로(contain), 칸 높이·폭 고정이라 사진을 바꿔도 화면이 움직이지 않음(마스터님 2026-12-15) */
+.gallery-main{position:relative;border-radius:8px;overflow:hidden;background:#fff;height:500px;display:flex;align-items:center;justify-content:center}
+.gallery-main img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+/* 이전·다음 화살표, 크게 보기 아이콘 — 누르거나 올려도 배경이 아주 옅게만 바뀜(frontend-ui.md 8장) */
+.gallery-nav,.gallery-nav:hover{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;border:1px solid #DDDDDD;border-radius:50%;background:#fff;color:#333333;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.gallery-nav:hover{background:#F7F7F7}
+.gallery-nav.prev{left:16px}
+.gallery-nav.next{right:16px}
+.gallery-zoom,.gallery-zoom:hover{position:absolute;right:16px;bottom:16px;width:40px;height:40px;padding:0;border:none;border-radius:4px;background:rgba(0,0,0,0.55);color:#fff}
+.gallery-zoom:hover{background:rgba(0,0,0,0.65)}
+.gallery-nav svg,.gallery-zoom svg{display:block;width:20px;height:20px}
+/* 크게 보기 창: 원본 사진을 화면 크기 안에서 비율 그대로 */
+.gallery-viewer{position:fixed;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.85)}
+.gallery-viewer.open{display:flex}
+.gallery-viewer img{max-width:calc(100vw - 160px);max-height:calc(100vh - 120px);object-fit:contain;background:#fff}
+.gallery-viewer .gv-close,.gallery-viewer .gv-close:hover{position:absolute;top:16px;right:16px;width:40px;height:40px;padding:0;border:none;border-radius:50%;background:rgba(255,255,255,0.12);color:#fff}
+.gallery-viewer .gv-close:hover{background:rgba(255,255,255,0.2)}
+.gallery-viewer .gv-close svg{display:block;width:24px;height:24px}
+.gallery-viewer .gallery-nav.prev{left:24px}
+.gallery-viewer .gallery-nav.next{right:24px}
+.gallery-viewer .gv-count{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;line-height:1.3}
 /* 상용콘크리트 상품: 주요·세부 치수(기존 표 머리 굵은 선·회색 구분선과 같은 모양) */
 .pd-dim{margin-top:28px}
 .pd-dim h2{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--color-text-primary)}
@@ -256,9 +275,9 @@ render_header($p['name']);
   .pd-info-area{border-left:none;border-top:1px solid var(--color-border)}
   .pd-price-val{font-size:24px}
   .pd-price-grade .pd-price-val{font-size:15px}
-  .gallery-layout{grid-template-columns:1fr}
+  .gallery-layout{grid-template-columns:minmax(0,1fr)}
   .gallery-main{height:420px}
-  .gallery-thumbs{flex-direction:row;flex-wrap:wrap}
+  .gallery-thumbs{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 @media(max-width:640px){
   /* 모바일: 1열 그리드가 내용(긴 규격·버튼) 폭만큼 넓어져 오른쪽이 잘리던 문제 → 열·정보 영역 최소 폭 0 */
@@ -283,8 +302,14 @@ render_header($p['name']);
   .pd-tab-panel,.pd-tab-panel2{padding:20px 0}
   .pd-others-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .gallery-main{height:260px}
-  .gallery-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .gallery-thumb{height:72px}
+  .gallery-thumbs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .gallery-nav,.gallery-nav:hover{width:32px;height:32px}
+  .gallery-nav.prev{left:8px}
+  .gallery-nav.next{right:8px}
+  .gallery-zoom,.gallery-zoom:hover{right:8px;bottom:8px;width:32px;height:32px}
+  .gallery-viewer img{max-width:100vw;max-height:calc(100vh - 160px)}
+  .gallery-viewer .gallery-nav.prev{left:8px}
+  .gallery-viewer .gallery-nav.next{right:8px}
   /* 견적 수량: 라벨·스테퍼·단위가 한 줄에 들어가도록 폭만 줄임(높이 44px 유지) */
   .pd-qty-row{gap:8px}
   .pd-qty-label{width:auto}
@@ -575,15 +600,30 @@ render_header($p['name']);
             <div class="gallery-layout">
                 <div class="gallery-thumbs">
                     <?php foreach ($galleryImgs as $i => $gi): ?>
-                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-src="<?= e($gi['image_url']) ?>" onclick="setGallery(this.dataset.src,this)">
+                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-idx="<?= (int)$i ?>" onclick="galleryGo(<?= (int)$i ?>)">
                         <img src="<?= e($gi['image_url']) ?>" alt="<?= e($gi['caption']) ?>">
                     </div>
                     <?php endforeach; ?>
                 </div>
                 <div class="gallery-main">
-                    <img src="<?= e($galleryImgs[0]['image_url']) ?>" alt="" id="gallery-main-img">
+                    <img src="<?= e($galleryImgs[0]['image_url']) ?>" alt="<?= e($galleryImgs[0]['caption']) ?>" id="gallery-main-img" onclick="galleryOpen()">
+                    <?php if (count($galleryImgs) > 1): ?>
+                    <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+                    <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+                    <?php endif; ?>
+                    <button type="button" class="gallery-zoom" onclick="galleryOpen()" aria-label="사진 크게 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
                 </div>
             </div>
+            <div class="gallery-viewer" id="gallery-viewer" role="dialog" aria-modal="true" aria-label="시공사례 크게 보기" onclick="if(event.target===this)galleryClose()">
+                <img src="" alt="" id="gallery-viewer-img">
+                <?php if (count($galleryImgs) > 1): ?>
+                <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+                <span class="gv-count" id="gallery-viewer-count"></span>
+                <?php endif; ?>
+                <button type="button" class="gv-close" onclick="galleryClose()" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <script>const GALLERY_IMGS = <?= json_encode(array_map(fn($g) => ['src' => (string)$g['image_url'], 'alt' => (string)$g['caption']], array_values($galleryImgs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
             <?php else: ?>
             <p style="color:var(--color-text-secondary);font-size:14px;padding:24px 0">시공사례 이미지를 준비 중입니다.</p>
             <?php endif; ?>
@@ -684,11 +724,48 @@ function showTab2(name) {
     if (btn) btn.classList.add('active');
     if (panel) panel.classList.add('active');
 }
-function setGallery(url, el) {
-    document.getElementById('gallery-main-img').src = url;
-    document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
-    el.classList.add('active');
+// 시공사례: 썸네일·이전/다음 화살표로 사진 바꾸기, 큰 사진·확대 아이콘을 누르면 크게 보기 창(마스터님 2026-12-15)
+let galleryIdx = 0;
+function galleryGo(i) {
+    if (typeof GALLERY_IMGS === 'undefined' || !GALLERY_IMGS.length) return;
+    const n = GALLERY_IMGS.length;
+    galleryIdx = ((i % n) + n) % n;
+    const g = GALLERY_IMGS[galleryIdx];
+    const main = document.getElementById('gallery-main-img');
+    main.src = g.src; main.alt = g.alt;
+    document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.toggle('active', Number(t.dataset.idx) === galleryIdx));
+    const viewer = document.getElementById('gallery-viewer');
+    if (viewer && viewer.classList.contains('open')) galleryViewerShow();
 }
+function galleryStep(d) { galleryGo(galleryIdx + d); }
+function galleryViewerShow() {
+    const g = GALLERY_IMGS[galleryIdx];
+    const img = document.getElementById('gallery-viewer-img');
+    img.src = g.src; img.alt = g.alt;
+    const c = document.getElementById('gallery-viewer-count');
+    if (c) c.textContent = (galleryIdx + 1) + ' / ' + GALLERY_IMGS.length;
+}
+function galleryOpen() {
+    const viewer = document.getElementById('gallery-viewer');
+    if (!viewer) return;
+    galleryViewerShow();
+    viewer.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    viewer.querySelector('.gv-close').focus();
+}
+function galleryClose() {
+    const viewer = document.getElementById('gallery-viewer');
+    if (!viewer || !viewer.classList.contains('open')) return;
+    viewer.classList.remove('open');
+    document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => {
+    const viewer = document.getElementById('gallery-viewer');
+    if (!viewer || !viewer.classList.contains('open')) return;
+    if (e.key === 'Escape') galleryClose();
+    else if (e.key === 'ArrowLeft') galleryStep(-1);
+    else if (e.key === 'ArrowRight') galleryStep(1);
+});
 // 견적 수량(pdQty) ↔ 운반비 계산기 수량(frQty) 양방향 동기화. 범위 1~99999(장바구니 API 범위)
 // - 루프 방지: 값은 .value 대입으로만 바꾸고(프로그램 대입은 input/change 이벤트를 발생시키지 않음) dispatchEvent 하지 않음
 // - 커서 튐 방지: 입력 중(input)에는 상대 칸만 갱신하고, 입력 중인 칸은 확정(change·blur) 때 보정. 99999 초과만 즉시 99999로
