@@ -1970,5 +1970,15 @@ eq('팩스 결과: 완료+504 = 실패(잘못된 수신번호)', popbill_fax_res
 eq('팩스 결과: 취소 = 실패', popbill_fax_result_map(4, 0)[0], 'FAIL');
 ok('팩스 결과: 전송중이면 아직 없음', popbill_fax_result_map(2, 0) === null);
 
+// 상차·하차 방법(12-15): 방법 + 장비 준비 → 한 칸, 다시 나누기
+require_once __DIR__ . '/../app/po_shipment.php';
+eq('상차 방법: 장비 준비 괄호', pos_handling_value('지게차', '납품업체 준비'), '지게차 (납품업체 준비)');
+eq('상차 방법: 미정은 괄호 없음', pos_handling_value('수작업', '미정'), '수작업');
+ok('상차 방법: 방법 없으면 null', pos_handling_value('  ', '현장 준비') === null);
+eq('상차 방법: 모르는 장비 값 = 미정', pos_handling_value('카고크레인', '아무거나'), '카고크레인');
+eq('상차 방법: 나누기', pos_handling_split('지게차 (현장 준비)'), ['지게차', '현장 준비']);
+ok('상차 방법: 목록에 없는 방법은 저장 안 함', pos_handling_value('사다리차', '현장 준비') === null);
+eq('상차 방법: 빈 값', pos_handling_split(null), ['', '미정']);
+
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 exit($fail > 0 ? 1 : 0);

@@ -219,6 +219,34 @@ function pos_vehicle_types(): array
     return array_map(fn($t) => $t['name'], FREIGHT_TRUCKS);
 }
 
+/** 상차·하차 방법 목록(12-15 마스터님) — 목록에서만 고름('미정' = 빈 값, 직접 입력 없음) */
+const POS_HANDLING_METHODS = ['지게차', '카고크레인', '수작업'];
+/** 장비 준비 주체 — '미정'은 문서에 괄호를 붙이지 않음 */
+const POS_HANDLING_EQUIP = ['미정', '납품업체 준비', '현장 준비', '당사 수배', '운송업체 수배'];
+
+/**
+ * 상차·하차 방법 칸 값 만들기: 방법 + 장비 준비 → '지게차 (납품업체 준비)'. 방법이 비면 null(배송의뢰서에 줄 없음)
+ */
+function pos_handling_value(string $method, string $equip): ?string
+{
+    $m = trim($method);
+    if (!in_array($m, POS_HANDLING_METHODS, true)) { return null; }
+    $e = in_array($equip, POS_HANDLING_EQUIP, true) ? $equip : '미정';
+    return $e === '미정' ? $m : $m . ' (' . $e . ')';
+}
+
+/** 저장된 값을 [방법, 장비 준비] 로 나눔(작성 창 다시 열 때) */
+function pos_handling_split(?string $v): array
+{
+    $v = trim((string) $v);
+    if ($v === '') { return ['', '미정']; }
+    foreach (POS_HANDLING_EQUIP as $e) {
+        $suf = ' (' . $e . ')';
+        if ($e !== '미정' && str_ends_with($v, $suf)) { return [mb_substr($v, 0, mb_strlen($v) - mb_strlen($suf)), $e]; }
+    }
+    return [$v, '미정'];
+}
+
 /** 견적 + 묶음 하나를 찾는다(저장 전 확인). 없으면 예외 메시지 */
 function pos_find_group(array $estimate, int $vendorId): array
 {
@@ -295,7 +323,7 @@ function pos_save_po(array $estimate, int $vendorId, array $in, int $userId): ar
 
 /**
  * 송장 저장(새로 쓰기·수정).
- * @param array{carrier_id?:mixed,unload_address?:string,load_at?:string,unload_at?:string,vehicles?:array,fee?:mixed,memo?:string} $in
+ * @param array{carrier_id?:mixed,unload_address?:string,load_at?:string,unload_at?:string,vehicles?:array,fee?:mixed,memo?:string,load_method?:string,load_equip?:string,unload_method?:string,unload_equip?:string} $in
  */
 function pos_save_ship(array $estimate, int $vendorId, array $in, int $userId): array
 {
@@ -328,6 +356,8 @@ function pos_save_ship(array $estimate, int $vendorId, array $in, int $userId): 
         'uc' => pos_str($estimate['customer_name'] ?? '', 80) ?: null, 'up' => pos_str($estimate['phone'] ?? '', 40) ?: null,
         'vh' => json_encode($veh, JSON_UNESCAPED_UNICODE), 'kg' => $g['kg'], 'fee' => $fee,
         'mm' => pos_str($in['memo'] ?? '', 2000) ?: null,
+        'lm' => pos_handling_value((string) ($in['load_method'] ?? ''), (string) ($in['load_equip'] ?? '')),
+        'um' => pos_handling_value((string) ($in['unload_method'] ?? ''), (string) ($in['unload_equip'] ?? '')),
     ];
     $pdo = db();
     if ($g['ship']) {
@@ -336,14 +366,14 @@ function pos_save_ship(array $estimate, int $vendorId, array $in, int $userId): 
             "UPDATE shipments SET purchase_order_id=:po, carrier_id=:cid, carrier_name=:cn, carrier_contact=:cc, carrier_phone=:cp, carrier_fax=:cf,
              load_name=:ln, load_address=:la, load_at=:lat, load_contact=:lc, load_phone=:lp,
              unload_name=:un, unload_address=:ua, unload_at=:uat, unload_contact=:uc, unload_phone=:up,
-             vehicles=:vh, total_weight_kg=:kg, confirmed_freight=:fee, request_memo=:mm, status='WRITTEN' WHERE id=:id"
+             vehicles=:vh, total_weight_kg=:kg, confirmed_freight=:fee, load_method=:lm, unload_method=:um, request_memo=:mm, status='WRITTEN' WHERE id=:id"
         )->execute($vals + ['id' => $id]);
     } else {
         $pdo->prepare(
             "INSERT INTO shipments (ship_no, estimate_id, purchase_order_id, vendor_id, carrier_id, carrier_name, carrier_contact, carrier_phone, carrier_fax,
              load_name, load_address, load_at, load_contact, load_phone, unload_name, unload_address, unload_at, unload_contact, unload_phone,
-             vehicles, total_weight_kg, confirmed_freight, request_memo, status, created_by)
-             VALUES (:no, :eid, :po, :vid, :cid, :cn, :cc, :cp, :cf, :ln, :la, :lat, :lc, :lp, :un, :ua, :uat, :uc, :up, :vh, :kg, :fee, :mm, 'WRITTEN', :uid)"
+             vehicles, total_weight_kg, confirmed_freight, load_method, unload_method, request_memo, status, created_by)
+             VALUES (:no, :eid, :po, :vid, :cid, :cn, :cc, :cp, :cf, :ln, :la, :lat, :lc, :lp, :un, :ua, :uat, :uc, :up, :vh, :kg, :fee, :lm, :um, :mm, 'WRITTEN', :uid)"
         )->execute($vals + ['no' => pos_next_no('shipments', 'ship_no'), 'eid' => (int) $estimate['id'], 'vid' => $vendorId, 'uid' => $userId ?: null]);
         $id = (int) $pdo->lastInsertId();
     }
