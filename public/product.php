@@ -145,7 +145,7 @@ render_header($p['name']);
 /* ── 본문 2열 ─────────────────────────────────────── */
 .pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:8px;overflow:hidden}
 /* 이미지 영역 */
-.pd-img-area{background:#f7f7f7;display:flex;align-items:center;justify-content:center;min-height:420px;padding:32px}
+.pd-img-area{background:#fff;display:flex;align-items:center;justify-content:center;min-height:420px;padding:32px}   /* 상품 사진 흰 바탕과 구분되지 않게 흰색(마스터님 12-15) */
 /* 상세 이미지: 세로로 긴 이미지(제조사 소개 이미지 등)도 영역을 채우게 높이 한도 840px(예전 400px — 작게 보였음, 2026-11-17) */
 .pd-img-area img{width:100%;height:auto;max-height:840px;object-fit:contain;display:block}
 .pd-img-empty-msg{color:var(--color-text-secondary);font-size:14px}
