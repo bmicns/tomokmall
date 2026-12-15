@@ -159,6 +159,6 @@ function pos_doc_html(string $type, array $d, string $head = ''): string
         $body .= '</table><div class="foot">위와 같이 운송을 의뢰합니다.<div class="decl-d">' . $day($d['created_at']) . '</div><div class="seal">' . $h(POS_COMPANY_NAME) . '</div></div>';
     }
     $title = $type === 'PO' ? '발주서 ' . $d['po_no'] : '배송의뢰서 ' . $d['ship_no'];
-    return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' . $h($title) . '</title>' . $head
-        . '<style>' . pos_doc_css() . '</style></head><body><div class="doc">' . $body . '</div></body></html>';
+    return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>' . $h($title) . '</title>'
+        . '<style>' . pos_doc_css() . '</style>' . $head . '</head><body><div class="doc">' . $body . '</div></body></html>';
 }

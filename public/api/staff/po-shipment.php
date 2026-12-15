@@ -5,6 +5,7 @@ declare(strict_types=1);
  * POST JSON {action, estimate_id, vendor_id, ...}
  *   save_po   — 발주서 작성·수정(매입 단가 → 금액은 서버 계산)
  *   save_ship — 송장 작성·수정
+ *   send      — 팩스 전송 {doc:'PO'|'SHIP', id} (팝빌, app/po_fax.php)
  *   logs      — 전송 내역 {doc:'PO'|'SHIP', id}
  *   memo      — 직원 메모만 저장(견적 상태와 관계없이 — estimates.staff_memo, 가격 칸 아님)
  * 오류는 HTTP 200 + {"ok":false,"error":…}(estimates.php 와 같은 방식), 예외 상세는 서버 로그에만.
@@ -12,6 +13,7 @@ declare(strict_types=1);
 require __DIR__ . '/../../../app/bootstrap.php';
 require __DIR__ . '/../../../app/auth.php';
 require __DIR__ . '/../../../app/po_shipment.php';
+require __DIR__ . '/../../../app/po_fax.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -66,11 +68,19 @@ try {
     $out(['ok' => false, 'error' => $e->getMessage()]);
 }
 
+if ($action === 'send') {
+    if (!pos_estimate_open($estimate)) { $out(['ok' => false, 'error' => '완료된 견적만 전송할 수 있습니다.']); }
+    $type = ($body['doc'] ?? '') === 'SHIP' ? 'SHIP' : 'PO';
+    $doc = pos_load_doc($type, (int) ($body['id'] ?? 0));
+    if (!$doc || (int) $doc['estimate_id'] !== $estimateId) { $out(['ok' => false, 'error' => '문서를 찾을 수 없습니다.']); }
+    $out(pos_fax_send($type, $doc, (int) $staff['id']));
+}
+
 if ($action === 'logs') {
     $type = ($body['doc'] ?? '') === 'SHIP' ? 'SHIP' : 'PO';
     $doc = pos_load_doc($type, (int) ($body['id'] ?? 0));
     if (!$doc || (int) $doc['estimate_id'] !== $estimateId) { $out(['ok' => false, 'error' => '문서를 찾을 수 없습니다.']); }
-    if (function_exists('pos_fax_refresh')) { pos_fax_refresh($type, (int) $doc['id']); }
+    pos_fax_refresh($type, (int) $doc['id']);
     $rows = array_map(fn($l) => [
         'at' => date('Y-m-d H:i', strtotime((string) $l['requested_at'])),
         'how' => '팩스',
