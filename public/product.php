@@ -143,17 +143,19 @@ render_header($p['name']);
 .pd-breadcrumb a{color:#aaa;text-decoration:none}
 .pd-breadcrumb a:hover{color:var(--color-primary)}
 /* ── 본문 2열 ─────────────────────────────────────── */
-.pd-body{display:grid;grid-template-columns:1fr 420px;gap:0;border:1px solid var(--color-border);border-radius:8px;overflow:hidden;overflow:clip}   /* clip: 오른쪽 정보 고정(sticky)이 동작하도록(hidden 은 막음) */
+.pd-body{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:24px;align-items:start}
+/* 왼쪽 열 = 사진 + 치수·규격 이미지·시공사례 등, 오른쪽 = 상세정보(내리는 동안 고정, 왼쪽 열 끝에서 밑단이 맞으면 함께 올라감 — 마스터님 12-15 시안) */
+.pd-left{min-width:0}
 /* 이미지 영역 */
-.pd-img-area{background:#fff;display:flex;align-items:flex-start;justify-content:center;align-self:start;padding:32px}   /* 흰 바탕·사진 윗정렬, 칸 높이 = 사진 + 여백(오른쪽 정보 높이만큼 늘어나지 않음 — 마스터님 12-15) */
+.pd-img-area{background:#fff;display:flex;align-items:flex-start;justify-content:center;padding:32px;border:1px solid var(--color-border);border-radius:8px}   /* 흰 바탕·사진 윗정렬, 칸 높이 = 사진 + 여백 */
 .pd-img-area:has(.pd-img-empty-msg){min-height:420px;align-items:center}   /* 사진 없을 때만 예전 높이 */
 /* 상세 이미지: 세로로 긴 이미지(제조사 소개 이미지 등)도 영역을 채우게 높이 한도 840px(예전 400px — 작게 보였음, 2026-11-17) */
-.pd-img-area img{max-width:100%;width:auto;height:auto;max-height:840px;object-fit:contain;display:block}   /* 원본 비율 그대로(늘리거나 자르지 않음). 데스크톱은 스크립트가 오른쪽 정보보다 낮게 높이 한도를 맞춤 */
+.pd-img-area img{max-width:100%;width:auto;height:auto;max-height:640px;object-fit:contain;display:block}   /* 원본 비율 그대로(늘리거나 자르지 않음) */
 .pd-img-empty-msg{color:var(--color-text-secondary);font-size:14px}
 /* 정보 영역 */
-.pd-info-area{border-left:1px solid var(--color-border);padding:32px 28px;display:flex;flex-direction:column;gap:0}
-/* 데스크톱: 오른쪽 정보는 스크롤해도 화면 위에 고정, 왼쪽 사진 칸과 밑단이 맞으면 함께 올라감(마스터님 12-15). top 은 스크립트가 헤더 높이에 맞춤 */
-@media(min-width:801px){.pd-info-area{position:sticky;top:0;align-self:start;background:#fff}}
+.pd-info-area{border:1px solid var(--color-border);border-radius:8px;padding:32px 28px;display:flex;flex-direction:column;gap:0}
+/* 데스크톱: 오른쪽 정보는 스크롤해도 화면 위에 고정(top 은 스크립트가 헤더 높이·스크롤 방향에 맞춤) */
+@media(min-width:801px){.pd-info-area{position:sticky;top:0;background:#fff}}
 .pd-product-name{font-size:24px;font-weight:400;color:var(--color-text-primary);line-height:1.3;margin-bottom:6px;letter-spacing:-0.5px}
 /* 상품명: 우측 정보 영역 전체 너비 사용(긴 이름만 줄바꿈) */
 .pd-info-area > .pd-product-name{overflow-wrap:anywhere}
@@ -272,11 +274,15 @@ render_header($p['name']);
 .pd-info-more{margin:20px 0 0;font-size:13px;color:var(--color-text-secondary)}
 .pd-info-more a{color:var(--color-primary);text-decoration:underline}
 @media(max-width:800px){
-  .pd-body{grid-template-columns:1fr}
+  /* 태블릿·모바일: 지금처럼 사진 → 상세정보 → 치수·시공사례 순서, 사진·상세정보는 한 상자처럼 붙임 */
+  .pd-body{grid-template-columns:minmax(0,1fr);gap:0}
+  .pd-left{display:contents}
+  .pd-img-area{order:1;border-radius:8px 8px 0 0}
+  .pd-info-area{order:2;border-top:none;border-radius:0 0 8px 8px}
+  .pd-left > :not(.pd-img-area){order:3}
   .pd-img-area{padding:20px}
   .pd-img-area:has(.pd-img-empty-msg){min-height:280px}
   .pd-img-area img{max-height:560px}
-  .pd-info-area{border-left:none;border-top:1px solid var(--color-border)}
   .pd-price-val{font-size:24px}
   .pd-price-grade .pd-price-val{font-size:15px}
   .gallery-layout{grid-template-columns:minmax(0,1fr)}
@@ -352,6 +358,8 @@ render_header($p['name']);
 
     <!-- 본문 -->
     <div class="pd-body">
+        <!-- 좌: 사진 + 치수·규격 이미지·시공사례 등(데스크톱은 이 열을 내리는 동안 오른쪽 정보가 고정 — 마스터님 12-15 시안) -->
+        <div class="pd-left">
         <!-- 좌: 대형 이미지 -->
         <div class="pd-img-area">
             <?php if ($p['image_url']): ?>
@@ -360,6 +368,142 @@ render_header($p['name']);
                 <span class="pd-img-empty-msg">이미지 준비 중</span>
             <?php endif; ?>
         </div>
+
+    <?php foreach ([['주요 치수', $dimMain], ['세부 치수', $dimDetail]] as [$dimTitle, $dimList]): if (!$dimList) { continue; } ?>
+    <section class="pd-dim" aria-label="<?= e($dimTitle) ?>">
+        <h2><?= e($dimTitle) ?></h2>
+        <div class="pd-dim-grid"><?php foreach ($dimList as [$k, $v]): ?><div><b><?= e($k) ?></b><span><?= e($v) ?></span></div><?php endforeach; ?></div>
+    </section>
+    <?php endforeach; ?>
+
+    <?php if (!empty($p['image_spec_url'])): ?>
+    <section class="pd-spec-img" aria-label="규격 이미지">
+        <h2>규격 이미지</h2>
+        <figure><img src="<?= e($p['image_spec_url']) ?>" alt="<?= e($p['name']) ?> 규격 이미지" loading="lazy"></figure>
+    </section>
+    <?php endif; ?>
+
+    <!-- 하단 탭 -->
+    <div class="pd-tabs-wrap">
+        <div class="pd-tabs">
+            <button class="pd-tab-btn active" onclick="showTab('gallery')" id="tab-btn-gallery">시공사례</button>
+            <?php if ($others): ?>
+            <button class="pd-tab-btn" onclick="showTab('others')" id="tab-btn-others">다른 규격</button>
+            <?php endif; ?>
+        </div>
+
+        <!-- 시공사례 탭 -->
+        <div class="pd-tab-panel active" id="tab-gallery">
+            <?php if ($galleryImgs): ?>
+            <div class="gallery-layout">
+                <div class="gallery-thumbs">
+                    <?php foreach ($galleryImgs as $i => $gi): ?>
+                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-idx="<?= (int)$i ?>" onclick="galleryGo(<?= (int)$i ?>)">
+                        <img src="<?= e($gi['image_url']) ?>" alt="<?= e($gi['caption']) ?>">
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <div class="gallery-main">
+                    <img src="<?= e($galleryImgs[0]['image_url']) ?>" alt="<?= e($galleryImgs[0]['caption']) ?>" id="gallery-main-img" onclick="galleryOpen()">
+                    <?php if (count($galleryImgs) > 1): ?>
+                    <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+                    <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+                    <?php endif; ?>
+                    <button type="button" class="gallery-zoom" onclick="galleryOpen()" aria-label="사진 크게 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                </div>
+            </div>
+            <div class="gallery-viewer" id="gallery-viewer" role="dialog" aria-modal="true" aria-label="시공사례 크게 보기" onclick="if(event.target===this)galleryClose()">
+                <img src="" alt="" id="gallery-viewer-img">
+                <?php if (count($galleryImgs) > 1): ?>
+                <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+                <span class="gv-count" id="gallery-viewer-count"></span>
+                <?php endif; ?>
+                <button type="button" class="gv-close" onclick="galleryClose()" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <script>const GALLERY_IMGS = <?= json_encode(array_map(fn($g) => ['src' => (string)$g['image_url'], 'alt' => (string)$g['caption']], array_values($galleryImgs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+            <?php else: ?>
+            <p style="color:var(--color-text-secondary);font-size:14px;padding:24px 0">시공사례 이미지를 준비 중입니다.</p>
+            <?php endif; ?>
+        </div>
+
+        <!-- 다른 규격 탭 -->
+        <?php if ($others): ?>
+        <div class="pd-tab-panel" id="tab-others">
+            <div class="pd-others-grid">
+                <?php foreach ($others as $o):
+                    $osp = parse_spec_field($o['spec'] ?? '');
+                ?>
+                <a href="/product.php?id=<?= (int)$o['id'] ?>" class="pd-other-card">
+                    <div class="pd-other-img">
+                        <?php if ($o['image_url']): ?>
+                            <img src="<?= e($o['image_url']) ?>" alt="<?= e($o['name']) ?>">
+                        <?php else: ?>
+                            <div class="pd-other-img-empty">이미지 없음</div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="pd-other-info">
+                        <?php if ($osp['spec']): ?><div class="pd-other-spec"><?= str_replace('(', '<br>(', e($osp['spec'])) ?></div><?php endif; ?>
+                        <div class="pd-other-name"><?= e($o['name']) ?></div>
+                    </div>
+                </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <!-- 주문/배송 탭 그룹 -->
+        <div class="pd-tabs-wrap2">
+            <div class="pd-tabs">
+                <button class="pd-tab-btn active" onclick="showTab2('notice')" id="tab-btn-notice">주문시 유의사항</button>
+                <button class="pd-tab-btn" onclick="showTab2('delivery')" id="tab-btn-delivery">배송/교환안내</button>
+            </div>
+
+        <!-- 주문시 유의사항 탭 -->
+        <div class="pd-tab-panel2 active" id="tab2-notice">
+            <div class="pd-info-text">
+                <h4>주문시 유의사항</h4>
+                <ul>
+                    <li>본 제품은 건설자재 특성상 <strong>최소 주문수량</strong>이 있을 수 있습니다. 주문 전 담당자에게 확인해 주세요.</li>
+                    <li>견적 요청 후 담당자가 확인하여 <strong>개별 연락</strong>드립니다. (영업일 기준 1~2일 소요)</li>
+                    <li>현장 상황 및 수급 여건에 따라 납기일이 변경될 수 있습니다.</li>
+                    <li>규격·수량·납기는 반드시 <strong>사전 협의</strong> 후 발주해 주시기 바랍니다.</li>
+                    <li>주문 후 취소 시 기발생 물류비용이 청구될 수 있습니다.</li>
+                    <li>수량을 잘못 계산해 반품하시는 경우 왕복 운송비와 상하차비는 고객 부담입니다. 수량 확인 후 주문해 주세요.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 배송/교환안내 탭 -->
+        <div class="pd-tab-panel2" id="tab2-delivery">
+            <div class="pd-info-text">
+                <h4>배송 안내</h4>
+                <ul>
+                    <li>건설자재 특성상 <strong>화물 차량</strong>으로 배송되며, 배송비는 지역·수량·제품에 따라 별도 산정됩니다.</li>
+                    <li>도서·산간 지역은 추가 운반비가 발생할 수 있습니다.</li>
+                    <li>현장 진입이 어려운 경우 별도 협의가 필요합니다.</li>
+                    <li>배송기간: 주문일로부터 <strong>7일 이내</strong> 배송됩니다. 주문 제작 상품이거나 생산 일정·재고·날씨로 늦어지는 경우 주문 확인 때 배송 예정일을 안내드립니다.</li>
+                    <li>상품은 공급업체(제조 공장)에서 현장으로 바로 출고될 수 있습니다.</li>
+                </ul>
+                <h4>교환/반품 안내</h4>
+                <ul>
+                    <li>상품을 받은 날로부터 <strong>7일 이내</strong>에 교환·반품(청약철회)을 신청하실 수 있습니다.</li>
+                    <li>받은 상품이 표시·광고 또는 계약 내용과 다른 경우 받은 날로부터 3개월 이내, 그 사실을 안 날(알 수 있었던 날)로부터 30일 이내에 신청하실 수 있습니다.</li>
+                    <li>단순 변심에 의한 교환·반품 시 왕복 운송비와 상하차비는 고객 부담이며, 상품 하자·오배송의 경우 회사가 부담합니다.</li>
+                    <li>반품 상품이 회수된 날로부터 3영업일 이내에 환불해 드립니다. 카드 결제는 카드 결제 취소로 환불됩니다.</li>
+                </ul>
+                <h4>교환/반품이 불가능한 경우</h4>
+                <ul>
+                    <li>고객의 책임으로 상품이 파손·훼손된 경우</li>
+                    <li>현장에 설치·시공하는 등 사용하여 상품 가치가 크게 떨어진 경우</li>
+                    <li>고객 요청에 따라 따로 제작·절단·가공한 상품으로, 주문 전에 교환·반품 제한을 안내받고 동의하신 경우</li>
+                </ul>
+                <p class="pd-info-more">기업회원의 사업용 구매는 개별 거래 조건을 따릅니다. 자세한 내용은 <a href="/terms.php#t4">이용약관 제4장</a>을 확인해 주세요.</p>
+            </div>
+        </div>
+        </div><!-- /.pd-tabs-wrap2 -->
+    </div><!-- /.pd-tabs-wrap -->
+        </div><!-- /.pd-left -->
 
         <!-- 우: 제품 정보 -->
         <div class="pd-info-area">
@@ -581,159 +725,18 @@ render_header($p['name']);
             </div>
         </div>
     </div>
-
-    <?php foreach ([['주요 치수', $dimMain], ['세부 치수', $dimDetail]] as [$dimTitle, $dimList]): if (!$dimList) { continue; } ?>
-    <section class="pd-dim" aria-label="<?= e($dimTitle) ?>">
-        <h2><?= e($dimTitle) ?></h2>
-        <div class="pd-dim-grid"><?php foreach ($dimList as [$k, $v]): ?><div><b><?= e($k) ?></b><span><?= e($v) ?></span></div><?php endforeach; ?></div>
-    </section>
-    <?php endforeach; ?>
-
-    <?php if (!empty($p['image_spec_url'])): ?>
-    <section class="pd-spec-img" aria-label="규격 이미지">
-        <h2>규격 이미지</h2>
-        <figure><img src="<?= e($p['image_spec_url']) ?>" alt="<?= e($p['name']) ?> 규격 이미지" loading="lazy"></figure>
-    </section>
-    <?php endif; ?>
-
-    <!-- 하단 탭 -->
-    <div class="pd-tabs-wrap">
-        <div class="pd-tabs">
-            <button class="pd-tab-btn active" onclick="showTab('gallery')" id="tab-btn-gallery">시공사례</button>
-            <?php if ($others): ?>
-            <button class="pd-tab-btn" onclick="showTab('others')" id="tab-btn-others">다른 규격</button>
-            <?php endif; ?>
-        </div>
-
-        <!-- 시공사례 탭 -->
-        <div class="pd-tab-panel active" id="tab-gallery">
-            <?php if ($galleryImgs): ?>
-            <div class="gallery-layout">
-                <div class="gallery-thumbs">
-                    <?php foreach ($galleryImgs as $i => $gi): ?>
-                    <div class="gallery-thumb<?= $i===0?' active':'' ?>" data-idx="<?= (int)$i ?>" onclick="galleryGo(<?= (int)$i ?>)">
-                        <img src="<?= e($gi['image_url']) ?>" alt="<?= e($gi['caption']) ?>">
-                    </div>
-                    <?php endforeach; ?>
-                </div>
-                <div class="gallery-main">
-                    <img src="<?= e($galleryImgs[0]['image_url']) ?>" alt="<?= e($galleryImgs[0]['caption']) ?>" id="gallery-main-img" onclick="galleryOpen()">
-                    <?php if (count($galleryImgs) > 1): ?>
-                    <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-                    <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
-                    <?php endif; ?>
-                    <button type="button" class="gallery-zoom" onclick="galleryOpen()" aria-label="사진 크게 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-                </div>
-            </div>
-            <div class="gallery-viewer" id="gallery-viewer" role="dialog" aria-modal="true" aria-label="시공사례 크게 보기" onclick="if(event.target===this)galleryClose()">
-                <img src="" alt="" id="gallery-viewer-img">
-                <?php if (count($galleryImgs) > 1): ?>
-                <button type="button" class="gallery-nav prev" onclick="galleryStep(-1)" aria-label="이전 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-                <button type="button" class="gallery-nav next" onclick="galleryStep(1)" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
-                <span class="gv-count" id="gallery-viewer-count"></span>
-                <?php endif; ?>
-                <button type="button" class="gv-close" onclick="galleryClose()" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-            </div>
-            <script>const GALLERY_IMGS = <?= json_encode(array_map(fn($g) => ['src' => (string)$g['image_url'], 'alt' => (string)$g['caption']], array_values($galleryImgs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-            <?php else: ?>
-            <p style="color:var(--color-text-secondary);font-size:14px;padding:24px 0">시공사례 이미지를 준비 중입니다.</p>
-            <?php endif; ?>
-        </div>
-
-        <!-- 다른 규격 탭 -->
-        <?php if ($others): ?>
-        <div class="pd-tab-panel" id="tab-others">
-            <div class="pd-others-grid">
-                <?php foreach ($others as $o):
-                    $osp = parse_spec_field($o['spec'] ?? '');
-                ?>
-                <a href="/product.php?id=<?= (int)$o['id'] ?>" class="pd-other-card">
-                    <div class="pd-other-img">
-                        <?php if ($o['image_url']): ?>
-                            <img src="<?= e($o['image_url']) ?>" alt="<?= e($o['name']) ?>">
-                        <?php else: ?>
-                            <div class="pd-other-img-empty">이미지 없음</div>
-                        <?php endif; ?>
-                    </div>
-                    <div class="pd-other-info">
-                        <?php if ($osp['spec']): ?><div class="pd-other-spec"><?= str_replace('(', '<br>(', e($osp['spec'])) ?></div><?php endif; ?>
-                        <div class="pd-other-name"><?= e($o['name']) ?></div>
-                    </div>
-                </a>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php endif; ?>
-
-        <!-- 주문/배송 탭 그룹 -->
-        <div class="pd-tabs-wrap2">
-            <div class="pd-tabs">
-                <button class="pd-tab-btn active" onclick="showTab2('notice')" id="tab-btn-notice">주문시 유의사항</button>
-                <button class="pd-tab-btn" onclick="showTab2('delivery')" id="tab-btn-delivery">배송/교환안내</button>
-            </div>
-
-        <!-- 주문시 유의사항 탭 -->
-        <div class="pd-tab-panel2 active" id="tab2-notice">
-            <div class="pd-info-text">
-                <h4>주문시 유의사항</h4>
-                <ul>
-                    <li>본 제품은 건설자재 특성상 <strong>최소 주문수량</strong>이 있을 수 있습니다. 주문 전 담당자에게 확인해 주세요.</li>
-                    <li>견적 요청 후 담당자가 확인하여 <strong>개별 연락</strong>드립니다. (영업일 기준 1~2일 소요)</li>
-                    <li>현장 상황 및 수급 여건에 따라 납기일이 변경될 수 있습니다.</li>
-                    <li>규격·수량·납기는 반드시 <strong>사전 협의</strong> 후 발주해 주시기 바랍니다.</li>
-                    <li>주문 후 취소 시 기발생 물류비용이 청구될 수 있습니다.</li>
-                    <li>수량을 잘못 계산해 반품하시는 경우 왕복 운송비와 상하차비는 고객 부담입니다. 수량 확인 후 주문해 주세요.</li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- 배송/교환안내 탭 -->
-        <div class="pd-tab-panel2" id="tab2-delivery">
-            <div class="pd-info-text">
-                <h4>배송 안내</h4>
-                <ul>
-                    <li>건설자재 특성상 <strong>화물 차량</strong>으로 배송되며, 배송비는 지역·수량·제품에 따라 별도 산정됩니다.</li>
-                    <li>도서·산간 지역은 추가 운반비가 발생할 수 있습니다.</li>
-                    <li>현장 진입이 어려운 경우 별도 협의가 필요합니다.</li>
-                    <li>배송기간: 주문일로부터 <strong>7일 이내</strong> 배송됩니다. 주문 제작 상품이거나 생산 일정·재고·날씨로 늦어지는 경우 주문 확인 때 배송 예정일을 안내드립니다.</li>
-                    <li>상품은 공급업체(제조 공장)에서 현장으로 바로 출고될 수 있습니다.</li>
-                </ul>
-                <h4>교환/반품 안내</h4>
-                <ul>
-                    <li>상품을 받은 날로부터 <strong>7일 이내</strong>에 교환·반품(청약철회)을 신청하실 수 있습니다.</li>
-                    <li>받은 상품이 표시·광고 또는 계약 내용과 다른 경우 받은 날로부터 3개월 이내, 그 사실을 안 날(알 수 있었던 날)로부터 30일 이내에 신청하실 수 있습니다.</li>
-                    <li>단순 변심에 의한 교환·반품 시 왕복 운송비와 상하차비는 고객 부담이며, 상품 하자·오배송의 경우 회사가 부담합니다.</li>
-                    <li>반품 상품이 회수된 날로부터 3영업일 이내에 환불해 드립니다. 카드 결제는 카드 결제 취소로 환불됩니다.</li>
-                </ul>
-                <h4>교환/반품이 불가능한 경우</h4>
-                <ul>
-                    <li>고객의 책임으로 상품이 파손·훼손된 경우</li>
-                    <li>현장에 설치·시공하는 등 사용하여 상품 가치가 크게 떨어진 경우</li>
-                    <li>고객 요청에 따라 따로 제작·절단·가공한 상품으로, 주문 전에 교환·반품 제한을 안내받고 동의하신 경우</li>
-                </ul>
-                <p class="pd-info-more">기업회원의 사업용 구매는 개별 거래 조건을 따릅니다. 자세한 내용은 <a href="/terms.php#t4">이용약관 제4장</a>을 확인해 주세요.</p>
-            </div>
-        </div>
-        </div><!-- /.pd-tabs-wrap2 -->
-    </div><!-- /.pd-tabs-wrap -->
 </div>
 
 <script>
 // 오른쪽 상품 정보 고정(데스크톱, 12-15): 헤더 바로 아래에 붙음. 화면보다 길면 내릴 땐 아래(견적 버튼)까지, 올릴 땐 위까지 보이게 top 을 조절
-// 왼쪽 사진 높이 한도 = 오른쪽 정보 높이 − 위아래 여백(사진 칸이 항상 오른쪽보다 짧게, 원본 비율 유지)
 (function () {
     var box = document.querySelector('.pd-info-area');
     if (!box) { return; }
-    var img = document.getElementById('main-prod-img');
     var mq = window.matchMedia('(min-width: 801px)');
     var gap = 12, top = null, lastY = window.scrollY;
     function headerH() {
         var h = document.querySelector('.site-header');
         return h ? h.getBoundingClientRect().height : 0;
-    }
-    function fitImg() {
-        if (!img) { return; }
-        img.style.maxHeight = mq.matches ? Math.max(200, Math.min(840, box.offsetHeight - 65)) + 'px' : '';
     }
     function update() {
         var y = window.scrollY;
@@ -746,9 +749,8 @@ render_header($p['name']);
         lastY = y;
     }
     window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', function () { fitImg(); update(); });
-    if (window.ResizeObserver) { new ResizeObserver(function () { fitImg(); update(); }).observe(box); }
-    fitImg();
+    window.addEventListener('resize', update);
+    if (window.ResizeObserver) { new ResizeObserver(update).observe(box); }
     update();
 })();
 function showTab(name) {
