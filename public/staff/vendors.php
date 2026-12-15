@@ -3,13 +3,14 @@ declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 require __DIR__ . '/../../app/auth.php';
 require __DIR__ . '/../../app/staff_layout.php';
+require __DIR__ . '/../../app/po_shipment.php';
 
 require_staff();
 
 // ── 파라미터 ────────────────────────────────────────────────────
 $catId = (int)($_GET['cat'] ?? 0);
 $q     = trim($_GET['q'] ?? '');
-$view  = in_array($_GET['view'] ?? '', ['products', 'vendors'], true) ? $_GET['view'] : 'products';
+$view  = in_array($_GET['view'] ?? '', ['products', 'vendors', 'carriers'], true) ? $_GET['view'] : 'products';
 $stTab = in_array($_GET['st'] ?? '', ['active', 'inactive', 'all'], true) ? $_GET['st'] : 'active';   // 업체 목록 상태 탭
 
 // ── 카테고리 목록 (루트만) ──────────────────────────────────────
@@ -81,6 +82,16 @@ if ($view === 'vendors') {
     $vendorRows = $st->fetchAll();
 }
 
+// ── view=carriers: 운송업체(송장 받는 곳, 12-15) ─────────────────
+$carrierRows = [];
+$carrierReady = pos_schema_ready();
+if ($view === 'carriers' && $carrierReady) {
+    $carrierRows = pos_carriers(false);
+    if ($q !== '') {
+        $carrierRows = array_values(array_filter($carrierRows, fn($c) => mb_stripos($c['name'] . ' ' . $c['contact'] . ' ' . $c['phone'], $q) !== false));
+    }
+}
+
 render_staff_header('품목별 업체정보', 'vendors');
 ?>
 <style>
@@ -107,6 +118,8 @@ render_staff_header('품목별 업체정보', 'vendors');
     <div class="page-heading" style="margin:0">품목별 업체정보</div>
     <?php if ($view === 'vendors'): ?>
     <button class="btn btn-primary" onclick="openVendorModal()">+ 업체 등록</button>
+    <?php elseif ($view === 'carriers' && $carrierReady): ?>
+    <button class="btn btn-primary" onclick="openCarrierModal(0)">+ 운송업체 등록</button>
     <?php endif; ?>
 </div>
 
@@ -114,6 +127,7 @@ render_staff_header('품목별 업체정보', 'vendors');
 <div class="view-toggle">
     <a href="?view=products&cat=<?= $catId ?>&q=<?= $h($q) ?>" class="view-btn <?= $view==='products'?'active':'' ?>">품목별 보기</a>
     <a href="?view=vendors&q=<?= $h($q) ?>" class="view-btn <?= $view==='vendors'?'active':'' ?>">업체 목록</a>
+    <a href="?view=carriers" class="view-btn <?= $view==='carriers'?'active':'' ?>">운송업체</a>
 </div>
 
 <?php if ($view === 'products'): ?>
@@ -127,7 +141,7 @@ render_staff_header('품목별 업체정보', 'vendors');
     </a>
     <?php endforeach; ?>
 </div>
-<?php else: ?>
+<?php elseif ($view === 'vendors'): ?>
 <!-- 업체 상태 탭 -->
 <div class="st-tabs" role="tablist" aria-label="업체 상태">
     <?php foreach (['active' => '활성', 'inactive' => '비활성', 'all' => '전체'] as $k => $label): ?>
@@ -142,7 +156,7 @@ render_staff_header('품목별 업체정보', 'vendors');
         <input type="hidden" name="view" value="<?= $h($view) ?>">
         <?php if ($catId && $view==='products'): ?><input type="hidden" name="cat" value="<?= $catId ?>"><?php endif; ?>
         <?php if ($view==='vendors'): ?><input type="hidden" name="st" value="<?= $h($stTab) ?>"><?php endif; ?>
-        <input type="text" name="q" value="<?= $h($q) ?>" placeholder="<?= $view==='products' ? '품명·규격 검색' : '업체명·담당자·지역·연락처 검색' ?>" aria-label="검색어">
+        <input type="text" name="q" value="<?= $h($q) ?>" placeholder="<?= $view==='products' ? '품명·규격 검색' : ($view==='carriers' ? '상호·담당자·전화 검색' : '업체명·담당자·지역·연락처 검색') ?>" aria-label="검색어">
         <button type="submit" class="btn btn-secondary">검색</button>
         <?php if ($q): ?>
         <a href="?view=<?= $h($view) ?><?= $catId && $view==='products' ? '&cat='.$catId : '' ?><?= $view==='vendors' ? '&st='.$h($stTab) : '' ?>" style="font-size:12px;color:#888;text-decoration:none;align-self:center">초기화</a>
@@ -199,6 +213,63 @@ render_staff_header('품목별 업체정보', 'vendors');
         <?php endif; ?>
         </tbody>
     </table>
+    </div>
+</div>
+
+<?php elseif ($view === 'carriers'): ?>
+<!-- 운송업체 목록 -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">운송업체</span>
+        <span style="font-size:12px;color:#888"><?= count($carrierRows) ?>개</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="stf-table">
+        <thead><tr><th>상호</th><th>담당자</th><th>전화</th><th>팩스</th><th>상태</th><th>관리</th></tr></thead>
+        <tbody>
+        <?php if (!$carrierReady): ?>
+            <tr><td colspan="6" style="text-align:center;padding:32px;color:#aaa">운송업체 기능이 아직 준비되지 않았습니다.</td></tr>
+        <?php elseif ($carrierRows): ?>
+        <?php foreach ($carrierRows as $c): ?>
+            <tr>
+                <td style="font-weight:600"><?= $h($c['name']) ?></td>
+                <td><?= $h($c['contact'] ?: '-') ?></td>
+                <td><?= $h($c['phone'] ?: '-') ?></td>
+                <td><?= $h($c['fax'] ?: '-') ?></td>
+                <td><?= (int) $c['is_active'] ? '사용' : '사용 안 함' ?></td>
+                <td style="display:flex;gap:4px">
+                    <button class="btn-sm btn-sm-view" onclick='openCarrierModal(<?= (int) $c['id'] ?>, <?= $h(json_encode(['name' => $c['name'], 'contact' => $c['contact'], 'phone' => $c['phone'], 'fax' => $c['fax'], 'memo' => $c['memo']], JSON_UNESCAPED_UNICODE)) ?>)'>수정</button>
+                    <button class="btn-sm <?= (int) $c['is_active'] ? 'btn-sm-off' : 'btn-sm-on' ?>" onclick="setCarrierActive(<?= (int) $c['id'] ?>, <?= (int) $c['is_active'] ? 0 : 1 ?>)"><?= (int) $c['is_active'] ? '사용 안 함' : '다시 사용' ?></button>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        <?php else: ?>
+            <tr><td colspan="6" style="text-align:center;padding:32px;color:#aaa"><?= $q !== '' ? '조건에 맞는 운송업체가 없습니다.' : '등록된 운송업체가 없습니다.' ?></td></tr>
+        <?php endif; ?>
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<!-- 운송업체 등록/수정 -->
+<div class="modal-overlay" id="carrier-modal" role="dialog" aria-modal="true" aria-labelledby="cm-title">
+    <div class="modal-box" style="width:480px">
+        <h3 id="cm-title">운송업체 등록</h3>
+        <button class="modal-close" onclick="closeModal('carrier-modal')" aria-label="닫기">×</button>
+        <input type="hidden" id="cm-id" value="">
+        <div class="form-2col">
+            <div class="form-field"><label for="cm-name">상호 *</label><input type="text" id="cm-name" maxlength="120"></div>
+            <div class="form-field"><label for="cm-contact">담당자</label><input type="text" id="cm-contact" maxlength="80"></div>
+        </div>
+        <div class="form-2col">
+            <div class="form-field"><label for="cm-phone">전화</label><input type="tel" id="cm-phone" maxlength="40"></div>
+            <div class="form-field"><label for="cm-fax">팩스 *</label><input type="tel" id="cm-fax" maxlength="40"></div>
+        </div>
+        <div class="form-field"><label for="cm-memo">메모</label><textarea id="cm-memo" rows="2" maxlength="255" style="border:1px solid #e8eaed;border-radius:4px;padding:8px 12px;font-size:13px;width:100%;resize:vertical;outline:none"></textarea></div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('carrier-modal')">취소</button>
+            <button class="btn btn-primary" onclick="saveCarrier()">저장</button>
+        </div>
     </div>
 </div>
 
@@ -349,6 +420,33 @@ render_staff_header('품목별 업체정보', 'vendors');
 </div>
 
 <script>
+// ── 운송업체 ──
+function openCarrierModal(id, c){
+    c = c || {};
+    document.getElementById('cm-id').value = id || '';
+    document.getElementById('cm-title').textContent = id ? '운송업체 수정' : '운송업체 등록';
+    ['name','contact','phone','fax','memo'].forEach(k => { document.getElementById('cm-' + k).value = c[k] || ''; });
+    openModal('carrier-modal');
+    document.getElementById('cm-name').focus();
+}
+async function carrierPost(body){
+    const r = await fetch('/api/staff/carriers.php', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    return r.json().catch(() => null);
+}
+async function saveCarrier(){
+    const body = { action:'save', id: parseInt(document.getElementById('cm-id').value) || 0 };
+    ['name','contact','phone','fax','memo'].forEach(k => { body[k] = document.getElementById('cm-' + k).value.trim(); });
+    if(!body.name){ alert('상호를 입력하세요.'); document.getElementById('cm-name').focus(); return; }
+    if(!body.fax){ alert('송장을 팩스로 보내려면 팩스 번호가 필요합니다.'); document.getElementById('cm-fax').focus(); return; }
+    const d = await carrierPost(body);
+    if(d && d.ok){ closeModal('carrier-modal'); location.reload(); }
+    else alert('오류: '+((d && d.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+}
+async function setCarrierActive(id, val){
+    const d = await carrierPost({ action:'active', id, is_active: val });
+    if(d && d.ok){ location.reload(); }
+    else alert('오류: '+((d && d.error) || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+}
 function openModal(id){ document.getElementById(id).classList.add('open'); }
 function closeModal(id){ document.getElementById(id).classList.remove('open'); }
 
