@@ -102,7 +102,7 @@ function admin_products_publish(PDO $pdo): array
 
 /**
  * 활성으로 바꿔도 되는지: 비활성 업체 상품(업체를 먼저 다시 활성으로 — 2026-11-17)과
- * 업체 연결을 삭제(공급 제외)한 업체 상품 줄(품목별 업체정보에서 그 업체를 다시 추가한 뒤)은 막는다. 안 되면 InvalidArgumentException
+ * 업체 연결을 삭제(공급 제외)한 업체 상품 줄(업체 정보 → 품목별 납품업체에서 그 업체를 다시 추가한 뒤)은 막는다. 안 되면 InvalidArgumentException
  */
 function admin_products_assert_activatable(PDO $pdo, string $where, array $params): void
 {
@@ -112,7 +112,7 @@ function admin_products_assert_activatable(PDO $pdo, string $where, array $param
                                            WHERE " . vendor_source_sql($pdo, 'v') . " = p.external_source AND CONCAT('link-', pv.product_id) = p.external_id)");
     $gone->execute($params);
     $g = (int) $gone->fetchColumn();
-    if ($g > 0) { throw new \InvalidArgumentException("업체 연결을 삭제한 상품 {$g}개가 들어 있어 활성으로 바꿀 수 없습니다. 품목별 업체정보에서 그 업체를 다시 추가해 주세요."); }
+    if ($g > 0) { throw new \InvalidArgumentException("업체 연결을 삭제한 상품 {$g}개가 들어 있어 활성으로 바꿀 수 없습니다. 업체 정보 → 품목별 납품업체에서 그 업체를 다시 추가해 주세요."); }
 }
 
 /**

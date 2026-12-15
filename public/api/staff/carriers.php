@@ -3,7 +3,7 @@ declare(strict_types=1);
 /**
  * 운송업체(carriers) 등록·수정·사용 여부 — 직원 이상. 업체 관리 화면 '운송업체' 탭(12-15)
  * POST JSON {action:'save', id?, name, contact, phone, fax, memo} | {action:'active', id, is_active}
- * 행은 지우지 않는다(송장에 이름이 복사돼 있지만 연결 id 도 남김) — '사용 안 함'만
+ * 행은 지우지 않는다(송장에 이름이 복사돼 있지만 연결 id 도 남김) — 활성/비활성만
  */
 require __DIR__ . '/../../../app/bootstrap.php';
 require __DIR__ . '/../../../app/auth.php';
@@ -36,9 +36,13 @@ if (($b['action'] ?? '') === 'save') {
         'phone' => pos_str($b['phone'] ?? '', 40) ?: null, 'fax' => pos_str($b['fax'] ?? '', 40) ?: null,
         'memo' => pos_str($b['memo'] ?? '', 255) ?: null,
     ];
-    if ($v['name'] === '') { $out(['ok' => false, 'error' => '상호를 입력하세요.']); }
+    if ($v['name'] === '') { $out(['ok' => false, 'error' => '업체명을 입력해 주세요.']); }
+    if ($v['fax'] === null) { $out(['ok' => false, 'error' => '팩스 번호를 입력해 주세요.']); }
     foreach (['phone', 'fax'] as $k) {
-        if ($v[$k] !== null && !preg_match('/^[0-9\-\s()+]{7,40}$/', $v[$k])) { $out(['ok' => false, 'error' => ($k === 'fax' ? '팩스' : '전화') . ' 번호를 확인하세요.']); }
+        $digits = $v[$k] === null ? '' : preg_replace('/\D/', '', $v[$k]);
+        if ($v[$k] !== null && (!preg_match('/^[0-9\-\s()+]{7,40}$/', $v[$k]) || strlen($digits) < 8 || strlen($digits) > 12)) {
+            $out(['ok' => false, 'error' => ($k === 'fax' ? '팩스 번호' : '연락처') . '를 다시 확인해 주세요.']);
+        }
     }
     if ($id > 0) {
         $st = db()->prepare('UPDATE carriers SET name=:name, contact=:contact, phone=:phone, fax=:fax, memo=:memo WHERE id=:id');

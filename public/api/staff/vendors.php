@@ -108,7 +108,7 @@ if ($method === 'POST') {
         $ex = $pdo->prepare('SELECT 1 FROM product_vendors WHERE product_id=:pid AND vendor_id=:vid');
         $ex->execute(['pid' => $pid, 'vid' => $vid]);
         $isNewLink = $ex->fetchColumn() === false;
-        if ($isNewLink && !(int)$vAct) { echo json_encode(['ok'=>false,'error'=>'비활성 업체는 추가할 수 없습니다. 업체 목록에서 먼저 다시 활성으로 바꿔 주세요.'], JSON_UNESCAPED_UNICODE); exit; }
+        if ($isNewLink && !(int)$vAct) { echo json_encode(['ok'=>false,'error'=>'비활성 업체는 추가할 수 없습니다. 납품업체 탭에서 먼저 다시 활성으로 바꿔 주세요.'], JSON_UNESCAPED_UNICODE); exit; }
         if (!(int)$vAct) { $prim = 0; }   // 비활성 업체는 주거래로 지정하지 않음
 
         $pdo->beginTransaction();
