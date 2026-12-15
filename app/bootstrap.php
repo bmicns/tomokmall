@@ -180,17 +180,15 @@ function fetch_categories(): array
 }
 
 /**
- * 화면에서 숨길 빈 카테고리: 상용콘크리트 반영 카테고리(slug 'syc-…') 중 자신·하위 품목에 활성 상품이 하나도 없는 것.
- * 공통 분류 모드('std', 2026-11-16)에서는 'syc-…' 반영 분류를 모두 숨기고, 공통(케이토목 체계) 분류에 같은 규칙을 적용한다.
- * DB 의 카테고리 행·활성 여부는 그대로 두고(사용자 결정 2026-11-12) 메뉴·빠른 견적·검색 추천에서만 뺀다 —
- * 실제 데이터로 상품이 들어오면 자동으로 다시 보인다. 케이토목 카테고리는 대상 아님(기존 화면 그대로).
- * 예외: CATEGORY_EMPTY_SHOW_ROOT_IDS 대분류 아래는 상품이 없어도 보인다(사용자 결정 2026-11-12 — PE/PVC 먼저,
- *       이어서 맨홀 안전 사다리·그레이팅 등 카탈로그 품목도 보이게 해 상용콘크리트 대분류 4개 모두). 대분류를 빼면 다시 숨김.
+ * 화면에서 숨길 빈 카테고리: 자신과 모든 하위(임의 깊이) 분류에 활성 상품이 하나도 없는 활성 분류(대분류 포함).
+ * 공통 분류 모드('std', 2026-11-16)에서는 반영본 'syc-…' 분류를 모두 숨긴다(상품이 공통 분류로 옮겨짐).
+ * DB 의 카테고리 행·활성 여부는 그대로 두고(사용자 결정 2026-11-12) 메뉴·빠른 견적·검색 추천·작업별 추천·관련 분류에서만 뺀다.
+ * 업체·상품을 비활성화해 분류가 비면 바로 숨겨지고, 다시 활성화하면 자동으로 다시 보인다(조회 때 계산 — 마스터님 12-15).
+ * 12-15 부터 예외 없음(이전: 철근콘크리트·콘크리트·스틸·PE/PVC 아래는 비어도 보임 — 11-12 결정을 대체).
  * @return array<int,true> [category_id => true] (요청당 1회)
  */
-const CATEGORY_EMPTY_SHOW_ROOT_IDS = [11, 12, 13, 15];
 /** 재질 대분류 6개(사용자 결정 2026-11-16 — 철근콘크리트·콘크리트·스틸·석재·PE/PVC·기타). 메뉴·빠른 견적·관리자 분류 선택이 같은 목록을 쓴다 */
-const CATALOG_ROOT_IDS = [11, 12, 13, 14, 15, 16];   // 철근콘크리트·콘크리트·스틸·PE/PVC제품: 상품 없는 카탈로그 품목도 메뉴에 보임
+const CATALOG_ROOT_IDS = [11, 12, 13, 14, 15, 16];
 
 function category_empty_hidden_ids(): array
 {
@@ -199,26 +197,47 @@ function category_empty_hidden_ids(): array
     $ids = [];
     if (!db()) { return $ids; }
     try {
-        $keep = implode(',', array_map('intval', CATEGORY_EMPTY_SHOW_ROOT_IDS)) ?: '0';
         if (!function_exists('syc_catalog_mode')) { require_once __DIR__ . '/syc_catalog.php'; }
-        if (syc_catalog_mode() === 'std') {
-            // 공통 분류(2026-11-16): 반영본 'syc-…' 분류는 더 쓰지 않음(상품이 공통 분류로 옮겨짐) → 모두 숨김.
-            // 공통 분류는 아래 규칙 그대로(CATEGORY_EMPTY_SHOW_ROOT_IDS 대분류 아래는 상품이 없어도 보임, 석재·기타 아래 빈 분류는 숨김)
-            foreach (db()->query("SELECT id FROM categories WHERE is_active = 1 AND slug LIKE 'syc-%'")->fetchAll() as $r) { $ids[(int) $r['id']] = true; }
+        $std = syc_catalog_mode() === 'std';
+        $parentOf = $active = [];
+        foreach (db()->query('SELECT id, parent_id, slug, is_active FROM categories')->fetchAll() as $r) {
+            $parentOf[(int) $r['id']] = $r['parent_id'] !== null ? (int) $r['parent_id'] : null;
+            if ((int) $r['is_active'] === 1) { $active[(int) $r['id']] = true; }
+            if ($std && (int) $r['is_active'] === 1 && str_starts_with((string) $r['slug'], 'syc-')) { $ids[(int) $r['id']] = true; }
         }
-        $scope = syc_catalog_mode() === 'std' ? "c.parent_id IS NOT NULL AND (c.slug IS NULL OR c.slug NOT LIKE 'syc-%')" : "c.slug LIKE 'syc-%'";
-        foreach (db()->query("SELECT c.id FROM categories c
-                                LEFT JOIN categories pa ON pa.id = c.parent_id
-                               WHERE c.is_active = 1 AND {$scope}
-                                 AND NOT (c.parent_id IN ({$keep}) OR pa.parent_id IN ({$keep}))
-                                 AND NOT EXISTS (SELECT 1 FROM products p JOIN categories pc ON pc.id = p.category_id
-                                                  WHERE p.is_active = 1 AND (pc.id = c.id OR pc.parent_id = c.id))")->fetchAll() as $r) {
-            $ids[(int) $r['id']] = true;
+        $counts = [];
+        foreach (db()->query('SELECT category_id, COUNT(*) AS n FROM products WHERE is_active = 1 GROUP BY category_id')->fetchAll() as $r) {
+            $counts[(int) $r['category_id']] = (int) $r['n'];
+        }
+        foreach (category_empty_ids($parentOf, $counts) as $id) {
+            if (isset($active[$id])) { $ids[$id] = true; }
         }
     } catch (\Throwable $e) {
         $ids = [];
     }
     return $ids;
+}
+
+/**
+ * 자신과 모든 하위 분류에 활성 상품이 하나도 없는 분류 id 목록. 순수 함수(단위 테스트 — tests/functions.test.php)
+ * @param array<int,?int> $parentOf [id => parent_id|null]
+ * @param array<int,int>  $activeCounts [category_id => 활성 상품 수]
+ * @return list<int>
+ */
+function category_empty_ids(array $parentOf, array $activeCounts): array
+{
+    $nonEmpty = [];
+    foreach ($activeCounts as $cid => $n) {
+        if ($n <= 0) { continue; }
+        $cur = (int) $cid; $seen = [];
+        while ($cur !== null && !isset($seen[$cur]) && !isset($nonEmpty[$cur])) {
+            $seen[$cur] = true; $nonEmpty[$cur] = true;
+            $cur = $parentOf[$cur] ?? null;
+        }
+    }
+    $out = [];
+    foreach ($parentOf as $id => $_) { if (!isset($nonEmpty[$id])) { $out[] = (int) $id; } }
+    return $out;
 }
 
 function fetch_categories_with_thumb(): array
@@ -1189,7 +1208,8 @@ function fetch_related_categories(int $categoryId, string $type): array
          ORDER BY r.display_order, c.name'
     );
     $stmt->execute(['category_id' => $categoryId, 'type' => $type]);
-    return $stmt->fetchAll();
+    $hide = category_empty_hidden_ids();   // 활성 상품이 없는 분류는 관련 분류로 안내하지 않음(12-15)
+    return array_values(array_filter($stmt->fetchAll(), static fn($c) => !isset($hide[(int) $c['id']])));
 }
 
 function fetch_products_by_category_ids(array $ids): array

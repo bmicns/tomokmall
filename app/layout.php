@@ -80,7 +80,7 @@ function render_header(string $title, string $mode = 'normal'): void
                  ORDER BY c.parent_id IS NULL DESC, c.parent_id, c.sort_order, c.id'
             )->fetchAll();
             $roots = $midsByRoot = $subsByMid = [];
-            $hideEmpty = category_empty_hidden_ids();   // 상품 없는 상용콘크리트 카테고리는 메뉴에서 뺌(DB 그대로)
+            $hideEmpty = category_empty_hidden_ids();   // 활성 상품이 없는 분류는 메뉴에서 뺌(DB 그대로, 12-15 예외 없음)
             foreach ($rows as $r) {
                 if (isset($hideEmpty[(int) $r['id']])) { continue; }
                 if ($r['parent_id'] === null)                   $roots[$r['id']] = $r;

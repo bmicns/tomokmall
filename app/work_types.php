@@ -318,9 +318,10 @@ function work_type_category_info(array $ids): array
               WHERE c.id IN ($ph)"
         );
         $st->execute($ids);
-        $out = [];
+        $out  = [];
+        $hide = category_empty_hidden_ids();   // 활성 상품이 없는 분류는 추천 자재에서 뺌(12-15 — 비활성과 같게)
         foreach ($st->fetchAll() as $r) {
-            $out[(int) $r['id']] = ['name' => (string) $r['name'], 'is_active' => (int) $r['is_active'] === 1, 'thumb' => (string) ($r['thumb'] ?? '')];
+            $out[(int) $r['id']] = ['name' => (string) $r['name'], 'is_active' => (int) $r['is_active'] === 1 && !isset($hide[(int) $r['id']]), 'thumb' => (string) ($r['thumb'] ?? '')];
         }
         return $out;
     } catch (\Throwable $e) {
