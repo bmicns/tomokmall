@@ -230,9 +230,9 @@ function pos_render_sections(array $estimate): void
                     <div class="ff span2"><label for="sh-to">하차지</label><input id="sh-to" type="text" maxlength="255"></div>
                     <div class="ff"><label for="sh-up">상차 일시</label><input id="sh-up" type="datetime-local"></div>
                     <div class="ff"><label for="sh-dn">하차 일시</label><input id="sh-dn" type="datetime-local"></div>
-                    <div class="ff"><label for="sh-lm">상차 방법</label><select id="sh-lm" data-eq="sh-le" data-in="sh-lm-in"><option value="">선택</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?><option value="_">직접 입력</option></select><input id="sh-lm-in" type="text" maxlength="40" placeholder="상차 방법 입력" aria-label="상차 방법 직접 입력" hidden></div>
+                    <div class="ff"><label for="sh-lm">상차 방법</label><select id="sh-lm" data-eq="sh-le"><option value="">미정</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?></select></div>
                     <div class="ff"><label for="sh-le">장비 준비</label><select id="sh-le"><?php foreach (POS_HANDLING_EQUIP as $e): ?><option><?= $h($e) ?></option><?php endforeach; ?></select></div>
-                    <div class="ff"><label for="sh-um">하차 방법</label><select id="sh-um" data-eq="sh-ue" data-in="sh-um-in"><option value="">선택</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?><option value="_">직접 입력</option></select><input id="sh-um-in" type="text" maxlength="40" placeholder="하차 방법 입력" aria-label="하차 방법 직접 입력" hidden></div>
+                    <div class="ff"><label for="sh-um">하차 방법</label><select id="sh-um" data-eq="sh-ue"><option value="">미정</option><?php foreach (POS_HANDLING_METHODS as $m): ?><option><?= $h($m) ?></option><?php endforeach; ?></select></div>
                     <div class="ff"><label for="sh-ue">장비 준비</label><select id="sh-ue"><?php foreach (POS_HANDLING_EQUIP as $e): ?><option><?= $h($e) ?></option><?php endforeach; ?></select></div>
                     <div class="ff span2"><div class="vh"><span class="lbl">차량</span><span class="lbl">대수</span></div>
                         <div id="sh-vehs" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -368,19 +368,15 @@ function pos_render_sections(array $estimate): void
         drawVehs();
         show('pos-sh');
     };
-    // 상차·하차 방법(12-15): 방법을 고르면 옆 '장비 준비' 목록이 바로 열림(운반비 지역 고르기와 같은 흐름), '직접 입력'은 입력칸
-    function handlingMethod(id) { const sel = $(id); return sel.value === '_' ? $(sel.dataset.in).value.trim() : sel.value; }
+    // 상차·하차 방법(12-15): 방법을 고르면 옆 '장비 준비' 목록이 바로 열림(운반비 지역 고르기와 같은 흐름). '미정' = 빈 값(배송의뢰서에 줄 없음)
+    function handlingMethod(id) { return $(id).value; }
     function setHandling(id, v) {
-        const sel = $(id), inp = $(sel.dataset.in), m = (v && v[0]) || '', known = [...sel.options].some((o) => o.value === m && m !== '_');
-        sel.value = m === '' ? '' : (known ? m : '_');
-        inp.value = known ? '' : m;
-        inp.hidden = sel.value !== '_';
+        const sel = $(id), m = (v && v[0]) || '';
+        sel.value = [...sel.options].some((o) => o.value === m) ? m : '';
         $(sel.dataset.eq).value = (v && v[1]) || '미정';
     }
     ['sh-lm', 'sh-um'].forEach((id) => $(id).addEventListener('change', () => {
-        const sel = $(id), inp = $(sel.dataset.in), eq = $(sel.dataset.eq);
-        inp.hidden = sel.value !== '_';
-        if (sel.value === '_') { inp.focus(); return; }
+        const sel = $(id), eq = $(sel.dataset.eq);
         if (sel.value === '') { return; }
         eq.focus();
         try { eq.showPicker(); } catch (e) { /* 목록을 열 수 없는 브라우저는 칸에 포커스만 */ }

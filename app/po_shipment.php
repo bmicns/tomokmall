@@ -219,7 +219,7 @@ function pos_vehicle_types(): array
     return array_map(fn($t) => $t['name'], FREIGHT_TRUCKS);
 }
 
-/** 상차·하차 방법 목록(12-15 마스터님) — 목록에 없으면 직원이 직접 입력 */
+/** 상차·하차 방법 목록(12-15 마스터님) — 목록에서만 고름('미정' = 빈 값, 직접 입력 없음) */
 const POS_HANDLING_METHODS = ['지게차', '카고크레인', '수작업'];
 /** 장비 준비 주체 — '미정'은 문서에 괄호를 붙이지 않음 */
 const POS_HANDLING_EQUIP = ['미정', '납품업체 준비', '현장 준비', '당사 수배', '운송업체 수배'];
@@ -229,9 +229,8 @@ const POS_HANDLING_EQUIP = ['미정', '납품업체 준비', '현장 준비', '�
  */
 function pos_handling_value(string $method, string $equip): ?string
 {
-    $m = trim(preg_replace('/\s+/u', ' ', $method) ?? '');
-    $m = mb_substr($m, 0, 40);
-    if ($m === '') { return null; }
+    $m = trim($method);
+    if (!in_array($m, POS_HANDLING_METHODS, true)) { return null; }
     $e = in_array($equip, POS_HANDLING_EQUIP, true) ? $equip : '미정';
     return $e === '미정' ? $m : $m . ' (' . $e . ')';
 }

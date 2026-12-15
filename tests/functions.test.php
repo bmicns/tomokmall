@@ -1977,7 +1977,7 @@ eq('상차 방법: 미정은 괄호 없음', pos_handling_value('수작업', '�
 ok('상차 방법: 방법 없으면 null', pos_handling_value('  ', '현장 준비') === null);
 eq('상차 방법: 모르는 장비 값 = 미정', pos_handling_value('카고크레인', '아무거나'), '카고크레인');
 eq('상차 방법: 나누기', pos_handling_split('지게차 (현장 준비)'), ['지게차', '현장 준비']);
-eq('상차 방법: 직접 입력 값 나누기', pos_handling_split('사다리차'), ['사다리차', '미정']);
+ok('상차 방법: 목록에 없는 방법은 저장 안 함', pos_handling_value('사다리차', '현장 준비') === null);
 eq('상차 방법: 빈 값', pos_handling_split(null), ['', '미정']);
 
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
