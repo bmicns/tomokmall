@@ -432,6 +432,27 @@ function pos_load_doc(string $type, int $id): ?array
 }
 
 /** 전송 기록(최근 순) */
+/** 마지막 전송 결과(REQUESTED·SUCCESS·FAIL) — 전송 기록이 없으면 null */
+function pos_last_send_result(string $type, int $id): ?string
+{
+    $st = db()->prepare('SELECT result FROM doc_send_logs WHERE doc_type = :t AND doc_id = :id ORDER BY id DESC LIMIT 1');
+    $st->execute(['t' => $type, 'id' => $id]);
+    $r = $st->fetchColumn();
+    return $r === false ? null : (string) $r;
+}
+
+/** 표 '진행' 글자: 작성 전 / 작성 완료 / 전송 중 / 전송 완료 / 전송 실패(마지막 전송 결과 기준) */
+function pos_progress_text(?array $doc, ?string $lastResult): string
+{
+    if (!$doc) { return '작성 전'; }
+    if (($doc['status'] ?? '') !== 'SENT') { return '작성 완료'; }
+    return match ($lastResult) {
+        'REQUESTED' => '전송 중',
+        'FAIL'      => '전송 실패',
+        default     => '전송 완료',
+    };
+}
+
 function pos_send_logs(string $type, int $id): array
 {
     $st = db()->prepare('SELECT * FROM doc_send_logs WHERE doc_type = :t AND doc_id = :id ORDER BY id DESC');

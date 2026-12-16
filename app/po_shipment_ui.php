@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/po_shipment.php';
+require_once __DIR__ . '/po_fax.php';
 
 /** 구역 두 개(발주서·송장) + 창 + 스크립트. 표가 없으면 아무것도 그리지 않는다 */
 function pos_render_sections(array $estimate): void
@@ -41,7 +42,11 @@ function pos_render_sections(array $estimate): void
     }
     $closedNote = $open ? '' : '견적이 완료된 뒤에 작성할 수 있습니다.';
     $dots = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="13" cy="8" r="1.5" fill="currentColor"/></svg>';
-    $stText = fn(?array $d) => !$d ? '작성 전' : ($d['status'] === 'SENT' ? '전송 완료' : '작성 완료');
+    // 진행 = 마지막 전송 결과. 결과를 기다리는 전송이 있으면 화면을 열 때 팝빌에 한 번 물어 갱신(12-16 — 전송 내역 창을 열어야만 바뀌던 문제)
+    $stText = function (string $type, ?array $d): string {
+        if ($d && ($d['status'] ?? '') === 'SENT') { pos_fax_refresh($type, (int) $d['id']); }
+        return pos_progress_text($d, $d ? pos_last_send_result($type, (int) $d['id']) : null);
+    };
     ?>
 <style>
 .pos .tb{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
@@ -133,7 +138,7 @@ function pos_render_sections(array $estimate): void
                     <td><?= $po ? $h($po['po_no']) : '-' ?></td>
                     <td><?= $po && $po['out_requested_at'] ? $h(date('m/d H:i', strtotime($po['out_requested_at']))) : '-' ?></td>
                     <td><?= $po ? pos_won((int) $po['supply_amount'] + (int) $po['vat_amount']) : '-' ?></td>
-                    <td><?= $stText($po) ?></td>
+                    <td<?= $po ? ' id="pos-st-PO-' . (int) $po['id'] . '"' : '' ?>><?= $stText('PO', $po) ?></td>
                     <td class="act"><div class="acts">
                     <?php if (!$g['vendor']): ?>
                         <span class="mut">업체 확인 필요</span>
@@ -171,7 +176,7 @@ function pos_render_sections(array $estimate): void
                     <td><?= $h($sh ? pos_vehicles_text($sh['vehicles']) : pos_vehicles_text(pos_guess_vehicles($g['kg'])) . ' (예상)') ?></td>
                     <td><?= $sh ? $h($sh['carrier_name']) : '-' ?></td>
                     <td><?= $sh ? pos_won((int) $sh['confirmed_freight']) : '-' ?></td>
-                    <td><?= $stText($sh) ?></td>
+                    <td<?= $sh ? ' id="pos-st-SHIP-' . (int) $sh['id'] . '"' : '' ?>><?= $stText('SHIP', $sh) ?></td>
                     <td class="act"><div class="acts">
                     <?php if (!$v): ?>
                         <span class="mut">업체 확인 필요</span>
@@ -413,8 +418,11 @@ function pos_render_sections(array $estimate): void
         const d = await post({ action: 'logs', doc, id });
         if (!d || !d.ok) { $('pos-log-rows').innerHTML = '<tr><td colspan="3" class="mut">' + esc((d && d.error) || '불러오지 못했습니다.') + '</td></tr>'; return; }
         $('pos-log-rows').innerHTML = d.logs.length ? d.logs.map((l) => '<tr><td>' + esc(l.at) + '</td><td>' + esc(l.how) + '</td><td>'
-            + (l.result === 'SUCCESS' ? '<span class="res ok">' + OK + '성공</span>' : l.result === 'FAIL' ? '<span class="res ng">' + NG + '실패</span>' : '<span class="res wait">전송 중</span>')
+            + (l.result === 'SUCCESS' ? '<span class="res ok">' + OK + '성공</span>' : l.result === 'FAIL' ? '<span class="res ng">' + NG + '실패' + (l.msg ? ' (' + esc(l.msg) + ')' : '') + '</span>' : '<span class="res wait">전송 중</span>')
             + '</td></tr>').join('') : '<tr><td colspan="3" class="mut">전송 내역이 없습니다.</td></tr>';
+        // 표 '진행' 칸도 같은 결과로 맞춤
+        const st = $('pos-st-' + doc + '-' + id);
+        if (st && d.logs.length) { const r = d.logs[0].result; st.textContent = r === 'SUCCESS' ? '전송 완료' : r === 'FAIL' ? '전송 실패' : '전송 중'; }
     };
     window.posSend = async function (doc, id) {
         if (!confirm((doc === 'PO' ? '발주서' : '송장') + '를 팩스로 전송하시겠습니까?')) return;

@@ -85,6 +85,7 @@ if ($action === 'logs') {
         'at' => date('Y-m-d H:i', strtotime((string) $l['requested_at'])),
         'how' => '팩스',
         'result' => $l['result'],
+        'msg' => $l['result'] === 'FAIL' ? (string) ($l['result_message'] ?? '') : '',
     ], pos_send_logs($type, (int) $doc['id']));
     $out(['ok' => true, 'logs' => $rows]);
 }

@@ -1979,6 +1979,11 @@ eq('상차 방법: 모르는 장비 값 = 미정', pos_handling_value('카고크
 eq('상차 방법: 나누기', pos_handling_split('지게차 (현장 준비)'), ['지게차', '현장 준비']);
 ok('상차 방법: 목록에 없는 방법은 저장 안 함', pos_handling_value('사다리차', '현장 준비') === null);
 eq('상차 방법: 빈 값', pos_handling_split(null), ['', '미정']);
+eq('진행: 문서 없음', pos_progress_text(null, null), '작성 전');
+eq('진행: 작성만', pos_progress_text(['status' => 'DRAFT'], null), '작성 완료');
+eq('진행: 결과 기다림', pos_progress_text(['status' => 'SENT'], 'REQUESTED'), '전송 중');
+eq('진행: 성공', pos_progress_text(['status' => 'SENT'], 'SUCCESS'), '전송 완료');
+eq('진행: 실패', pos_progress_text(['status' => 'SENT'], 'FAIL'), '전송 실패');
 
 // 빈 분류 숨기기(12-15): 자신·모든 하위에 활성 상품이 없는 분류(대분류 포함, 임의 깊이)
 $ceTree = [11 => null, 256 => 11, 26 => 256, 27 => 256, 9 => 11, 14 => null, 271 => 14, 900 => 271];
