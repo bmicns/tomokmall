@@ -65,18 +65,42 @@ function pdf_render(string $html): string
     return $out;
 }
 
+/** 팩스 고해상도(fine) A4 한 쪽 = 가로 1728점(204dpi) × 세로 2292줄(196dpi) — 팩스 업체가 이 크기로 바꿔 보냄(12-16 받은 팩스로 확인) */
+const PDF_FAX_W = 1728;
+const PDF_FAX_H = 2292;
+
 /**
- * 팩스용 그림 그리기(dompdf GD) — A4 를 200dpi(팩스 고해상도)로 그린다.
- * GD 어댑터는 그림 크기를 배율의 제곱으로, 내용은 배율만큼 키워 왼쪽 위에 그리므로(dompdf 3.1.6 동작)
- * 배율 = 200/96 로 그리고 왼쪽 위 A4 200dpi(1654×2339) 만 잘라 쓴다.
+ * 팩스용 그림 그리기(dompdf GD) — A4 한 쪽을 세로 2292줄에 꼭 맞는 배율로 그린다(가로 약 1621점).
+ * - 부모 생성자는 그림을 배율의 제곱 크기로 만들어 메모리를 많이 쓰므로(dompdf 3.1.6), 배율 1 로 만든 뒤 값을 바꿔 필요한 크기로만 다시 만든다.
+ * - 글자는 회색 테두리(안티에일리어싱) 없이 검정 점으로만 그린다(imagettftext 음수 색 = 가는 획이 끊기지 않게 그리는 흑백 방식).
  */
 class TmFaxCanvas extends \Dompdf\Adapter\GD
 {
-    public const SCALE = 200 / 96;
-
     public function __construct($paper = 'A4', string $orientation = 'portrait', ?\Dompdf\Dompdf $dompdf = null)
     {
-        parent::__construct($paper, $orientation, $dompdf, self::SCALE);
+        parent::__construct($paper, $orientation, $dompdf, 1.0);
+        $scale = PDF_FAX_H / ($this->_height * $this->dpi / 72);   // 세로를 팩스 줄 수에 맞춤(96dpi 1123px → 2292줄, 약 2.04배)
+        $this->_aa_factor = $scale;
+        $this->_actual_width = (int) round($this->_width * $this->dpi / 72 * $scale);
+        $this->_actual_height = PDF_FAX_H;
+        $this->_width *= $scale;
+        $this->_height *= $scale;
+        $this->_imgs = [];
+        $this->_page_number = $this->_page_count = 0;
+        $this->new_page();
+    }
+
+    public function text($x, $y, $text, $font, $size, $color = [0, 0, 0], $word_spacing = 0.0, $char_spacing = 0.0, $angle = 0.0)
+    {
+        $x = $this->_upscale($x);
+        $y = $this->_upscale($y);
+        $size = $this->_upscale($size) * self::FONT_SCALE;
+        $h = round($this->get_font_height_actual($font, $size));
+        // 부모와 같은 글자 처리(숫자 엔티티 보존)
+        $text = preg_replace('/&(#(?:x[a-fA-F0-9]+|[0-9]+);)/', '&#38;\1', $text);
+        $text = mb_encode_numericentity($text, [0x0080, 0xff, 0, 0xff], 'UTF-8');
+        // 색 -1 = 검정에 가장 가까운 색(0x000001)을 회색 테두리 없이. 글자 색(#333 등)은 팩스에서 모두 검정
+        imagettftext($this->get_image(), $size, $angle, (int) $x, (int) ($y + $h), -1, $this->get_ttf_file($font), $text);
     }
 
     /** @return \GdImage[] 쪽마다 그림 */
@@ -87,9 +111,11 @@ class TmFaxCanvas extends \Dompdf\Adapter\GD
 }
 
 /**
- * A4 HTML → 팩스로 보낼 쪽별 PNG(흑백 두 색, 200dpi).
- * PDF 를 팩스 업체가 그림으로 바꾸면 글자 테두리의 회색이 점 무늬로 바뀌어 털이 난 것처럼 보이고
- * 가는 획이 사라짐(12-16 시험 전송) → 우리가 직접 고해상도로 그려 회색 없이 검정·흰색만 남긴다.
+ * A4 HTML → 팩스로 보낼 쪽별 PNG(흑백 두 색, 세로 2292줄 × 가로 약 1620점 = A4 비율보다 조금 좁게).
+ * - PDF 를 보내면 팩스 업체가 그림으로 바꾸며 글자 테두리의 회색을 점 무늬로 만들어 털이 난 것처럼 보임(12-16 1·2차)
+ * - 팝빌은 받은 그림을 A4 한 장에 비율대로 맞춘 뒤 팩스 규격(가로 1728점·세로 2292줄)으로 다시 그린다(12-16 3·4차 받은 팩스로 확인).
+ *   A4 보다 넓은 그림(1728×2292, 4차)은 가로에 맞춰져 세로가 2150줄로 줄며(약 6% — 줄이 빠지고 문서가 A4 의 94% 크기)
+ *   → A4 보다 아주 조금 좁게(가로 1620점 이하) 보내면 세로에 맞춰져 세로 2292줄이 그대로, 가로는 약 6.7% 늘어남(줄어들지 않아 획이 빠지지 않음)
  * 디자인(글자 크기·굵기)은 인쇄본 그대로. 제목 글자 간격(letter-spacing)은 GD 가 그리지 않아 띄어쓰기로 대신.
  */
 function pdf_render_fax_images(string $html): array
@@ -107,23 +133,22 @@ function pdf_render_fax_images(string $html): array
     if (!$canvas instanceof TmFaxCanvas) {
         throw new RuntimeException('팩스 그림을 만들지 못했습니다.');
     }
-    $w = 1654;
-    $h = 2339;
     $out = [];
+    // A4(595.28×841.89pt) 보다 좁아야 팝빌이 세로에 맞춤 — 2292줄이면 가로 1620점까지
+    $maxW = (int) floor(PDF_FAX_H * 595.28 / 841.89);
     foreach ($canvas->page_images() as $img) {
-        $page = imagecreatetruecolor($w, $h);
-        imagefill($page, 0, 0, imagecolorallocate($page, 255, 255, 255));
-        imagecopy($page, $img, 0, 0, 0, 0, min($w, imagesx($img)), min($h, imagesy($img)));
-        // 회색 → 검정/흰색(밝기 60% 미만은 검정 — 1px 회색 선·가는 획이 남도록), 점 무늬(디더링) 없음
-        imagefilter($page, IMG_FILTER_GRAYSCALE);
-        $bw = imagecreate($w, $h);
+        $sw = min($maxW, imagesx($img));
+        $sh = min(PDF_FAX_H, imagesy($img));
+        $ox = 0;
+        $bw = imagecreate($sw, PDF_FAX_H);
         $white = imagecolorallocate($bw, 255, 255, 255);
         $black = imagecolorallocate($bw, 0, 0, 0);
         imagefill($bw, 0, 0, $white);
-        for ($y = 0; $y < $h; $y++) {
-            for ($x = 0; $x < $w; $x++) {
-                if ((imagecolorat($page, $x, $y) & 0xFF) < 153) {
-                    imagesetpixel($bw, $x, $y, $black);
+        // 밝기 60% 미만은 검정(회색 선 #666 포함), 점 무늬(디더링) 없음
+        for ($y = 0; $y < $sh; $y++) {
+            for ($x = 0; $x < $sw; $x++) {
+                if (((imagecolorat($img, $x, $y) >> 8) & 0xFF) < 153) {
+                    imagesetpixel($bw, $x + $ox, $y, $black);
                 }
             }
         }

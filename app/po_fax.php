@@ -30,7 +30,7 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
     try {
         $html = pos_doc_html($type, $doc, pdf_head());
         $pdf = pdf_render($html);                    // 보낸 문서 보관용(인쇄본과 같음)
-        $pages = pdf_render_fax_images($html);       // 팩스로 보내는 것 = 200dpi 흑백 그림(글자 깨짐·털 방지, 12-16)
+        $pages = pdf_render_fax_images($html);       // 팩스로 보내는 것 = 세로 2292줄 흑백 그림(팝빌이 줄이지 않는 크기 — 글자 깨짐·털 방지, 12-16)
     } catch (\Throwable $e) {
         error_log('[po-fax] pdf: ' . $e->getMessage());
         return ['ok' => false, 'error' => '팩스로 보낼 PDF 를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'];
@@ -55,9 +55,13 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
     $pdo->prepare('UPDATE ' . ($type === 'PO' ? 'purchase_orders' : 'shipments') . " SET status = 'SENT' WHERE id = :id")
         ->execute(['id' => (int) $doc['id']]);
 
-    // 보낸 PDF 보관(실패해도 전송은 된 것 — 로그만)
-    if ((is_dir(POS_FAX_DIR) || @mkdir(POS_FAX_DIR, 0775, true)) && @file_put_contents(POS_FAX_DIR . '/' . $logId . '.pdf', $pdf) === false) {
-        error_log('[po-fax] PDF 보관 실패: log ' . $logId);
+    // 보낸 문서 보관: 인쇄본 PDF + 실제로 팩스에 보낸 쪽 그림(실패해도 전송은 된 것 — 로그만)
+    if (is_dir(POS_FAX_DIR) || @mkdir(POS_FAX_DIR, 0775, true)) {
+        $saved = @file_put_contents(POS_FAX_DIR . '/' . $logId . '.pdf', $pdf) !== false;
+        foreach ($pages as $i => $png) {
+            $saved = @file_put_contents(POS_FAX_DIR . '/' . $logId . '-' . ($i + 1) . '.png', $png) !== false && $saved;
+        }
+        if (!$saved) { error_log('[po-fax] 보낸 문서 보관 실패: log ' . $logId); }
     }
     return ['ok' => true];
 }
