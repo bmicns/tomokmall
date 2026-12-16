@@ -71,10 +71,11 @@ function popbill_error_text(\Throwable $e): string
 }
 
 /**
- * PDF 1개를 팩스로 보냄 → ['ok'=>true,'receipt_num'=>…] 또는 ['ok'=>false,'error'=>…]
+ * 파일(쪽 그림 여러 장 또는 PDF)을 팩스 한 건으로 보냄 → ['ok'=>true,'receipt_num'=>…] 또는 ['ok'=>false,'error'=>…]
+ * $files: [['fileName'=>…, 'fileData'=>바이트], …] — 팝빌 한 번에 20개까지
  * $requestNum: 우리 쪽 요청 번호(중복 전송 방지, 영문·숫자·-·_ 36자까지)
  */
-function popbill_fax_send(string $pdf, string $fileName, string $to, string $toName, string $title, string $requestNum): array
+function popbill_fax_send(array $files, string $to, string $toName, string $title, string $requestNum): array
 {
     if (!popbill_fax_ready()) {
         return ['ok' => false, 'error' => '팩스 연동 설정(팝빌 인증키와 발신번호)이 아직 되지 않았습니다.'];
@@ -86,7 +87,7 @@ function popbill_fax_send(string $pdf, string $fileName, string $to, string $toN
             popbill_corp_num(),
             popbill_fax_number(popbill_cfg('POPBILL_FAX_SENDER')),
             [['rcv' => $num, 'rcvnm' => mb_substr($toName, 0, 30)]],
-            [['fileName' => $fileName, 'fileData' => $pdf]],
+            array_slice($files, 0, 20),
             null,
             popbill_cfg('POPBILL_USER_ID') ?: null,
             mb_substr(defined('SITE_COMPANY_NAME') ? SITE_COMPANY_NAME : '', 0, 30) ?: null,

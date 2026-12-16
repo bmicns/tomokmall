@@ -28,7 +28,9 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
     $no    = (string) ($type === 'PO' ? $doc['po_no'] : $doc['ship_no']);
     $title = ($type === 'PO' ? '발주서 ' : '배송의뢰서 ') . $no;
     try {
-        $pdf = pdf_render(pos_doc_html($type, $doc, pdf_head() . pos_doc_fax_css()));
+        $html = pos_doc_html($type, $doc, pdf_head());
+        $pdf = pdf_render($html);                    // 보낸 문서 보관용(인쇄본과 같음)
+        $pages = pdf_render_fax_images($html);       // 팩스로 보내는 것 = 200dpi 흑백 그림(글자 깨짐·털 방지, 12-16)
     } catch (\Throwable $e) {
         error_log('[po-fax] pdf: ' . $e->getMessage());
         return ['ok' => false, 'error' => '팩스로 보낼 PDF 를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'];
@@ -39,7 +41,11 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
         ->execute(['t' => $type, 'd' => (int) $doc['id'], 'n' => popbill_fax_number($to), 'u' => $staffId]);
     $logId = (int) $pdo->lastInsertId();
 
-    $r = popbill_fax_send($pdf, $title . '.pdf', $to, $toName, $title, 'TM' . $type . $logId . '-' . date('ymdHis'));
+    $files = [];
+    foreach ($pages as $i => $png) {
+        $files[] = ['fileName' => $title . (count($pages) > 1 ? '-' . ($i + 1) : '') . '.png', 'fileData' => $png];
+    }
+    $r = popbill_fax_send($files, $to, $toName, $title, 'TM' . $type . $logId . '-' . date('ymdHis'));
     if (!$r['ok']) {
         $pdo->prepare("UPDATE doc_send_logs SET result = 'FAIL', result_message = :m, completed_at = NOW() WHERE id = :id")
             ->execute(['m' => mb_substr($r['error'], 0, 255), 'id' => $logId]);

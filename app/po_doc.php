@@ -63,22 +63,6 @@ body{margin:0;background:#fff}
 CSS;
 }
 
-/**
- * 팩스로 보낼 때만 덧붙이는 CSS — 팩스 표준 해상도(세로 약 100dpi)에서 12px 보통 굵기 한글은
- * 가로획이 사라져 글자가 깨져 보임(12-16 시험 전송). 글자를 키우고 본문도 SemiBold·검정으로.
- * 인쇄·PDF 저장 화면은 그대로.
- */
-function pos_doc_fax_css(): string
-{
-    return '<style>'
-        . '.doc{font-size:14px;color:#000}'
-        . '.doc td,.leg-a,.leg-k,.leg-d,.foot{font-weight:600;color:#000}'
-        . '.meta td,.box td,.kv td,.leg td,.tb tbody.sum td{color:#000}'
-        . '.sec{font-size:16px}.foot{font-size:14px}.leg-n{font-size:16px}'
-        . '.tb tbody.sum tr.g td.k,.tb tbody.sum tr.g td.r{font-size:16px}'
-        . '</style>';
-}
-
 /** 문서 HTML 전체(<html>…). $fontCss = @font-face(화면은 /assets/fonts.css 링크, PDF 는 파일 경로) */
 function pos_doc_html(string $type, array $d, string $head = ''): string
 {
