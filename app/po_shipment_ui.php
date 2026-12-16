@@ -274,6 +274,18 @@ function pos_render_sections(array $estimate): void
     const SITE = <?= json_encode($site, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const won = (n) => (Math.round(n) || 0).toLocaleString() + '원';
+    // 금액 칸: 입력하는 동안 천 단위 쉼표 자동(커서 앞 숫자 개수로 자리 유지) — 발주서 매입 단가·확정 운송비(마스터님 12-16)
+    function moneyFmt(el) {
+        const v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
+        const before = v.slice(0, pos).replace(/\D/g, '').length;
+        const d = v.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        const out = d ? Number(d).toLocaleString() : '';
+        if (out === v) { return; }
+        el.value = out;
+        let i = 0, k = 0;
+        while (i < out.length && k < before) { if (/\d/.test(out[i])) { k++; } i++; }
+        try { el.setSelectionRange(i, i); } catch (e) {}
+    }
     const num = (s) => parseInt(String(s).replace(/[^0-9]/g, ''), 10) || 0;
     let cur = null, lastFocus = null;
     const $ = (id) => document.getElementById(id);
@@ -333,7 +345,7 @@ function pos_render_sections(array $estimate): void
             '<tr><td class="b" title="' + esc(it.name) + '">' + esc(it.name) + '</td><td class="mut" title="' + esc(it.spec) + '">' + esc(it.spec) + '</td><td>'
             + it.qty.toLocaleString() + esc(it.unit) + '</td><td><input type="text" inputmode="numeric" id="po-p-' + it.id + '" aria-label="' + esc(it.name) + ' 매입 단가" value="'
             + (it.price != null ? it.price.toLocaleString() : '') + '"></td><td class="b" id="po-a-' + it.id + '">0원</td></tr>').join('');
-        cur.items.forEach((it) => $('po-p-' + it.id).addEventListener('input', poSum));
+        cur.items.forEach((it) => $('po-p-' + it.id).addEventListener('input', (e) => { moneyFmt(e.target); poSum(); }));
         poSum();
         show('pos-po');
     };
@@ -405,7 +417,7 @@ function pos_render_sections(array $estimate): void
         if (d && d.ok) { location.reload(); return; }
         $('sh-err').textContent = (d && d.error) || '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
     };
-    $('sh-fee').addEventListener('input', (e) => { const n = num(e.target.value); e.target.value = n ? n.toLocaleString() : ''; });
+    $('sh-fee').addEventListener('input', (e) => moneyFmt(e.target));
 
     // ── 전송 ──
     const OK = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8.2l1.9 1.9 3.7-3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
