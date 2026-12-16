@@ -82,9 +82,6 @@ render_admin_header('제품관리', 'products');
 #filter-cat,#filter-syc-cat,#filter-q{max-width:100%}   /* 긴 카테고리 이름이 좁은 화면 폭을 넘지 않게 */
 @media (max-width:640px){#filter-q,.toolbar select{min-width:0;flex:1 1 140px}}   /* 좁은 화면에서 검색칸·선택칸이 폭을 넘지 않게 */
 .btn-outline:hover{border-color:#004EA1;color:#004EA1}
-.bk-banner{display:flex;align-items:center;gap:10px;padding:12px 16px;margin-bottom:16px;border:1px solid #b9ddbd;border-radius:8px;background:#f1f8f2;font-size:13px;flex-wrap:wrap}
-.bk-banner[hidden]{display:none}
-.bk-banner button{margin-left:auto;background:none;border:none;color:#004EA1;font-weight:700;font-size:13px;cursor:pointer;min-height:32px;font-family:inherit}
 .bk-box{width:640px;padding:0;display:flex;flex-direction:column}
 .bk-h{display:flex;align-items:center;padding:18px 22px;border-bottom:1px solid #e8eaed}
 .bk-h h3{margin:0;font-size:17px;font-weight:800}
@@ -218,12 +215,6 @@ tr.row-busy td:last-child .btn-sm:last-child:disabled{opacity:1;cursor:progress}
         </button>
         <button type="button" class="btn btn-primary" id="btn-create" onclick="createOpen()">+ 제품 등록</button>
     </div>
-</div>
-
-<!-- 일괄 등록 뒤 안내 -->
-<div class="bk-banner" id="bk-banner" role="status" hidden>
-    <span id="bk-banner-text"></span>
-    <button type="button" onclick="bkShowInactive()">비활성 제품 보기</button>
 </div>
 
 <!-- 툴바 -->
@@ -522,7 +513,6 @@ async function sourceChanged() {
         b.disabled = isAll();
         b.title = isAll() ? '업체를 먼저 고르세요' : '';
     });
-    document.getElementById('bk-banner').hidden = true;
     if (syc && !sycCatsLoaded) {
         const d = await fetch(`${SYC_API}?action=categories`).then(r => r.json()).catch(() => ({ok:false}));
         if (d.ok) {
@@ -910,19 +900,14 @@ function bkFinish() {
     document.getElementById('bk-modal').classList.remove('open');
     const d = bk.last;
     if (!d) return;
-    const all = d.insert + d.update + d.same;
-    document.getElementById('bk-banner-text').innerHTML = all === d.insert
-        ? `방금 등록한 <strong>${all.toLocaleString()}건</strong>이 <strong>비활성</strong> 상태로 저장됐습니다.`
-        : `방금 등록한 <strong>${all.toLocaleString()}건</strong> 중 새 상품 <strong>${d.insert.toLocaleString()}건</strong>이 <strong>비활성</strong> 상태로 저장됐고, ${(d.update + d.same).toLocaleString()}건은 고쳤습니다(활성 상태 그대로).`;
-    document.getElementById('bk-banner').hidden = false;
+    // 등록 뒤 목록 위 안내 상자는 띄우지 않음(마스터님 12-16) — 결과는 등록 창에서 보고, 목록은 방금 등록한 업체의 비활성 제품으로 바뀜
     bkShowInactive();
 }
 
 function bkShowInactive() {
     if (bk.src) document.getElementById('filter-source').value = bk.src;   // 방금 등록한 업체
     document.getElementById('filter-status').value = 'inactive';
-    const banner = !document.getElementById('bk-banner').hidden;
-    sourceChanged().then(() => { if (banner) document.getElementById('bk-banner').hidden = false; });
+    sourceChanged();
 }
 
 // 양식·분류코드 CSV(엑셀에서 열 수 있게 BOM). 머리글 '한글 이름 [칸 이름]' — 칸 이름으로 읽음(app/syc_bulk.php syc_bulk_header_key)
