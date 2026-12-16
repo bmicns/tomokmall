@@ -112,7 +112,10 @@ function popbill_fax_result_map(int $state, int $result): ?array
     return ['FAIL', (string) $result, $msg];
 }
 
-/** 접수번호로 결과 조회 → ['result'=>'SUCCESS'|'FAIL', 'code'=>…, 'message'=>…] 또는 null(진행 중·조회 실패) */
+/**
+ * 접수번호로 결과 조회 → ['result'=>'SUCCESS'|'FAIL'|'REQUESTED', 'code'=>…, 'message'=>…] 또는 null(설정 없음)
+ * 끝나지 않았거나 조회에 실패하면 result 'REQUESTED' + 팝빌 상태값·오류를 message 에 담는다(12-16 — '전송 중'이 길 때 원인 확인용)
+ */
 function popbill_fax_detail(string $receiptNum): ?array
 {
     if (!popbill_fax_ready() || $receiptNum === '') { return null; }
@@ -120,10 +123,11 @@ function popbill_fax_detail(string $receiptNum): ?array
         $list = popbill_fax_service()->GetFaxDetail(popbill_corp_num(), $receiptNum, popbill_cfg('POPBILL_USER_ID') ?: null);
     } catch (\Throwable $e) {
         error_log('[popbill] detail ' . $e->getCode() . ': ' . $e->getMessage());
-        return null;
+        return ['result' => 'REQUESTED', 'code' => null, 'message' => mb_substr('조회 오류 ' . $e->getCode() . ': ' . $e->getMessage(), 0, 200)];
     }
     $s = $list[0] ?? null;
-    if (!$s) { return null; }
+    if (!$s) { return ['result' => 'REQUESTED', 'code' => null, 'message' => '조회 결과 없음']; }
     $m = popbill_fax_result_map((int) $s->state, (int) $s->result);
-    return $m ? ['result' => $m[0], 'code' => $m[1], 'message' => $m[2]] : null;
+    if ($m) { return ['result' => $m[0], 'code' => $m[1], 'message' => $m[2]]; }
+    return ['result' => 'REQUESTED', 'code' => null, 'message' => '팝빌 상태 ' . (int) $s->state . ' 결과 ' . (int) $s->result . ' (' . date('H:i:s') . ' 조회)'];
 }

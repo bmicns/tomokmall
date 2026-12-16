@@ -75,6 +75,10 @@ function pos_fax_refresh(string $type, int $docId): void
     foreach ($st->fetchAll() as $l) {
         $r = popbill_fax_detail((string) $l['receipt_num']);
         if (!$r) { continue; }
+        if ($r['result'] === 'REQUESTED') {   // 아직 끝나지 않음 — 상태값만 남김
+            db()->prepare('UPDATE doc_send_logs SET result_message = :m WHERE id = :id')->execute(['m' => $r['message'], 'id' => (int) $l['id']]);
+            continue;
+        }
         db()->prepare('UPDATE doc_send_logs SET result = :r, result_code = :c, result_message = :m, completed_at = NOW() WHERE id = :id')
             ->execute(['r' => $r['result'], 'c' => $r['code'], 'm' => $r['message'], 'id' => (int) $l['id']]);
     }
