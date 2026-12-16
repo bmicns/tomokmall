@@ -14,12 +14,39 @@ require_once __DIR__ . '/popbill_fax.php';
 
 const POS_FAX_DIR = __DIR__ . '/cache/fax-docs';
 
+/**
+ * 보내기 직전에 받는 업체(납품업체·운송업체)의 담당자·전화·팩스를 지금 업체 정보로 맞춤.
+ * 문서는 작성할 때 업체 정보를 복사해 두므로, 작성 뒤 업체 정보에서 팩스 번호를 넣거나 고치면 예전 값(빈칸)으로 보내지던 문제(12-16).
+ * 업체가 지워졌거나 찾을 수 없으면 문서에 있는 값 그대로. 가격 칸은 건드리지 않음.
+ */
+function pos_fax_sync_party(string $type, array $doc): array
+{
+    [$tbl, $col, $key] = $type === 'PO' ? ['vendors', 'vendor_id', 'vendor'] : ['carriers', 'carrier_id', 'carrier'];
+    $pid = (int) ($doc[$col] ?? 0);
+    if ($pid <= 0) { return $doc; }
+    $st = db()->prepare('SELECT contact, phone, fax FROM ' . $tbl . ' WHERE id = :id');
+    $st->execute(['id' => $pid]);
+    $p = $st->fetch();
+    if (!$p) { return $doc; }
+    $vals = ['c' => $p['contact'] ?: null, 'p' => $p['phone'] ?: null, 'f' => $p['fax'] ?: null];
+    if ($vals['c'] === ($doc[$key . '_contact'] ?? null) && $vals['p'] === ($doc[$key . '_phone'] ?? null) && $vals['f'] === ($doc[$key . '_fax'] ?? null)) {
+        return $doc;
+    }
+    db()->prepare('UPDATE ' . ($type === 'PO' ? 'purchase_orders' : 'shipments') . ' SET ' . $key . '_contact = :c, ' . $key . '_phone = :p, ' . $key . '_fax = :f WHERE id = :id')
+        ->execute($vals + ['id' => (int) $doc['id']]);
+    $doc[$key . '_contact'] = $vals['c'];
+    $doc[$key . '_phone'] = $vals['p'];
+    $doc[$key . '_fax'] = $vals['f'];
+    return $doc;
+}
+
 /** 문서 1장 팩스 전송 → ['ok'=>true] 또는 ['ok'=>false,'error'=>…] */
 function pos_fax_send(string $type, array $doc, int $staffId): array
 {
     if (!popbill_fax_ready()) {
         return ['ok' => false, 'error' => '팩스 연동 설정(팝빌 인증키와 발신번호)이 아직 되지 않아 전송할 수 없습니다. 인쇄해서 보내 주세요.'];
     }
+    $doc    = pos_fax_sync_party($type, $doc);   // 작성 뒤 업체 정보에서 팩스·연락처를 고쳤으면 그 값으로(12-16)
     $to     = (string) ($type === 'PO' ? ($doc['vendor_fax'] ?? '') : ($doc['carrier_fax'] ?? ''));
     $toName = (string) ($type === 'PO' ? ($doc['vendor_name'] ?? '') : ($doc['carrier_name'] ?? ''));
     if (popbill_fax_number($to) === '') {
