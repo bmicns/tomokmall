@@ -111,10 +111,11 @@ class TmFaxCanvas extends \Dompdf\Adapter\GD
 }
 
 /**
- * A4 HTML → 팩스로 보낼 쪽별 PNG(흑백 두 색, 팩스 규격 1728×2292 그대로).
+ * A4 HTML → 팩스로 보낼 쪽별 PNG(흑백 두 색, 세로 2292줄 × 가로 약 1620점 = A4 비율보다 조금 좁게).
  * - PDF 를 보내면 팩스 업체가 그림으로 바꾸며 글자 테두리의 회색을 점 무늬로 만들어 털이 난 것처럼 보임(12-16 1·2차)
- * - A4 비율 그림(1654×2339)을 보내면 업체가 1728×2292 로 다시 늘이고 줄이며 한 점짜리 획이 빠짐('테'→'베', 12-16 3차)
- *   → 처음부터 팩스 규격 크기로 그려 업체가 크기를 바꿀 일이 없게 한다. 내용은 가로 가운데(좌우 여백 약 53점씩).
+ * - 팝빌은 받은 그림을 A4 한 장에 비율대로 맞춘 뒤 팩스 규격(가로 1728점·세로 2292줄)으로 다시 그린다(12-16 3·4차 받은 팩스로 확인).
+ *   A4 보다 넓은 그림(1728×2292, 4차)은 가로에 맞춰져 세로가 2150줄로 줄며(약 6% — 줄이 빠지고 문서가 A4 의 94% 크기)
+ *   → A4 보다 아주 조금 좁게(가로 1620점 이하) 보내면 세로에 맞춰져 세로 2292줄이 그대로, 가로는 약 6.7% 늘어남(줄어들지 않아 획이 빠지지 않음)
  * 디자인(글자 크기·굵기)은 인쇄본 그대로. 제목 글자 간격(letter-spacing)은 GD 가 그리지 않아 띄어쓰기로 대신.
  */
 function pdf_render_fax_images(string $html): array
@@ -133,11 +134,13 @@ function pdf_render_fax_images(string $html): array
         throw new RuntimeException('팩스 그림을 만들지 못했습니다.');
     }
     $out = [];
+    // A4(595.28×841.89pt) 보다 좁아야 팝빌이 세로에 맞춤 — 2292줄이면 가로 1620점까지
+    $maxW = (int) floor(PDF_FAX_H * 595.28 / 841.89);
     foreach ($canvas->page_images() as $img) {
-        $sw = min(PDF_FAX_W, imagesx($img));
+        $sw = min($maxW, imagesx($img));
         $sh = min(PDF_FAX_H, imagesy($img));
-        $ox = intdiv(PDF_FAX_W - $sw, 2);
-        $bw = imagecreate(PDF_FAX_W, PDF_FAX_H);
+        $ox = 0;
+        $bw = imagecreate($sw, PDF_FAX_H);
         $white = imagecolorallocate($bw, 255, 255, 255);
         $black = imagecolorallocate($bw, 0, 0, 0);
         imagefill($bw, 0, 0, $white);
