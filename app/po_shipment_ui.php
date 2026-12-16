@@ -68,7 +68,7 @@ function pos_render_sections(array $estimate): void
 .pos .more{position:relative}
 .pos .mbtn{width:32px;height:32px;border:1px solid #DDDDDD;background:#fff;border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#444;padding:0}
 .pos .mbtn:hover{background:#f5f5f5}
-.pos .menu{position:absolute;right:0;top:calc(100% + 4px);min-width:120px;background:#fff;border:1px solid #DDDDDD;box-shadow:0 4px 12px rgba(0,0,0,.08);z-index:5;padding:4px 0}
+.pos .menu{position:fixed;min-width:120px;background:#fff;border:1px solid #DDDDDD;box-shadow:0 4px 12px rgba(0,0,0,.08);z-index:5;padding:4px 0}
 .pos .menu[hidden]{display:none}
 .pos .menu button,.pos .menu a{display:block;width:100%;height:40px;line-height:40px;padding:0 16px;border:none;background:none;font-family:inherit;font-size:13px;color:#1a2035;text-align:left;cursor:pointer;text-decoration:none;white-space:nowrap}
 .pos .menu button:hover,.pos .menu a:hover{background:#f5f5f5}
@@ -289,12 +289,20 @@ function pos_render_sections(array $estimate): void
     };
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { posClose(); closeMenus(); } });
     function closeMenus(except) { document.querySelectorAll('.pos .menu').forEach((m) => { if (m !== except) m.hidden = true; }); }
+    // 더보기 메뉴: 표 상자(가로 스크롤) 안에 갇혀 스크롤이 생기지 않게 화면 기준으로 버튼 아래(공간이 없으면 위)에 띄움(마스터님 12-16)
     window.posMenu = function (btn) {
         const m = btn.nextElementSibling;
         closeMenus(m);
         m.hidden = !m.hidden;
+        if (m.hidden) { return; }
+        const r = btn.getBoundingClientRect();
+        m.style.right = (document.documentElement.clientWidth - r.right) + 'px';
+        const below = r.bottom + 4;
+        m.style.top = (below + m.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - 4 - m.offsetHeight) : below) + 'px';
     };
     document.addEventListener('click', (e) => { if (!e.target.closest('.pos .more')) closeMenus(); });
+    window.addEventListener('scroll', () => closeMenus(), { passive: true, capture: true });
+    window.addEventListener('resize', () => closeMenus());
 
     // ── 발주서 ──
     function poSum() {
