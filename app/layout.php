@@ -209,6 +209,7 @@ function render_header(string $title, string $mode = 'normal'): void
     <?php endif; ?>
     <script src="<?= e($assetV('/assets/search-suggest.js')) ?>" defer></script>
     <script src="<?= e($assetV('/assets/qty-fit.js')) ?>" defer></script>
+    <script src="<?= e($assetV('/assets/phone-format.js')) ?>" defer></script>
     <script>
     // 깨진/누락 이미지 → 브라우저 기본 깨진아이콘 대신 중립 플레이스홀더로 대체
     window.addEventListener('error', function (e) {
@@ -778,7 +779,7 @@ function render_quick_chat(): void
 <?php endif; ?>
                     <li><b>3</b><span>[견적 목록]에서 수량을 고치고 배송 지역을 고르면 운반비까지 계산돼요.</span></li>
                     <li><b>4</b><span>[견적 요청하기]를 누르면 사이트 견적 요청 화면으로 이어져요.</span></li>
-                    <li><b>5</b><span>상담 버튼과 창 윗부분을 끌어서 원하는 곳으로 옮길 수 있어요.</span></li>
+                    <li><b>5</b><span>상담 버튼과 창 윗부분을 끌어서 원하는 곳으로 옮길 수 있어요. 또한, 상담창의 가장자리나 모서리를 끌어서 원하는 크기로 조절할 수 있어요.</span></li>
                 </ol>
             </div>
 <?php if ($photo): ?>

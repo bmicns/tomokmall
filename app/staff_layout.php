@@ -25,6 +25,7 @@ function render_staff_header(string $title, string $activeMenu = ''): void
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title><?= htmlspecialchars($title, ENT_QUOTES) ?> — 직원</title>
     <link rel="stylesheet" href="/assets/fonts.css">
+    <script src="/assets/phone-format.js?v=20261216" defer></script>
     <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:'Paperlogy',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f6fa;color:#1a2035}

@@ -1270,10 +1270,61 @@
     const w = panel.offsetWidth, h = panel.offsetHeight;
     return { x: f.x + f.w / 2 < window.innerWidth / 2 ? f.x : f.x + f.w - w, y: f.y + f.h / 2 < window.innerHeight / 2 ? f.y : f.y + f.h - h };
   }
+  // 창 크기(12-15 마스터님): 가장자리·모서리 8곳을 끌어 너비·높이를 바꾸고 이 기기에 기억. 모바일(640px 이하)은 제공 안 함(전체 화면)
+  const SIZE_MIN_W = 360, SIZE_MIN_H = 480;   // 최소 크기. 최대 = 화면 크기(화면 밖으로는 못 늘림)
+  function sizeMax() { return { w: window.innerWidth, h: window.innerHeight }; }
+  function applySize() {
+    if (isMobile() || !pos.size) { panel.style.width = panel.style.height = ''; return; }
+    const m = sizeMax();
+    panel.style.width = Math.round(Math.max(Math.min(SIZE_MIN_W, m.w), Math.min(pos.size.w, m.w))) + 'px';
+    panel.style.height = Math.round(Math.max(Math.min(SIZE_MIN_H, m.h), Math.min(pos.size.h, m.h))) + 'px';
+  }
   function layout() {
     if (panel.hidden) { place(fab, pos.fab || null); return; }
+    applySize();
     place(panel, isMobile() ? null : (pos.panel || (pos.fab ? panelFromFab(pos.fab) : null)));
   }
+  ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw'].forEach(dir => {
+    const h = document.createElement('div');
+    h.className = 'qc-rs qc-rs-' + dir;
+    h.setAttribute('aria-hidden', 'true');
+    let st = null;
+    const move = e => {
+      if (!st || e.pointerId !== st.id) return;
+      e.preventDefault();
+      const dx = e.clientX - st.sx, dy = e.clientY - st.sy;
+      let { left, top, width, height } = st.r;
+      if (dir.includes('e')) width = Math.min(Math.max(SIZE_MIN_W, width + dx), window.innerWidth - left);
+      if (dir.includes('s')) height = Math.min(Math.max(SIZE_MIN_H, height + dy), window.innerHeight - top);
+      if (dir.includes('w')) { const w = Math.min(Math.max(SIZE_MIN_W, width - dx), left + width); left = left + width - w; width = w; }
+      if (dir.includes('n')) { const hh = Math.min(Math.max(SIZE_MIN_H, height - dy), top + height); top = top + height - hh; height = hh; }
+      panel.style.width = Math.round(width) + 'px'; panel.style.height = Math.round(height) + 'px';
+      panel.style.left = Math.round(left) + 'px'; panel.style.top = Math.round(top) + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+    };
+    const end = e => {
+      if (!st || e.pointerId !== st.id) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      panel.classList.remove('is-resize');
+      const r = panel.getBoundingClientRect();
+      pos.size = { w: Math.round(r.width), h: Math.round(r.height) };
+      pos.panel = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      savePos();
+      st = null;
+    };
+    h.addEventListener('pointerdown', e => {
+      if (st || e.button !== 0 || isMobile()) return;
+      e.preventDefault();
+      const r = panel.getBoundingClientRect();
+      st = { id: e.pointerId, sx: e.clientX, sy: e.clientY, r: { left: r.left, top: r.top, width: r.width, height: r.height } };
+      panel.classList.add('is-resize');
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+    });
+    panel.appendChild(h);
+  });
   function draggable(handle, el, key) {
     let st = null;
     const move = e => {
@@ -1315,7 +1366,7 @@
   draggable(fab, fab, 'fab');
   draggable(panel.querySelector('.qc-head'), panel, 'panel');
   window.addEventListener('resize', layout);
-  $('qc-home').addEventListener('click', () => { pos = {}; savePos(); layout(); toast('처음 위치로 옮겼어요'); });
+  $('qc-home').addEventListener('click', () => { pos = {}; savePos(); layout(); toast('처음 위치와 크기로 되돌렸어요'); });   // 창 크기도 처음대로(12-15)
 
   // ── 이벤트 연결 ────────────────────────────────────
   fab.addEventListener('click', () => { if (fabDragged) { fabDragged = false; return; } setOpen(true); });

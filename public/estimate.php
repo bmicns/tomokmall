@@ -444,7 +444,7 @@ render_header('견적 요청');
                     <input name="customer_name" required value="<?= e($user['name'] ?? '') ?>" placeholder="홍길동">
                 </label>
                 <label>연락처 *
-                    <input name="phone" required placeholder="010-0000-0000" value="<?= e($prefillPhone) ?>">
+                    <input name="phone" type="tel" autocomplete="tel" required placeholder="010-0000-0000" value="<?= e($prefillPhone) ?>">
                 </label>
             </div>
             <div class="form-2col">

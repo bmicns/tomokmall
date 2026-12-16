@@ -57,6 +57,17 @@
 .qc-head button { cursor: pointer; }
 .qc-fab { touch-action: none; }
 .qc-fab.is-drag, .qc-panel.is-drag .qc-head { cursor: grabbing; }
+/* 창 크기 바꾸기(12-15 마스터님): 가장자리·모서리 8곳(보이지 않는 손잡이, 마우스 모양만 바뀜). 모바일은 숨김 */
+.qc-rs { position: absolute; z-index: 20; touch-action: none; }
+.qc-rs-n, .qc-rs-s { left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.qc-rs-e, .qc-rs-w { top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.qc-rs-n { top: -3px; } .qc-rs-s { bottom: 0; }
+.qc-rs-e { right: 0; } .qc-rs-w { left: 0; }
+.qc-rs-ne, .qc-rs-nw, .qc-rs-se, .qc-rs-sw { width: 16px; height: 16px; }
+.qc-rs-ne { top: -3px; right: 0; cursor: nesw-resize; } .qc-rs-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.qc-rs-nw { top: -3px; left: 0; cursor: nwse-resize; } .qc-rs-se { bottom: 0; right: 0; cursor: nwse-resize; }
+.qc-panel.is-resize { user-select: none; }
+.qc-panel.is-resize iframe { pointer-events: none; }
 .qc-hb span { font-size: 11px; line-height: 1.2; letter-spacing: -0.2px; white-space: nowrap; }
 
 /* 탭 */
@@ -392,6 +403,7 @@
 @media (max-width: 640px) {
   .qc-fab { right: 16px; bottom: 16px; }
   .qc-head { cursor: default; touch-action: auto; }
+  .qc-rs { display: none; }
   .qc-panel { right: 0; bottom: 0; width: 100%; height: 100%; height: 100dvh; border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0; }
   .qc-panel .qc-input-box textarea { font-size: 16px; } /* iOS 확대 방지 */
 }
