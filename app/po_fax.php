@@ -28,7 +28,7 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
     $no    = (string) ($type === 'PO' ? $doc['po_no'] : $doc['ship_no']);
     $title = ($type === 'PO' ? '발주서 ' : '배송의뢰서 ') . $no;
     try {
-        $pdf = pdf_render(pos_doc_html($type, $doc, pdf_head()));
+        $pdf = pdf_render(pos_doc_html($type, $doc, pdf_head() . pos_doc_fax_css()));
     } catch (\Throwable $e) {
         error_log('[po-fax] pdf: ' . $e->getMessage());
         return ['ok' => false, 'error' => '팩스로 보낼 PDF 를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'];
