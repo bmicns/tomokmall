@@ -152,8 +152,8 @@ render_header($p['name']);
 .pd-img-empty-msg{color:var(--color-text-secondary);font-size:14px}
 /* 정보 영역 */
 .pd-info-area{border-left:1px solid var(--color-border);padding:32px 28px;display:flex;flex-direction:column;gap:0}
-/* 데스크톱: 오른쪽 정보는 스크롤해도 화면 위에 고정, 왼쪽 사진 칸과 밑단이 맞으면 함께 올라감(마스터님 12-15). top 은 스크립트가 헤더 높이에 맞춤 */
-@media(min-width:801px){.pd-info-area{position:sticky;top:0;align-self:start;background:#fff}}
+/* 데스크톱: 왼쪽 사진 칸은 스크롤해도 헤더 아래에 고정, 오른쪽 정보 밑단에 닿으면 함께 올라감(마스터님 12-16 — 12-15 오른쪽 정보 고정을 바꿈). top 은 스크립트가 헤더 높이에 맞춤 */
+@media(min-width:801px){.pd-img-area{position:sticky;top:0}}
 .pd-product-name{font-size:24px;font-weight:400;color:var(--color-text-primary);line-height:1.3;margin-bottom:6px;letter-spacing:-0.5px}
 /* 상품명: 우측 정보 영역 전체 너비 사용(긴 이름만 줄바꿈) */
 .pd-info-area > .pd-product-name{overflow-wrap:anywhere}
@@ -719,36 +719,26 @@ render_header($p['name']);
 </div>
 
 <script>
-// 오른쪽 상품 정보 고정(데스크톱, 12-15): 헤더 바로 아래에 붙음. 화면보다 길면 내릴 땐 아래(견적 버튼)까지, 올릴 땐 위까지 보이게 top 을 조절
-// 왼쪽 사진 높이 한도 = 오른쪽 정보 높이 − 위아래 여백(사진 칸이 항상 오른쪽보다 짧게, 원본 비율 유지)
+// 왼쪽 사진 칸 고정(데스크톱, 마스터님 12-16): 헤더 바로 아래에 붙고, 오른쪽 정보 밑단에 닿으면 함께 올라감
+// 사진 높이 한도 = 840px, 오른쪽 정보 높이 − 위아래 여백(사진 칸이 오른쪽보다 짧아야 고정 구간이 생김), 화면 높이 − 헤더 − 여백(고정된 사진이 화면 밖으로 잘리지 않게)
 (function () {
     var box = document.querySelector('.pd-info-area');
-    if (!box) { return; }
+    var area = document.querySelector('.pd-img-area');
+    if (!box || !area) { return; }
     var img = document.getElementById('main-prod-img');
     var mq = window.matchMedia('(min-width: 801px)');
-    var gap = 12, top = null, lastY = window.scrollY;
     function headerH() {
         var h = document.querySelector('.site-header');
         return h ? h.getBoundingClientRect().height : 0;
     }
-    function fitImg() {
-        if (!img) { return; }
-        img.style.maxHeight = mq.matches ? Math.max(200, Math.min(840, box.offsetHeight - 65)) + 'px' : '';
-    }
     function update() {
-        var y = window.scrollY;
-        if (!mq.matches) { box.style.top = ''; top = null; lastY = y; return; }
-        var maxTop = headerH() + gap;
-        var minTop = Math.min(maxTop, window.innerHeight - box.offsetHeight - gap);
-        top = top === null ? maxTop : top - (y - lastY);
-        top = Math.max(minTop, Math.min(maxTop, top));
-        box.style.top = top + 'px';
-        lastY = y;
+        if (!mq.matches) { area.style.top = ''; if (img) { img.style.maxHeight = ''; } return; }
+        var hh = headerH();
+        area.style.top = hh + 'px';
+        if (img) { img.style.maxHeight = Math.max(200, Math.min(840, box.offsetHeight - 65, window.innerHeight - hh - 64)) + 'px'; }
     }
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', function () { fitImg(); update(); });
-    if (window.ResizeObserver) { new ResizeObserver(function () { fitImg(); update(); }).observe(box); }
-    fitImg();
+    window.addEventListener('resize', update);
+    if (window.ResizeObserver) { new ResizeObserver(update).observe(box); }
     update();
 })();
 function showTab(name) {
