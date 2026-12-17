@@ -157,7 +157,7 @@ ok('보행자 전용: 모두 폭 W 500mm(이름표로 확인) 보행자용 그�
 $costs = array_column($r['products'] ?? [], 'est_cost');
 ok('표는 예상 자재비 낮은 순(첫 줄이 최저)', $costs && !in_array(null, $costs, true) && $costs === array_values(call_user_func(static function ($c) { sort($c); return $c; }, $costs)));
 ok('최저 예상 자재비가 수정 전(안전중하중 1,367,000원)보다 낮음 — 500×500 은 길이 L 500 으로 20개 계산(738,000원)', $costs && min($costs) === 738000);
-ok('안내: 같은 폭 보행자용으로 바꾼 사실·뺀 대형차용', str_contains((string) ($r['note'] ?? ''), "같은 폭의 보행자용 '그레이팅' 제품") && in_array('안전중하중그레이팅수로용', $r['over_spec_excluded'] ?? [], true) && ($r['traffic'] ?? '') === 'pedestrian');
+ok('안내: 같은 폭 보행자용으로 바꾼 사실·뺀 대형차용', str_contains((string) ($r['note'] ?? ''), '같은 폭의 보행자용으로 분류된 다른 그레이팅') && in_array('안전중하중그레이팅수로용', $r['over_spec_excluded'] ?? [], true) && ($r['traffic'] ?? '') === 'pedestrian');
 $shown = array_column($r['products'] ?? [], 'id');
 $r2 = search($base + ['traffic' => 'pedestrian', 'exclude_ids' => $shown]);
 ok("'다른 거' (직전 표 제외): 같은 표를 다시 보여 주지 않음(표 없음)", empty($r2['products']) && empty($r2['_sse']));
@@ -166,7 +166,7 @@ ok("'다른 거': 다른 제품 없음 + 대형차용만 있음 + 등록된 보�
 ok("'다른 거': 고객이 원할 때만 대형차용으로 다시 찾도록 next 안내", str_contains((string) ($r2['next'] ?? ''), "traffic 'truck'"));
 $r3 = search(['query' => '그레이팅 수로용 날개형', 'width_mm' => 500, 'length_m' => 10, 'traffic' => 'pedestrian']);
 ok("'날개형은 안돼?': 표에 날개형 없음 → 표 없음 또는 missing_terms·등록 폭 안내(플륨관용 날개형 185~385mm)", !in_array('플륨관용(날개형U-TYPE)', $names($r3), true)
-    && (str_contains((string) ($r3['note'] ?? ''), '플륨관용(날개형U-TYPE)') || str_contains((string) ($r3['note'] ?? ''), "폭 500mm로 확인된")));
+    && (str_contains((string) ($r3['note'] ?? ''), '플륨관용(날개형U-TYPE)') || str_contains((string) ($r3['note'] ?? ''), '폭 500mm인 ')));
 $r3b = search(['query' => '그레이팅 수로용 날개형', 'spec_mm' => 500, 'length_m' => 10, 'traffic' => 'pedestrian']);
 ok("(spec_mm 로 찾아도) 표에 날개형이 없으면 missing_terms·등록 규격 안내", ($r3b['missing_terms'] ?? []) === ['날개형'] && str_contains((string) ($r3b['note'] ?? ''), '플륨관용(날개형U-TYPE) 185·285·295·385mm'));
 $r4 = search(['query' => '플륨관용 날개형', 'width_mm' => 285, 'length_m' => 10, 'traffic' => 'pedestrian']);
@@ -218,7 +218,7 @@ ok("미터 규격(개거 '2.0*…' → 폭 2000mm)·mm 규격(개거수로관 20
 ai_similar_products_enabled(false);
 $r = search(['query' => '그레이팅 수로용', 'width_mm' => 700, 'length_m' => 10, 'traffic' => 'pedestrian']);
 ok('조건과 맞는 제품 없음(보행자 폭 700): 표 없음·싼 다른 폭 대신 안내 + 등록 폭 — 유사 제품 끔', empty($r['products']) && empty($r['_sse'])
-    && str_contains((string) ($r['note'] ?? ''), "폭 700mm로 확인된 '그레이팅 수로용' 제품이 없습니다") && str_contains((string) ($r['note'] ?? ''), '그레이팅수로용 150·200·250mm') && !str_contains((string) ($r['note'] ?? ''), '맨홀'));
+    && str_contains((string) ($r['note'] ?? ''), '폭 700mm인 수로용 그레이팅과 일치하는 상품이 없습니다') && str_contains((string) ($r['note'] ?? ''), '그레이팅수로용 150·200·250mm') && !str_contains((string) ($r['note'] ?? ''), '맨홀'));
 ai_similar_products_enabled(true);
 $r = search(['query' => '그레이팅 수로용', 'width_mm' => 700, 'length_m' => 10, 'traffic' => 'pedestrian']);
 $simW = array_unique(array_map(static fn($c) => ai_row_dim_mm($c, 'w'), $r['products'] ?? []));

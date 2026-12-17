@@ -93,7 +93,7 @@ try {
     ok('GPT 에 대체품 표시: substitute.searched = 그레이팅 수로용 · 카드마다 substitute_for', ($t2['substitute']['searched'] ?? '') === '그레이팅 수로용' && !array_filter($t2['products'] ?? [], static fn($p) => ($p['substitute_for'] ?? '') !== '그레이팅 수로용'));
     ok('화면 카드에는 대체품 표시 없음(사용자 결정)', !array_filter($c2, static fn($c) => isset($c['substitute_for'])));
     $txt2 = (string) ($r2['text'] ?? '');
-    ok('답에 대체품 안내가 빠져 서버가 둘째 문단에 넣음(이유 → 대안, 제품 이름 작은따옴표)', str_contains($txt2, "보행자용 '그레이팅 수로용' 제품은 폭 500mm가 없습니다.") && str_contains($txt2, "대안으로 같은 폭의 보행자용 '그레이팅' 제품을 보여 드립니다.") && !str_contains($txt2, '더 비쌈') && strpos($txt2, '설치 구간') === 0);
+    ok('답에 대체품 안내가 빠져 서버가 둘째 문단에 넣음(이유 → 대안, 제품 이름 작은따옴표)', str_contains($txt2, '폭 500mm인 보행자용으로 분류된 수로용 그레이팅과 일치하는 상품이 없습니다.') && str_contains($txt2, '대안으로 같은 폭의 보행자용으로 분류된 다른 그레이팅을 안내해 드립니다.') && !str_contains($txt2, '더 비쌈') && strpos($txt2, '설치 구간') === 0);
     [$r2b] = (function () use ($turn, $call, $say, $s193, &$messages) {   // GPT 가 스스로 말하면 다시 넣지 않음(같은 대화 기록은 남기지 않게 되돌림)
         $keep = $messages;
         $out = $turn('10미터길이에 50센치 폭이야', [$call($s193, 2), $say("보행자용 수로용 그레이팅은 폭 500mm가 없어, 같은 폭의 다른 보행자용 그레이팅을 보여 드립니다.\n\n원하시는 제품을 선택해 주세요.")]);
