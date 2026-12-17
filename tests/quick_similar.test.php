@@ -104,6 +104,19 @@ ok("경계석 상담: '두께 120mm … 권장 기준을 충족합니다'(포장
 ok('경계석 상담: 80T 이상 기준 문장도 뺌, 규격 사실 문장은 그대로', !str_contains(rag_strip_unsupported_claims('경계석은 80T 이상 기준을 만족합니다. 규격은 120×120×1000입니다.', false, true), '80T')
     && str_contains(rag_strip_unsupported_claims('경계석은 80T 이상 기준을 만족합니다. 규격은 120×120×1000입니다.', false, true), '120×120×1000'));
 ok('경계석이 아닌 상담(보도블록)은 두께 기준 문장 그대로', str_contains(rag_strip_unsupported_claims('차량이 올라가면 두께 80mm 이상(80T) 제품이 권장 기준입니다.', false, false), '80T'));
+echo "[성능 문장 근거 대조 rag_claim_supported (마스터님 12-17)]\n";
+$ev1 = [['product' => '안전 중하중 그레이팅', 'maker' => 'A', 'statements' => ['[특징] 용융아연도금으로 내구성이 우수합니다.', '[특징] 표면 균열을 줄이는 구조입니다.']]];
+ok('근거 원문에 같은 뜻(내구성 우수)이 있으면 성능 문장을 남김', str_contains(rag_strip_unsupported_claims('이 제품은 내구성이 뛰어납니다. 표에서 골라 주세요.', false, false, $ev1), '내구성이 뛰어납니다'));
+ok('근거 원문에 균열 방지 뜻이 있으면 남김', str_contains(rag_strip_unsupported_claims('균열을 방지하는 구조입니다.', false, false, $ev1), '균열'));
+ok('근거에 없는 주장(품질 우수)은 다른 근거가 있어도 뺌', !str_contains(rag_strip_unsupported_claims('품질이 우수합니다. 표에서 골라 주세요.', false, false, $ev1), '품질'));
+ok("'신뢰성이 높습니다'·'안심하고'는 근거가 있어도 항상 뺌", !str_contains(rag_strip_unsupported_claims('내구성이 뛰어나 신뢰성이 높습니다.', false, false, $ev1), '신뢰성')
+    && !str_contains(rag_strip_unsupported_claims('내구성이 뛰어나 안심하고 쓰실 수 있습니다.', false, false, $ev1), '안심'));
+ok('근거가 없으면(빈 목록) 기존처럼 뺌', !str_contains(rag_strip_unsupported_claims('이 제품은 내구성이 뛰어납니다.', false, false, []), '내구성'));
+$ev2 = array_merge($ev1, [['product' => '경량 그레이팅', 'maker' => 'B', 'statements' => ['[특징] 가볍습니다.']]]);
+ok('근거 제품이 여럿이면 답 문장에 그 제품 이름이 있어야 남김', str_contains(rag_strip_unsupported_claims('안전 중하중 그레이팅은 내구성이 뛰어납니다.', false, false, $ev2), '내구성')
+    && !str_contains(rag_strip_unsupported_claims('경량 그레이팅은 내구성이 뛰어납니다.', false, false, $ev2), '내구성')
+    && !str_contains(rag_strip_unsupported_claims('이 제품은 내구성이 뛰어납니다.', false, false, $ev2), '내구성'));
+ok('하중 문장은 성능 근거가 있어도 기존 하중 규칙(load_check) 그대로 — 확인 안 되면 뺌', !str_contains(rag_strip_unsupported_claims('차량 통행에 문제 없습니다.', false, false, $ev1), '문제 없'));
 ok('경계석만 이야기한 대화 판단: 경계석+차도 = 경계석만, 보도블록 함께 = 아님', rag_is_curb_only($u('경계석 15m', '차도')) && !rag_is_curb_only($u('경계석이랑 보도블록')));
 ok('덮개 미등록 안내: 걸린 수로관 본체·집수정·검색어 이름 없이 일치 없음 고정 문장(톤 가이드 5-2, 12-17 — 로그인·비회원 같음)',
     ($n = ai_cover_missing_note('그레이팅 수로용', [['name' => '원형사각수로관(RDG형)'], ['name' => 'NS용집수정(사각수로관용)', 'spec_detail' => '그레이팅']], true)) === AI_NO_MATCH_TEXT

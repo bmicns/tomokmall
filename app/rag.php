@@ -1344,7 +1344,7 @@ const RAG_TONE_COMMON_PROMPT = "\n\n=== 말투 기준 (톤앤매너 — 이 구�
     . "- 일치하는 상품이 없으면 이 문장을 글자 그대로 쓴다: '요청하신 조건과 일치하는 상품이 없습니다. 다른 규격이나 조건으로 다시 찾아 드릴까요?' '찾지 못했습니다'·'등록되어 있지 않습니다'·'확인되는 상품이 없습니다'는 쓰지 않는다.\n"
     . "- 대안 상품 표(similar·substitute)는 '요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.'로 시작하고 다음 줄에 다른 점 한 줄.\n"
     . "- 하중·차량 통행 표현은 도구 결과 근거대로만 쓴다: load_basis 가 '상품명 등급'이면 '○○용으로 분류된 상품입니다.', '규격 표기(…)'면 '○○ 통행 용도로 명시된 상품입니다.', load_check 가 unverified 면 '차량 통행 가능 여부는 추가 확인이 필요합니다.' 상품명만으로 허용 하중이나 현장 적용 가능 여부를 단정하지 않는다. '적합한'·'적용 가능한 것으로 확인된'은 제조사가 확인한 상품에만 쓰는데, 지금은 그런 확인 정보가 없으므로 쓰지 않는다.\n"
-    . "- 효과·성능 표현('튼튼'·'견고'·'내구성' 등)은 근거 없이 쓰지 않는다.\n"
+    . "- 효과·성능 표현('튼튼'·'견고'·'내구성'·'균열 방지' 등)은 이번 대화의 material_info 제조사 원문(facts)에 같은 뜻의 문장이 있을 때만, 그 제품 이름을 밝혀 쓴다. 원문이 없으면 쓰지 않는다. '신뢰성이 높다'·'안심하고'는 쓰지 않는다. 하중·차량 통행은 위 하중 표현 규칙 그대로.\n"
     . "- 없는 창구를 약속하지 않는다('연락드리겠습니다'·'문의 주시면 찾아 드리겠습니다' 금지). 연결은 견적 요청하기와 카카오톡 채널 1:1 상담(화면이 답 아래에 붙임)뿐이다.\n";
 
 /** 일반 상담(/chat.php) 말투 — 친절·전문·대화형 */
@@ -2543,17 +2543,56 @@ const RAG_CLAIM_RE = '/신뢰성이\s*(?:높|좋|뛰어|우수)|신뢰할\s*수\
 /** 하중·차량 통행 적합 주장 — 상품 자료(load_check)로 확인되지 않았을 때만 뺀다. 두께·규격 숫자(80T 등 사내 기준)를 말하는 문장은 그대로 */
 const RAG_LOAD_CLAIM_RE = '/견딜\s*수|견딥니다|견디는|하중에\s*(?:강|적합)|차량(?:이|의)?\s*(?:진입|통행|지나가는|다니는)?[^.!?\n]{0,20}(?:적합|문제\s*없)|(?:차도|도로|차량용)에?\s*(?:적합|알맞)/u';
 
+/**
+ * 성능 주장 → 같은 뜻의 근거 문장 모양(마스터님 12-17 '근거 문장 대조'). 이번 턴 material_info 의 제조사 원문(by_product)에
+ * 같은 뜻의 문장이 있고 답 문장이 그 제품을 가리킬 때만 성능 문장을 남긴다. 여기 없는 주장(신뢰성·신뢰할 수 있·안심하고 등)은 근거가 있어도 항상 뺀다.
+ * 하중·차량 통행(RAG_LOAD_CLAIM_RE)은 이 표를 쓰지 않고 기존 load_check 규칙 그대로. 토목몰이 쓴 category_desc 는 근거로 보지 않는다.
+ */
+const RAG_CLAIM_EVIDENCE = [
+    // [답 문장의 주장 모양, 근거 원문에 있어야 할 모양]
+    ['/내구성이\s*(?:높|좋|뛰어|우수|강)|내구성(?:이|도)?\s*뛰어|오래\s*(?:사용|쓰실|쓸)\s*수/u', '/내구(?:성|력)?[^.!?\n]{0,12}(?:높|좋|뛰어|우수|강)|수명[^.!?\n]{0,8}(?:길|깁)|오래\s*(?:사용|쓸)/u'],
+    ['/튼튼(?:합니다|하여|해서|한\s*제품|하고)/u', '/튼튼|견고/u'],
+    ['/균열을?\s*(?:방지|막)/u', '/균열[^.!?\n]{0,15}(?:방지|막|억제|줄|적)/u'],
+    ['/품질이\s*(?:우수|뛰어|좋)/u', '/품질[^.!?\n]{0,10}(?:우수|뛰어|좋|높)/u'],
+];
+
+/**
+ * 성능 주장 문장에 이번 턴 제조사 원문 근거가 있는지 (순수 함수). $evidence = material_info by_product 목록([product, statements]).
+ * 근거 제품이 하나뿐이면 그 제품, 여럿이면 답 문장에 제품 이름이 있어야 함(다른 제품 문장을 옮겨 말하지 않게). 모든 주장이 근거와 맞아야 true.
+ */
+function rag_claim_supported(string $sen, array $evidence): bool
+{
+    if (!$evidence) { return false; }
+    $need = [];
+    $rest = $sen;
+    foreach (RAG_CLAIM_EVIDENCE as [$claim, $proof]) {
+        if (preg_match($claim, $sen) === 1) { $need[] = $proof; $rest = (string) preg_replace($claim, '', $rest); }
+    }
+    if (!$need || preg_match(RAG_CLAIM_RE, $rest) === 1) { return false; }   // 표에 없는 주장(신뢰성·안심하고 등)이 남으면 뺌
+    $flat = static fn(string $x): string => (string) preg_replace('/\s+/u', '', $x);
+    $senFlat = $flat($sen);
+    $prods = array_values(array_filter($evidence, static fn($e) => is_array($e) && !empty($e['statements'])));
+    foreach ($prods as $e) {
+        $name = trim((string) ($e['product'] ?? ''));
+        if (count($prods) > 1 && ($name === '' || !str_contains($senFlat, $flat($name)))) { continue; }
+        $text = implode(' ', array_map('strval', (array) $e['statements']));
+        if (!array_filter($need, static fn($re) => preg_match($re, $text) !== 1)) { return true; }
+    }
+    return false;
+}
+
 /** 경계석 답에 붙는 포장 블록 두께 기준 문장(권장 기준 충족·80T·두께 기준) — rag_strip_unsupported_claims(curb) */
 const RAG_CURB_THICK_CLAIM_RE = '/권장\s*기준|\d+\s*T\s*(?:이상|기준)|두께[^.!?\n]{0,30}(?:기준|충족)/u';
 
 /**
  * 근거 없는 효과·성능 문장 빼기 (순수 함수, 사용자 요청 2026-11-27 — 운영 시험 '하중을 견딜 수 있는 제품들입니다'·'신뢰성이 높습니다').
  * 'KS … 대상 종류이므로 신뢰성이 높습니다'처럼 앞부분이 사실이면 '…종류입니다'로 앞만 남긴다. $loadVerified = 이번 표에 하중이 상품 자료로 확인된 제품이 있음.
+ * $evidence = 이번 턴 material_info 제조사 원문(by_product) — 성능 문장은 같은 뜻의 원문이 있을 때만 남김(12-17, rag_claim_supported). 비면 기존처럼 모두 뺌.
  */
-function rag_strip_unsupported_claims(string $text, bool $loadVerified, bool $curb = false): string
+function rag_strip_unsupported_claims(string $text, bool $loadVerified, bool $curb = false, array $evidence = []): string
 {
     // 경계석만 이야기하는 상담: 포장 블록 두께 기준(80T·권장 기준)을 경계석에 대지 않는다 — 숫자가 있어도 뺌(운영 시험 11-27 '두께가 120mm로 … 권장 기준을 충족합니다')
-    $hit = static fn(string $sen): bool => preg_match(RAG_CLAIM_RE, $sen) === 1
+    $hit = static fn(string $sen): bool => (preg_match(RAG_CLAIM_RE, $sen) === 1 && !rag_claim_supported($sen, $evidence))
         || ($curb && preg_match(RAG_CURB_THICK_CLAIM_RE, $sen) === 1)
         || (!$loadVerified && preg_match(RAG_LOAD_CLAIM_RE, $sen) === 1 && preg_match('/\d+\s*(?:T\b|mm|㎜)/u', $sen) !== 1);
     $out = [];
@@ -3280,6 +3319,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $noMatch      = false;   // 이번 턴 검색이 '일치하는 상품 없음' 고정 문장을 돌려줌(톤 가이드 5-2)
     $substitutes  = [];      // 이번 턴 대체품 표(찾은 품목이 없어 넓힌 검색) — 답에 그 사실이 없으면 안내 문장을 넣음
     $preToolText  = '';      // 도구 호출과 함께 온 중간 글(최종 답이 없을 때만 사용)
+    $claimEvidence = [];     // 이번 턴 material_info 제조사 원문(by_product) — 성능 문장 근거 대조(rag_claim_supported, 12-17)
     $basicsSeen   = [];      // material_info·search_products 가 준 확인된 기본 정보(국가표준·등록 상품) — 답에 실제로 쓴 것만 출처 카드로
     $known        = $system . ' ' . implode(' ', array_map(static fn($m) => (string) ($m['content'] ?? ''), $messages));   // 답에 나올 수 있는 확인된 글(KS 번호 대조용)
     // 검색 입력 보완(GPT 가 빠뜨려도 서버가 지킴): 고객이 말한 통행 조건(하중 등급), '다른 제품' 요청이면 직전 추천표 상품 제외
@@ -3490,6 +3530,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
                           'result_ids' => array_values(array_map(static fn($p) => (int) ($p['id'] ?? 0), (array) ($toolData['products'] ?? []))),
                           'summary' => rag_tool_summary((string) ($tc['function']['name'] ?? ''), $toolData)];
             $known   .= ' ' . $output;
+            if (($tc['function']['name'] ?? '') === 'material_info') { $claimEvidence = array_merge($claimEvidence, (array) ($toolData['by_product'] ?? [])); }   // 성능 문장 근거 = 제조사 원문(12-17)
             if (in_array($tc['function']['name'] ?? '', ['material_info', 'search_products'], true) && !empty($toolData['basics'])) { $basicsSeen[] = $toolData['basics']; }   // 검색 결과의 국가표준도 답에 쓰면 출처 카드
             if (($tc['function']['name'] ?? '') === 'search_products') { $turnCards = array_merge($turnCards, (array) ($toolData['products'] ?? [])); }
 
@@ -3566,7 +3607,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $responseText = rag_length_m_text($responseText);   // 제품 길이(L)는 항상 m(사용자 요청 11-26, A14) — '길이 1000mm' → '길이 1m'
     if (ai_install_runs_enabled()) {
         // 근거 없는 효과·성능 문장('하중을 견딜 수 있는'·'신뢰성이 높습니다') 빼기, 여러 줄 설치면 줄별 수량 기준 한 줄(사용자 요청 11-27)
-        $responseText = rag_strip_unsupported_claims($responseText, (bool) array_filter($turnCards, static fn($c) => ($c['load_check'] ?? '') === 'verified' || isset($c['load_grade'])), rag_is_curb_only($messages));
+        $responseText = rag_strip_unsupported_claims($responseText, (bool) array_filter($turnCards, static fn($c) => ($c['load_check'] ?? '') === 'verified' || isset($c['load_grade'])), rag_is_curb_only($messages), $claimEvidence);
         // 줄별 수량 기준 문단(rag_runs_basis_line)은 답변 글에 넣지 않는다 — 두 상담 모두 '권장 N개' 수량 안내 레이어로(기존 상담 표 11-30, 빠른 상담 견적 목록 12-01)
         $responseText = rag_strip_unlisted_dims($responseText, $turnCards, $messages);   // 표에 없는 치수('길이 1m')를 덧붙이지 않음(사용자 요청 11-27)
     }
