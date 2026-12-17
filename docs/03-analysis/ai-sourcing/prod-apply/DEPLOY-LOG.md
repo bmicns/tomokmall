@@ -184,3 +184,4 @@ SELECT reviewer, reviewed_at, COUNT(*) AS n FROM rag_documents WHERE author = '�
 - 2026-12-16 16:5x | main 82bb81f | 상품 상세 데스크톱: 고정을 오른쪽 상세정보에서 왼쪽 사진 칸으로(사진 윗정렬, 화면 높이에 맞춘 사진 한도) — public/product.php | 원격 관리 G261216-T6WU6 작업 #4069, files diff all_same | 마스터님 승인
 - 2026-12-17 14:5x | main 2f02996 | AI 상담 톤앤매너 가이드 반영(일치 없음·대안·비교견적·사진 오류·첫 인사 고정 문장, 프롬프트 말투 구역 FEATURE_AI_TONE_GUIDE) — app 6개·화면/API 5개 | 원격 관리 G261217-PAVHE·G261217-TA73T(작업 #4108 외), files diff 11개 same | 마스터님 12-17 승인
 - 2026-12-17 15:2x | main b20e1e5 | AI 상담 화면 라벨 표준 용어·표가 나오는 턴 안내문 3종·JS 고정 문구(견적 접수 카드·두께 미등록 상자) — app/ai_tools.php·api/chat/quick.php·assets 3개 | 원격 관리 G261217-6KHWN, files diff 5개 same | 마스터님 12-17 승인
+- 2026-12-17 15:3x | main 8243904 | AI 상담 성능 표현 근거 문장 대조(이번 턴 제조사 원문에 같은 뜻 문장이 있을 때만 성능 문장 유지) — app/rag.php | 원격 관리 G261217-AT7M4, files diff same | 마스터님 12-17 승인
