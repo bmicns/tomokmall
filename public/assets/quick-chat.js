@@ -233,7 +233,7 @@
     body.scrollTop = 0;
   }
 
-  // ── 추천 제품 표(12-09) ── 줄마다 사진·제품명·규격·가격·권장 수량 + [담기](글자는 바뀌지 않음, 담았다는 알림 없음 — 11-30 결정)
+  // ── 추천 제품 표(12-09) ── 줄마다 사진·제품명·규격 | 가격 | 권장 수량 | [담기] (가격·권장 수량 열 분리 — 마스터님 12-17)(글자는 바뀌지 않음, 담았다는 알림 없음 — 11-30 결정)
   const PRICE_STATE = { inquiry: '가격 문의', stopped: '판매 중지', changed: '판매 상품 변경', unknown: '가격 확인 불가' };
   function pickTable(products) {
     const box = document.createElement('div');
@@ -255,13 +255,13 @@
           <div class="qc-pick-info">
             <a class="qc-pick-name" href="/product.php?id=${pid}" target="_blank" rel="noopener" title="${esc(p.name)}">${esc(p.name)}</a>
             ${spec ? `<div class="qc-pick-spec">${esc(spec)}</div>` : ''}
-            <div class="qc-pick-price">${state === 'ok' ? won(price) + '<span>/' + esc(unit) + '</span>' : esc(PRICE_STATE[state] || PRICE_STATE.unknown)}</div>
-            ${rec && !blocked ? `<div class="qc-rec">권장 ${esc(rec)}${tip ? `<button type="button" class="qc-rec-info" data-act="tip" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button>` : ''}</div>` : ''}
           </div>
+          <div class="qc-pick-price">${state === 'ok' ? won(price) + '<span>/' + esc(unit) + '</span>' : esc(PRICE_STATE[state] || PRICE_STATE.unknown)}</div>
+          <div class="qc-pick-rec">${rec && !blocked ? `<div class="qc-rec">${esc(rec)}${tip ? `<button type="button" class="qc-rec-info" data-act="tip" aria-label="수량 안내 보기" aria-expanded="false">${QTY_TIP_ICON}</button>` : ''}</div>` : '-'}</div>
           <button type="button" class="qc-pick-add" data-act="add"${blocked ? ' disabled' : ''} aria-label="${esc(p.name)} 담기">담기</button>
         </li>`;
     }).join('');
-    box.innerHTML = `<div class="qc-picks-title">추천 제품</div><ul class="qc-picks-list">${rows}</ul>`;
+    box.innerHTML = `<div class="qc-picks-title">추천 제품</div><div class="qc-picks-head" aria-hidden="true"><span class="qc-ph-name">제품명</span><span class="qc-ph-price">가격</span><span class="qc-ph-rec">권장 수량</span><span class="qc-ph-add"></span></div><ul class="qc-picks-list">${rows}</ul>`;
     box.addEventListener('click', e => {
       const b = e.target.closest('button[data-act]');
       if (!b) return;

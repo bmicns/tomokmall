@@ -110,11 +110,18 @@
 .qc-pick-name { display: block; font-size: 13px; font-weight: 600; color: var(--color-text-primary); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qc-pick-name:hover { color: var(--color-primary); text-decoration: underline; }
 .qc-pick-spec { font-size: 12px; color: #777; overflow-wrap: anywhere; }
-.qc-pick-price { margin-top: 4px; font-size: 13px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; }
-.qc-pick-price span { font-size: 11.5px; font-weight: 400; color: #777; }
-.qc-pick .qc-rec { margin-top: 4px; }
+/* 가격·권장 수량은 각자 열(마스터님 12-17) — 머리 줄과 같은 폭 */
+.qc-picks-head { display: flex; gap: 8px; align-items: center; height: 32px; padding: 0 12px; font-size: 12px; color: #777; border-bottom: 1px solid #EEE; }
+.qc-ph-name { flex: 1; min-width: 0; }
+.qc-ph-price, .qc-pick-price { flex: 0 0 104px; text-align: right; }
+.qc-ph-rec, .qc-pick-rec { flex: 0 0 72px; text-align: right; }
+.qc-ph-add { flex: 0 0 52px; }
+.qc-pick-price { align-self: center; font-size: 13px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; }
+.qc-pick-price span { font-size: 12px; font-weight: 400; color: #777; }
+.qc-pick-rec { align-self: center; font-size: 12px; color: #777; }
+.qc-pick-rec .qc-rec { margin-top: 0; justify-content: flex-end; font-size: 12px; }
 .qc-panel .qc-pick-add {
-  flex-shrink: 0; align-self: center; height: 32px; padding: 0 12px; border: 1px solid var(--color-primary); border-radius: 4px;
+  flex: 0 0 52px; align-self: center; height: 32px; padding: 0; border: 1px solid var(--color-primary); border-radius: 4px;
   background: #fff; color: var(--color-primary); font-size: 12.5px; font-weight: 600; white-space: nowrap;
 }
 .qc-panel .qc-pick-add:hover { background: #EEF4FB; color: var(--color-primary); }
@@ -305,7 +312,7 @@
 .cq-tb td { padding: 8px; border-bottom: 1px solid #E5E5E5; vertical-align: middle; }
 .cq-tb th.cq-qt, .cq-tb td.cq-qt { width: 44px; text-align: right; font-size: 12.5px; white-space: nowrap; }
 .cq-tb th.cq-pc, .cq-tb td.cq-pc { width: 80px; text-align: right; font-size: 12.5px; white-space: nowrap; }
-.cq-tb th.cq-ac, .cq-tb td.cq-ac { width: 34px; text-align: right; padding-right: 0; }
+.cq-tb th.cq-ac, .cq-tb td.cq-ac { width: 42px; text-align: right; }   /* 오른쪽 여백 = 왼쪽과 같은 8px(마스터님 12-17) */
 .cq-tb tr.is-miss td.cq-qt, .cq-tb tr.is-miss td.cq-pc { color: #777; }
 .cq-tb td.cq-none { color: #999; font-size: 12px; }
 .cq-nm { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
