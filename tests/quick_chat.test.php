@@ -207,6 +207,7 @@ ai_quick_chat_visible(null, FEATURE_AI_QUICK_CHAT);
 ok('운영 기본값 = 모든 방문자(11-26 사용자 결정)', FEATURE_AI_QUICK_CHAT === 'all');
 
 echo "[프롬프트 — 기본 상담 그대로, 빠른 창은 구역만 덧붙음]\n";
+ai_tone_guide_enabled(false);   // 아래 구조 시험은 톤 가이드 구역(12-17) 없이 — 톤 가이드는 맨 아래 따로 시험
 $msgs = [['role' => 'user', 'content' => '마당 경계석 30m 차는 안 다녀요']];
 $pc = rag_build_prompt($msgs, [], 'consult')['system'];
 $pq = rag_build_prompt($msgs, [], 'quick')['system'];
@@ -224,6 +225,30 @@ ai_quick_pick_table_enabled(true);
 $pcOn = rag_build_prompt($msgs, [], 'consult')['system'];
 ok('켜면 기본 상담도 배송 지역 묻는 문장 없음, 끄면 반영 전 문장', !str_contains($pcOn, '배송 지역(시·도)을 알려 주시면 예상 운임까지') && str_contains($pcOff, '배송 지역(시·도)을 알려 주시면 예상 운임까지'));
 ai_quick_pick_table_enabled(FEATURE_AI_QUICK_PICK_TABLE);
+echo "[톤앤매너 가이드(마스터님 12-17) — 말투 기준 구역·옛 문장 바꾸기·되돌리기]\n";
+ai_tone_guide_enabled(true);
+$tc = rag_build_prompt($msgs, [], 'consult')['system'];
+$tq = rag_build_prompt($msgs, [], 'quick')['system'];
+ok('켜면 두 상담 모두 끝에 공통 말투 구역 + 상담별 구역', str_ends_with($tc, RAG_TONE_COMMON_PROMPT . RAG_TONE_GENERAL_PROMPT) && str_ends_with($tq, RAG_TONE_COMMON_PROMPT . RAG_TONE_QUICK_PROMPT));
+ok('바꿀 옛 문장이 모두 원문에 있음(공통 키는 두 상담 중 하나에, 일반 상담 키는 일반 상담에 — 조용히 빠지지 않게)',
+    !array_filter(array_keys(RAG_TONE_SWAP), static fn($k) => !str_contains($pc, $k) && !str_contains($pq, $k))
+    && !array_filter(array_keys(RAG_TONE_GENERAL_SWAP), static fn($k) => !str_contains($pc, $k)));
+ok('켜면 옛 문장(배송 연락드립니다·찾아드리겠습니다·근거 먼저·단위 m 기준·예상 운임) 없음',
+    !str_contains($tc, '직접 확인하여 연락드립니다') && !str_contains($tc, '다시 찾아드리겠습니다') && !str_contains($tc, "('…이므로 …을 권합니다')")
+    && !str_contains($tq, '단위는 m 기준') && !str_contains(str_replace(RAG_TONE_COMMON_PROMPT, '', $tc), '예상 운임'));
+ok('일반 상담만 질문 표현 변형·일반 설치 길이 문장, 빠른 상담은 고정 문장 그대로',
+    str_contains($tc, '설치 길이는 어떻게 되나요?') && str_contains($tq, "'설치 길이(m)를 알려 주세요. 여러 줄을 설치하는 경우 각 줄의 길이를 알려 주세요."));
+ok('정해진 문장: 일반·빠른 높은 등급·가격 문의·배송', str_contains($tc, '요청하신 하중 등급과 일치하는 상품이 없어 대안으로 한 단계 높은 등급의 상품을 안내해 드립니다.')
+    && str_contains($tq, '요청하신 등급보다 한 단계 높은 상품입니다.') && str_contains($tc, '견적 요청 시 담당자가 안내해 드립니다.') && str_contains($tq, '견적 요청 시 담당자가 안내 도와드립니다.')
+    && str_contains($tq, '배송 지역을 선택하시면 예상 운반비를 확인할 수 있습니다.') && str_contains($tc, '희망하시는 납품 일정을 알려 주세요.'));
+ok('끄면 반영 전 프롬프트 그대로', $pc === (function () use ($msgs) { ai_tone_guide_enabled(false); $x = rag_build_prompt($msgs, [], 'consult')['system']; ai_tone_guide_enabled(true); return $x; })());
+ok("답 글 용어: '예상 운임(비)'·'운임비' → '예상 운반비'·'운반비'", rag_tone_terms('예상 운임비는 견적 화면에서, 예상운임 확인, 운임비 별도') === '예상 운반비는 견적 화면에서, 예상 운반비 확인, 운반비 별도');
+ok('일치 없음 고정 문장: 모델이 쓴 없음·다시 찾기 문장은 빼고 고정 문장 먼저', rag_no_match_lead("죄송합니다. '보행자용 그레이팅 수로용' 제품은 등록되어 있지 않습니다. 폭을 바꿔 다시 찾아드릴까요?")
+    === AI_NO_MATCH_TEXT . "\n\n죄송합니다." && rag_no_match_lead(AI_NO_MATCH_TEXT) === AI_NO_MATCH_TEXT);
+ok('높은 등급 대안 첫 문장: 일반 상담은 한 문장, 빠른 상담은 대안 문장 + 다른 점',
+    rag_similar_lead('주차장 배수로입니다.', [['lead' => AI_SIMILAR_LEAD, 'detail' => AI_HIGHER_GRADE_DETAIL]], 'consult') === AI_HIGHER_GRADE_LEAD_GENERAL . "\n\n주차장 배수로입니다."
+    && rag_similar_lead('주차장 배수로입니다.', [['lead' => AI_SIMILAR_LEAD, 'detail' => AI_HIGHER_GRADE_DETAIL]], 'quick') === AI_SIMILAR_LEAD . "\n" . AI_HIGHER_GRADE_DETAIL . "\n\n주차장 배수로입니다.");
+ai_tone_guide_enabled(FEATURE_AI_TONE_GUIDE);
 ok('추천 표가 보이면 글의 제품 나열 줄·조각 줄 빼기', rag_quick_pick_tidy("공원에 적합한 제품입니다.\n\n- 인터로킹: 설명입니다.\n500㎡ 기준 약 25,380장 필요\n500㎡ 기준 약 20,662장 필요") === '공원에 적합한 제품입니다.'
     && rag_quick_pick_tidy("중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개") === "중하중 규격을 추천합니다.\n10m×2줄: 한 줄 10개 × 2줄 = 20개");
 // 12-09 마스터님: 권장 수량은 표(권장 N개)가 보여 주므로 글에서 뺌

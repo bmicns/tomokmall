@@ -457,7 +457,7 @@ if ($action === 'photo' && $compareOn) {
         exit;
     }
     set_time_limit(150);
-    $readFail = '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.';
+    $readFail = '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
     $fail = null;
     $raw  = cmp_clova_read($img['bytes'], $img['mime'], $fail);
     $photoBytes = $raw === null ? '' : $img['bytes'];   // 표 부분 보관용(12-09) — 품목을 읽은 경우만 저장
@@ -478,7 +478,7 @@ if ($action === 'photo' && $compareOn) {
     }
     unset($ocr);
     if ($parsed === null) {
-        $msg = $fail ? $readFail : '견적서에서 품목을 찾지 못했습니다. 품목이 잘 보이게 다시 찍어 올려 주세요.';
+        $msg = $fail ? $readFail : QUICK_PHOTO_UNREADABLE;
         echo json_encode(['ok' => false, 'sid' => $sid, 'error' => $msg], JSON_UNESCAPED_UNICODE);
         if ($fail) {   // 원인은 로그 파일에만(사진·읽은 글은 남기지 않음)
             $pf = rag_fail($fail[0], '비교견적 사진 읽기 — ' . $fail[1], false, $fail[2]);
@@ -488,7 +488,7 @@ if ($action === 'photo' && $compareOn) {
         exit;
     }
     if (!$parsed['items']) {
-        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '견적서에서 품목을 찾지 못했습니다. 품목이 잘 보이게 다시 찍어 올려 주세요.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => QUICK_PHOTO_UNREADABLE], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $userMsg = cmp_user_text($parsed);
@@ -537,10 +537,10 @@ if ($action === 'photo') {
     $read = quick_photo_read($img['bytes'], $img['mime'], $photoFail);
     unset($img);
     if ($read === null) {
-        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'], JSON_UNESCAPED_UNICODE);
         if ($photoFail) {   // 원인은 로그 파일에만(사진·읽은 글은 남기지 않음)
             $pf = rag_fail($photoFail[0], '견적서 사진 읽기 — ' . $photoFail[1], false, $photoFail[2]);
-            $pf['error'] = '사진을 읽지 못했습니다. 잠시 뒤 다시 올려 주세요.';
+            $pf['error'] = '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
             rag_log_fail($sid, '[견적서 사진 올리기]', $pf, $uid);
         }
         exit;

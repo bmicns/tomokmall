@@ -1068,10 +1068,11 @@ ok('대표 규격: 폭을 읽을 수 없는 변형(관경 표기)은 기존 규�
 echo "[AI 상담: 하중 등급·제외로 빈 결과 안내 ai_filter_empty_note·ai_broadened_note·ai_missing_terms_note]\n";
 $hv = [['id' => 1, 'name' => '안전중하중그레이팅수로용', 'spec' => '규격: 500*1000*50 | 단위: 개']];
 $n = ai_filter_empty_note('그레이팅 수로용', '폭 500mm', 'pedestrian', $hv, [], ['안전중하중그레이팅수로용' => ['price' => 136700, 'unit' => '개']], ['그레이팅수로용' => ['150', '200', '250']]);
-ok('과잉 등급만: 등록 없음·높은 등급 이름·가격·고객 조건 등록 폭·고객에게 확인', str_contains($n, "보행자용 '그레이팅 수로용' 제품은 폭 500mm가 등록되어 있지 않습니다") && str_contains($n, '안전중하중그레이팅수로용(대형차용, 136,700원/개부터)')
-    && str_contains($n, '그레이팅수로용 150·200·250mm') && str_contains($n, '높은 등급 제품도 보실지 알려 주세요') && !str_contains($n, 'traffic'));
+ok('과잉 등급만: 일치 없음(검색어 나열·등록 표현 없이 — 톤 가이드 12-17)·높은 등급 이름·가격·고객 조건 폭·고객에게 확인', str_contains($n, '요청하신 조건과 일치하는 보행자용 상품이 없습니다.') && !str_contains($n, "'그레이팅 수로용'") && !str_contains($n, '등록')
+    && str_contains($n, '안전중하중그레이팅수로용(대형차용, 136,700원/개부터)')
+    && str_contains($n, '그레이팅수로용 150·200·250mm') && str_contains($n, '높은 등급 상품도 보실지 알려 주세요') && !str_contains($n, 'traffic'));
 $n = ai_filter_empty_note('그레이팅 수로용', '폭 500mm', 'truck', [], ['안전중하중그레이팅수로용']);
-eq('다른 제품 없음(제외)', $n, '직전에 보여 드린 안전중하중그레이팅수로용 외에는 이 조건(폭 500mm)에 맞는 다른 제품이 없습니다.');
+eq('다른 제품 없음(제외)', $n, '직전에 보여 드린 안전중하중그레이팅수로용 외에는 이 조건(폭 500mm)과 일치하는 다른 상품이 없습니다.');
 eq('같은 폭 같은 등급으로 바꿀 때: 이유 먼저 → 대안(제품 이름 작은따옴표, 2026-11-12)', ai_broadened_note('그레이팅 수로용', '폭 500mm', 'pedestrian', $hv),
     "보행자용 '그레이팅 수로용' 제품은 폭 500mm가 없습니다. 같은 폭의 '그레이팅 수로용'은 '안전중하중그레이팅수로용'(대형차용)뿐이라 필요보다 높은 하중 등급이어서 표에서 뺐습니다. 대안으로 같은 폭의 보행자용 '그레이팅' 제품을 보여 드립니다.");
 eq('같은 폭 다른 제품으로 바꿀 때(직전 표 제외)', ai_broadened_note('그레이팅 수로용', '폭 200mm', 'pedestrian', [], ['그레이팅수로용']), "보행자용 '그레이팅 수로용' 제품은 폭 200mm에서 직전에 보여 드린 '그레이팅수로용' 외에는 없습니다. 대안으로 같은 폭의 다른 보행자용 '그레이팅' 제품을 보여 드립니다.");
@@ -1887,15 +1888,15 @@ $cs = consult_catalog_summary($cr);
 eq('품명별 요약: 상품 많은 순, 업체 수 = 출처 종류, 하중 표기 현황(업체별 이름 규칙 반영)', array_map(static fn($g) => [$g['name'], $g['count'], $g['vendors'], consult_load_label($g)], $cs),
     [['중하중그레이팅수로용', 3, 1, '대형차용 1 · 승용차용 2'], ['그레이팅수로용', 2, 2, '보행자용 1 · 하중 표기 없음 1']]);
 $cp = consult_catalog_prompt('grating', $cs, true);
-ok('프롬프트: 품명·분류·상품 수·업체 수·하중, 검색어는 목록 품명, 목록에 없으면 카카오톡 채널 1:1 상담, 표기 없음은 차량 적합이라 말하지 않음, 가격·업체명 없음',
+ok('프롬프트: 품명·분류·상품 수·업체 수·하중, 검색어는 목록 품명, 목록에 없으면 일치 없음 고정 문장(톤 가이드 12-17), 표기 없음은 차량 적합이라 말하지 않음, 가격·업체명 없음',
     str_contains($cp, '=== 현재 등록 상품: 그레이팅·덮개류') && str_contains($cp, '- 중하중그레이팅수로용(스틸제품): 상품 3개 · 업체 1곳 · 하중: 대형차용 1 · 승용차용 2')
-    && str_contains($cp, '하단의 카카오톡 채널 1:1 상담') && str_contains($cp, "'하중 표기 없음' 상품은 차량 통행에 적합하다고 말하지 않는다") && str_contains($cp, 'T-25')
+    && str_contains($cp, '요청하신 조건과 일치하는 상품이 없습니다. 다른 규격이나 조건으로 다시 찾아 드릴까요?') && str_contains($cp, "'하중 표기 없음' 상품은 차량 통행에 적합하다고 말하지 않는다") && str_contains($cp, 'T-25')
     && !preg_match('/원|price|ktomok|vendor-/u', preg_replace('/견적요청|업체 이름은|품명\(괄호 앞 이름\)/u', '', $cp)));
 eq('조회 실패면 구역 없음, 판매 상품이 없으면 없다고 안내(상품을 권하지 않음), 모르는 품목은 없음', [
     consult_catalog_prompt('grating', null), str_contains(consult_catalog_prompt('pe_pipe', []), '판매 중인 배수관·관류 상품이 없다'), consult_catalog_prompt('etc', $cs)], ['', true, '']);
-ok('비회원 프롬프트(11-30): 미등록이면 카카오톡·견적요청하기 대신 조건을 바꿔 다시 찾기 안내',
-    ($gp = consult_catalog_prompt('grating', $cs, false)) !== '' && !str_contains($gp, '카카오톡') && str_contains($gp, '다시 찾아드릴게요')
-    && str_contains(consult_catalog_prompt('pe_pipe', [], false), '다른 자재나 조건') && !str_contains(consult_catalog_prompt('pe_pipe', [], false), '규격·수량을 정리해'));
+ok('비회원 프롬프트: 로그인 계정과 같은 일치 없음 고정 문장, 카카오톡·견적요청하기 없음(톤 가이드 12-17)',
+    ($gp = consult_catalog_prompt('grating', $cs, false)) !== '' && !str_contains($gp, '카카오톡') && $gp === $cp
+    && str_contains(consult_catalog_prompt('pe_pipe', [], false), '다른 규격이나 조건으로 다시 찾아 드릴까요?') && !str_contains(consult_catalog_prompt('pe_pipe', [], false), '규격·수량을 정리해'));
 ok('CLI(세션 없음)는 비회원으로 봄', !consult_cta_visible_now());
 ok('하중 표기 없음 규칙은 그런 상품이 있을 때만', !str_contains(consult_catalog_prompt('grating', [$cs[0]]), '하중 표기 없음'));
 ai_tiered_load_sources(null, true);

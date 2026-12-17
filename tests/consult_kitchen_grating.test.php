@@ -109,7 +109,7 @@ try {
     ok('서버가 직전 추천표 id 를 exclude_ids 로 채움', $ex4 !== [] && !array_diff(array_column($c3, 'id'), $ex4));
     ok('같은 표를 다시 보여 주지 않음(수정 전: 같은 안전중하중 표 반복)', $cards($r4) === []);
     $t4 = $toolMsg($q4);
-    ok("GPT 에 전달: '다른 제품 없음' + 대형차용만 있음 + 등록 보행자용 폭", str_contains((string) ($t4['note'] ?? ''), '외에는 이 조건(폭 500mm)에 맞는 다른 제품이 없습니다') && str_contains((string) ($t4['note'] ?? ''), '그레이팅수로용 150·200·250mm'));
+    ok("GPT 에 전달: '다른 제품 없음' + 대형차용만 있음 + 등록 보행자용 폭", str_contains((string) ($t4['note'] ?? ''), '외에는 이 조건(폭 500mm)과 일치하는 다른 상품이 없습니다') && str_contains((string) ($t4['note'] ?? ''), '그레이팅수로용 150·200·250mm'));
 
     echo "[5턴 '날개형은 안돼??']\n";
     [$r5, $q5] = $turn('날개형은 안돼??', [$call(['query' => '그레이팅 수로용 날개형', 'spec_mm' => 500, 'length_m' => 10], 3), $say('날개형은 폭 500mm 제품이 없습니다.')]);
@@ -149,7 +149,7 @@ try {
     ok("4턴: '저렴한 제품부터'는 제외 요청이 아님(exclude_ids 없음) · 표는 낮은 금액 순", !isset($b4['tools'][0]['input']['exclude_ids']) && $e4 !== [] && $e4 === $s4);
     [$b5, $qb5] = $turn('다른 제품도 추천해줘.', [$call($s500, 9), $say('조건에 맞는 다른 제품이 없습니다.')]);
     ok("5턴: 직전 표 제외 → 같은 표 반복 없음 + 이유(다른 제품 없음·대형차용만·등록 폭)", $cards($b5) === [] && ($b5['tools'][0]['input']['exclude_ids'] ?? []) !== []
-        && str_contains((string) ($toolMsg($qb5)['note'] ?? ''), '다른 제품이 없습니다') && str_contains((string) ($toolMsg($qb5)['note'] ?? ''), '그레이팅수로용 150·200·250mm'));
+        && str_contains((string) ($toolMsg($qb5)['note'] ?? ''), '다른 상품이 없습니다') && str_contains((string) ($toolMsg($qb5)['note'] ?? ''), '그레이팅수로용 150·200·250mm'));
     [$b6, $qb6] = $turn('날개형도 있어?', [$call(['query' => '그레이팅 수로용 날개형', 'spec_mm' => 500, 'length_m' => 10], 10), $say('날개형은 폭 500mm 제품이 없습니다.')]);
     $t6 = $toolMsg($qb6);
     ok("6턴: 날개형 폭 500 은 없음 — 표에 날개형 없음 + GPT 에 '등록: 플륨관용(날개형U-TYPE) 185·285·295·385mm' 또는 폭 0건 안내", !in_array('플륨관용(날개형U-TYPE)', array_column($cards($b6), 'name'), true)

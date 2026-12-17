@@ -672,9 +672,9 @@ render_header('AI 자재 상담', 'chat');
     <div class="msg assistant msg-greet">
       <div class="msg-avatar" aria-hidden="true">AI</div>
       <div class="msg-content">
-        <div class="msg-bubble">안녕하세요! 비엠아이 AI 상담사입니다.
-필요한 자재를 자유롭게 말씀해 주세요.
-설치 장소, 용도, 하중 조건 등을 파악해 최적 상품을 추천해드립니다.</div>
+        <div class="msg-bubble">안녕하세요. 토목·건축자재 전문 AI 상담입니다.
+필요하신 자재나 현장 조건을 편하게 말씀해 주세요.
+상품 선정부터 수량 계산, 견적 산출까지 함께 도와드리겠습니다.</div>
       </div>
     </div>
     <?php foreach ($_restoredMsgs as $_ri => $_rm): // 이전 상담 복원 (chat-ai.js addMsg와 같은 구조) ?>

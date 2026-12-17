@@ -958,7 +958,7 @@ function tool_search_products(array $input): string
             $ranks = array_map(static fn($r) => AI_LOAD_RANK[ai_load_class_of($r)] ?? 0, $heavier);
             $next  = (string) array_search(min($ranks), AI_LOAD_RANK, true);
             if ($next !== '' && ($sim = ai_similar_retry($input, ['traffic' => $next], [],
-                    '필요한 ' . (AI_TRAFFIC_CLASS_LABEL[$traffic] ?? '') . " 제품이 없어 한 단계 높은 하중 등급(" . (AI_TRAFFIC_CLASS_LABEL[$next] ?? '') . ') 제품입니다. 필요보다 튼튼하고 가격이 높을 수 있습니다.')) !== null) {
+                    AI_HIGHER_GRADE_DETAIL)) !== null) {   // 톤 가이드 5-2 높은 등급(일반 상담 문장은 rag_similar_lead 가 바꿈)
                 return json_encode($withRecheck($sim), JSON_UNESCAPED_UNICODE);
             }
         }
@@ -1001,8 +1001,8 @@ function tool_search_products(array $input): string
             'products' => [],
             'count'    => 0,
             'note'     => ($specMm > 0 && !empty($input['spec_strict']))
-                ? "'{$qText}'은(는) 규격 {$specMm}mm 제품이 없습니다. 조건에 맞지 않는 다른 규격은 보여드리지 않았습니다."
-                : ((($nc = ai_not_carried_note($qText)) !== '') ? $nc : '해당 조건에 맞는 제품을 찾지 못했습니다. 용도(수로·배수·경계·차단 등)나 재질을 알려주시면 다시 찾아드리겠습니다.'),
+                ? AI_NO_MATCH_TEXT
+                : ((($nc = ai_not_carried_note($qText)) !== '') ? $nc : AI_NO_MATCH_TEXT),
             '_sse'     => [],
         ];
         if ($corrected !== null) { $out['corrected'] = $corrected; }
@@ -1070,7 +1070,7 @@ function tool_search_products(array $input): string
     }
     // 검색어의 품목 이름이 카탈로그에 아예 없으면(예: '이중벽관'·'PE 배수관') 표의 제품이 그 품목이 아니라고 알린다(2026-11-12)
     if (($nc = ai_not_carried_note($qText)) !== '') {
-        $extraNotes[] = $nc . ' 표의 제품은 이름이 비슷한 다른 제품입니다.';
+        $extraNotes[] = AI_SIMILAR_LEAD . ' 표의 상품은 이름이 비슷한 다른 상품입니다.';   // 톤 가이드 5-2 대안 문장(12-17)
         $out['not_carried'] = true;
     }
     // 대체품 표(broadened)도 확인한다 — 2026-11-10 운영 상담 #195 '날개형은 안돼??': 날개형 등록 규격(185~385mm) 안내 없이 다른 제품만 보임
@@ -1729,21 +1729,19 @@ function ai_is_cover_row(array $r): bool
  */
 function ai_cover_missing_note(string $query, array $rows = [], ?bool $member = null): string
 {
-    return "문의하신 조건으로 확인되는 '{$query}' 상품이 없습니다. " . ai_no_match_tail($member);
+    return AI_NO_MATCH_TEXT;   // 톤 가이드 5-2(마스터님 12-17): 검색어를 이어 붙이지 않고 두 상담·로그인/비회원 같은 고정 문장 — 카카오톡 안내는 답 아래 상자(weak_match)
 }
 
 /**
  * 미등록 안내의 끝말 (11-30 사용자 결정). 견적요청하기로는 미등록 상품을 문의할 수 없으므로 쓰지 않는다.
- * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+ * - 로그인한 계정(카카오톡 안내가 그 답 아래 붙음): '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해 주시면 안내 도와드립니다.'
  * - 비회원(카카오톡 안내 없음): 조건을 바꿔 말하면 다시 찾아 준다는 말로 끝냄
  * $member null = 지금 요청의 로그인 상태(consult_cta_visible_now), 테스트는 true/false 로 고정
  */
 function ai_no_match_tail(?bool $member = null): string
 {
-    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
-    return $member
-        ? '다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
-        : '원하시면 폭이나 용도를 바꿔 다시 찾아드릴게요.';
+    // 톤 가이드 5-2(마스터님 12-17): 로그인·비회원 같은 끝말. 로그인 계정의 카카오톡 안내는 답 아래 상자로 붙는다($member 는 예전 호출과 맞추려고 받기만)
+    return '다른 규격이나 조건으로 다시 찾아 드릴까요?';
 }
 
 /**
@@ -1828,9 +1826,7 @@ function ai_not_carried_note(string $query, ?bool $member = null): string
     }
     // 2026-11-13 사용자 결정: '판매하지 않음'이 아니라 '사이트에 아직 등록 안 됨' + 견적 요청(상용콘크리트 카탈로그에는 있으나 규격표가 없어 상품 미등록)
     if (!$missing) { return ''; }
-    $member ??= function_exists('consult_cta_visible_now') && consult_cta_visible_now();
-    return implode(', ', array_map(static fn($t) => "'{$t}'", $missing)) . '은(는) 지금 바로 확인되는 상품이 없습니다. '
-        . ($member ? '다른 조건으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.' : '원하시면 다른 자재나 조건으로 다시 찾아드릴게요.');
+    return AI_NO_MATCH_TEXT;   // 톤 가이드 5-2(12-17): 품목 이름을 나열하지 않는 고정 문장
 }
 
 /** 수로(배수로·측구·트렌치) 덮개를 찾는 검색어인지 (순수 함수) — 맨홀·집수정 위 덮개는 쓰는 곳이 달라 후보에서 뺀다 */
@@ -1896,16 +1892,17 @@ function ai_filter_empty_note(string $query, string $cond, string $traffic, arra
     $parts = [];
     $condTxt = $cond !== '' ? "이 조건({$cond})" : '이 조건';
     if ($excludedNames) {
-        $parts[] = '직전에 보여 드린 ' . implode(', ', array_slice($excludedNames, 0, 4)) . " 외에는 {$condTxt}에 맞는 다른 제품이 없습니다.";
+        $parts[] = '직전에 보여 드린 ' . implode(', ', array_slice($excludedNames, 0, 4)) . " 외에는 {$condTxt}과 일치하는 다른 상품이 없습니다.";
     }
     if ($heavier && $traffic !== '') {
         $label = AI_TRAFFIC_CLASS_LABEL[$traffic] ?? '';
-        $parts[] = "{$label} '{$query}' 제품은 " . ($cond !== '' ? "{$cond}가 등록되어 있지 않습니다." : '등록되어 있지 않습니다.')
-            . ' 같은 조건에는 ' . implode(', ', ai_heavier_labels($heavier, $priceByName)) . '만 있어, 필요보다 높은 하중 등급이고 가격이 높습니다.';
+        // 톤 가이드 5-2(12-17): 검색어를 이어 붙이지 않고 '일치하는 상품이 없습니다', '등록' 대신 '확인된'
+        $parts[] = '요청하신 조건과 일치하는 ' . ($label !== '' ? "{$label} " : '') . '상품이 없습니다.'
+            . ' 같은 조건에는 ' . implode(', ', ai_heavier_labels($heavier, $priceByName)) . '만 있어, 요청하신 등급보다 높은 하중 등급입니다.';
         if ($classWidths) {
-            $parts[] = "등록된 {$label} 제품은 " . ai_format_widths($classWidths) . '입니다.';
+            $parts[] = "확인된 {$label} 상품은 " . ai_format_widths($classWidths) . '입니다.';
         }
-        $parts[] = '규격을 다시 확인해 주시거나, 높은 등급 제품도 보실지 알려 주세요.';
+        $parts[] = '다른 규격이나 조건으로 다시 찾아 드릴까요? 높은 등급 상품도 보실지 알려 주세요.';
     }
     return implode(' ', $parts);
 }
@@ -1954,7 +1951,14 @@ function ai_keep_same_use(array $res, string $useQuery): array
 }
 
 /** 맞는 규격이 없을 때 유사 제품 표의 첫 문장(사용자 요청 2026-11-26 — 답 글도 이 문장으로 시작) */
-const AI_SIMILAR_LEAD = '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.';
+const AI_SIMILAR_LEAD = '요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.';   // 톤 가이드 5-2(마스터님 12-17)
+
+/** 일치하는 상품이 없을 때의 고정 문장(톤 가이드 5-2, 마스터님 12-17 — 두 상담·로그인/비회원 공통, 서버가 답에 글자 그대로 넣음) */
+/** 한 단계 높은 하중 등급 대안의 다른 점 한 줄(빠른 상담) / 일반 상담 첫 문장(톤 가이드 5-2, 마스터님 12-17) */
+const AI_HIGHER_GRADE_DETAIL = '요청하신 등급보다 한 단계 높은 상품입니다.';
+const AI_HIGHER_GRADE_LEAD_GENERAL = '요청하신 하중 등급과 일치하는 상품이 없어 대안으로 한 단계 높은 등급의 상품을 안내해 드립니다.';
+
+const AI_NO_MATCH_TEXT = '요청하신 조건과 일치하는 상품이 없습니다. 다른 규격이나 조건으로 다시 찾아 드릴까요?';
 
 /**
  * 유사 제품으로 한 번 더 찾기 — 같은 입력에서 조건 하나만 바꿔($change 넣기·$unset 빼기) 검색하고, 표가 있으면
@@ -2519,8 +2523,8 @@ function ai_search_compare(array $queries, array $input): string
             'count'    => 0,
             // 규격(예: 두께)을 걸었는데 모든 종류가 없으면 '규격 없음'을 그대로 알린다(다른 두께를 대신 권하지 않음)
             'note'     => $condC !== ''
-                ? "'" . implode("', '", $missing) . "'은(는) {$condC} 제품이 없습니다. 조건에 맞지 않는 다른 규격은 보여드리지 않았습니다."
-                : '해당 조건에 맞는 제품을 찾지 못했습니다. 용도(수로·배수·경계·차단 등)나 재질을 알려주시면 다시 찾아드리겠습니다.',
+                ? AI_NO_MATCH_TEXT
+                : AI_NO_MATCH_TEXT,
             '_sse'     => [],
         ], JSON_UNESCAPED_UNICODE);
     }

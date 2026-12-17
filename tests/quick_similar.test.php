@@ -69,7 +69,7 @@ ai_install_runs_enabled(true);
 echo "[유사 제품 첫 문장 rag_similar_lead]\n";
 $sim = [['lead' => AI_SIMILAR_LEAD, 'detail' => '요청하신 폭 320mm 대신 가장 가까운 폭 300mm 제품입니다.']];
 $t = rag_similar_lead("폭 320mm 그레이팅 제품이 현재 등록되어 있지 않습니다.\n\n- 중하중그레이팅수로용: 300×1000, 20개\n\n원하시는 제품을 골라 주세요.", $sim);
-ok("첫 문장 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.' + 다른 점 한 줄, GPT 의 '없습니다' 문장은 빠짐, 제품 줄 그대로", str_starts_with($t, AI_SIMILAR_LEAD . "\n요청하신 폭 320mm 대신")
+ok("첫 문장 AI_SIMILAR_LEAD(톤 가이드 5-2) + 다른 점 한 줄, GPT 의 '없습니다' 문장은 빠짐, 제품 줄 그대로", str_starts_with($t, AI_SIMILAR_LEAD . "\n요청하신 폭 320mm 대신")
     && !str_contains($t, '등록되어 있지 않습니다') && str_contains($t, '- 중하중그레이팅수로용: 300×1000, 20개') && str_contains($t, '원하시는 제품을 골라 주세요.'), $t);
 ok('유사 제품 표가 아니면 그대로', rag_similar_lead('그대로입니다.', []) === '그대로입니다.');
 $sim2 = [['lead' => AI_SIMILAR_LEAD, 'detail' => '필요한 승용차용 제품이 없어 한 단계 높은 하중 등급(대형차용) 제품입니다.']];
@@ -105,11 +105,10 @@ ok('경계석 상담: 80T 이상 기준 문장도 뺌, 규격 사실 문장은 �
     && str_contains(rag_strip_unsupported_claims('경계석은 80T 이상 기준을 만족합니다. 규격은 120×120×1000입니다.', false, true), '120×120×1000'));
 ok('경계석이 아닌 상담(보도블록)은 두께 기준 문장 그대로', str_contains(rag_strip_unsupported_claims('차량이 올라가면 두께 80mm 이상(80T) 제품이 권장 기준입니다.', false, false), '80T'));
 ok('경계석만 이야기한 대화 판단: 경계석+차도 = 경계석만, 보도블록 함께 = 아님', rag_is_curb_only($u('경계석 15m', '차도')) && !rag_is_curb_only($u('경계석이랑 보도블록')));
-ok("덮개 미등록 안내: 걸린 수로관 본체·집수정 이름 없이 '문의하신 조건으로 확인되는 … 상품이 없습니다. 다른 조건…'(11-30 케이토목 표현)으로만(사용자 요청 11-27)",
-    ($n = ai_cover_missing_note('그레이팅 수로용', [['name' => '원형사각수로관(RDG형)'], ['name' => 'NS용집수정(사각수로관용)', 'spec_detail' => '그레이팅']], true)) === "문의하신 조건으로 확인되는 '그레이팅 수로용' 상품이 없습니다. 다른 조건(폭·용도 등)으로 찾아보시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.", $n);
-ok("덮개 미등록 안내 — 비회원(11-30): 카카오톡·견적요청하기 없이 '원하시면 폭이나 용도를 바꿔 다시 찾아드릴게요.'",
-    ($n = ai_cover_missing_note('그레이팅 수로용', [], false)) === "문의하신 조건으로 확인되는 '그레이팅 수로용' 상품이 없습니다. 원하시면 폭이나 용도를 바꿔 다시 찾아드릴게요.", $n);
-ok('미등록 끝말: 회원 = 카카오톡 안내, 비회원 = 다시 찾기', str_contains(ai_no_match_tail(true), '하단의 카카오톡 채널 1:1 상담') && !str_contains(ai_no_match_tail(false), '카카오톡'));
+ok('덮개 미등록 안내: 걸린 수로관 본체·집수정·검색어 이름 없이 일치 없음 고정 문장(톤 가이드 5-2, 12-17 — 로그인·비회원 같음)',
+    ($n = ai_cover_missing_note('그레이팅 수로용', [['name' => '원형사각수로관(RDG형)'], ['name' => 'NS용집수정(사각수로관용)', 'spec_detail' => '그레이팅']], true)) === AI_NO_MATCH_TEXT
+    && ai_cover_missing_note('그레이팅 수로용', [], false) === AI_NO_MATCH_TEXT, $n);
+ok('일치 없음 끝말: 로그인·비회원 같음(카카오톡 안내는 답 아래 상자)', ai_no_match_tail(true) === ai_no_match_tail(false) && !str_contains(ai_no_match_tail(true), '카카오톡'));
 echo "[표에 없는 치수 빼기 rag_strip_unlisted_dims (11-27)]\n";
 $cards = [
     ['name' => '화강 경사 경계석', 'spec' => '규격: 250*300/100 | 단위: 개', 'qty_basis' => '15m ÷ 1m = 15개', 'size' => '폭 W 250mm · 상단 높이 H 300mm · 하단 높이 H 100mm · 길이 L 1m'],

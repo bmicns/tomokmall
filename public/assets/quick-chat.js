@@ -156,7 +156,7 @@
     log.textContent = '';
     const hello = aiRow('');
     hello.querySelector('.qc-a-text').innerHTML = PICK
-      ? '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 추천해 드리고, 설치 길이·면적을 알려 주시면 수량도 계산해 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)'
+      ? '안녕하세요. AI 빠른 상담입니다. 필요한 자재와 현장 조건을 알려 주세요. 상품 추천부터 필요 수량 계산, 견적 산출까지 빠르게 도와드립니다.'   // 첫 인사(톤 가이드 5-2, 마스터님 12-17)
       : '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
     if (!state.msgs.length) {
       const start = document.createElement('div');
@@ -316,7 +316,7 @@
   // 답을 받지 못했을 때 고객 문구 — 기술 용어 없이(서버 app/rag.php rag_customer_error_text 와 같은 문장). 로그인 계정은 카카오톡 채널 1:1 상담 끝말
   function failText() {
     return typeof renderConsultCta === 'function'
-      ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+      ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해 주시면 안내 도와드립니다.'
       : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
   }
 
@@ -860,10 +860,10 @@
   async function usePhoto(f) {
     if (!f || busy) return;
     if (file) file.value = '';
-    if (!/^image\/(jpeg|png)$/.test(f.type)) { toast('jpg·png 사진만 올릴 수 있어요'); return; }
-    if (f.size > PHOTO_MAX_BYTES) { toast('사진은 10MB 이하로 올려 주세요'); return; }
+    if (!/^image\/(jpeg|png)$/.test(f.type)) { toast('JPG 또는 PNG 형식의 사진만 첨부할 수 있습니다.'); return; }
+    if (f.size > PHOTO_MAX_BYTES) { toast('사진은 10MB 이하의 파일로 첨부해 주세요.'); return; }
     let image = '';
-    try { image = await shrink(f); } catch (e) { toast('사진을 열 수 없어요. 다른 사진으로 올려 주세요'); return; }
+    try { image = await shrink(f); } catch (e) { toast('사진을 인식할 수 없습니다. 선명한 사진으로 다시 첨부해 주세요.'); return; }
     closeSheet(false);
     let thumb = '';
     try { thumb = await shrinkData(image, THUMB_SIDE, 0.75); photoFull.set(thumb, image); } catch (e) {}
