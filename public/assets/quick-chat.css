@@ -312,7 +312,7 @@
 .cq-tb td { padding: 8px; border-bottom: 1px solid #E5E5E5; vertical-align: middle; }
 .cq-tb th.cq-qt, .cq-tb td.cq-qt { width: 44px; text-align: right; font-size: 12.5px; white-space: nowrap; }
 .cq-tb th.cq-pc, .cq-tb td.cq-pc { width: 80px; text-align: right; font-size: 12.5px; white-space: nowrap; }
-.cq-tb th.cq-ac, .cq-tb td.cq-ac { width: 34px; text-align: right; padding-right: 0; }
+.cq-tb th.cq-ac, .cq-tb td.cq-ac { width: 42px; text-align: right; }   /* 오른쪽 여백 = 왼쪽과 같은 8px(마스터님 12-17) */
 .cq-tb tr.is-miss td.cq-qt, .cq-tb tr.is-miss td.cq-pc { color: #777; }
 .cq-tb td.cq-none { color: #999; font-size: 12px; }
 .cq-nm { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
