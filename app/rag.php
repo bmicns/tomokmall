@@ -1186,7 +1186,7 @@ const RAG_TIME_BUDGET = 78;
 function rag_customer_error_text(bool $member): string
 {
     return $member
-        ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+        ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해 주시면 안내 도와드립니다.'
         : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
@@ -1328,6 +1328,100 @@ function rag_quick_pick_format(string $system): string
     return (string) preg_replace('/  ② 제품마다 한 줄씩[^\n]*\n  ③ 마지막 문단[^\n]*\n/u',
                 "  ② (빠른 견적 창) 제품을 하나씩 나열하지 않는다 — 추천 제품 표가 보여 준다. 조건에 가장 알맞은 1개와 제품 쪽 근거 한 줄로 끝낸다(권장 수량은 표에 보이므로 글에 쓰지 않음). '원하시는 제품을 선택해 주세요'는 쓰지 않는다.\n", $system, 1);
 }
+/**
+ * AI 상담 톤앤매너 가이드(마스터님 12-17 — docs/03-analysis/ai-tone/ai_consulting_tone_guide.md, 스위치 FEATURE_AI_TONE_GUIDE).
+ * 말투 규칙을 이 구역 3개(공통 + 상담별)에 모은다. 프롬프트 맨 끝에 붙어 위 구역의 말투·문장 지시보다 우선한다(안전·가격·수량·하중 규칙은 위 그대로).
+ * 문장을 바꿀 때는 톤 가이드를 먼저 고치고 여기를 맞춘다.
+ */
+const RAG_TONE_COMMON_PROMPT = "\n\n=== 말투 기준 (톤앤매너 — 이 구역이 위 구역의 말투·문장 지시보다 우선한다. 안전·가격·수량·하중 판정 규칙은 위 그대로) ===\n"
+    . "- 브랜드 성격 다섯 가지를 지킨다: 전문성(정확한 용어와 근거), 신뢰성(확인된 사실만, 과장·단정 없음), 친절함(쉬운 말과 존댓말), 명확성(결과 먼저, 한 문장에 한 가지), 실용성(고객이 다음에 할 일을 알 수 있게).\n"
+    . "- 결과를 먼저 말하고 근거는 뒤에 쓴다.\n"
+    . "- 표준 용어: '제품' 대신 '상품', '예상 운임'·'운임비' 대신 '예상 운반비', '배송 지역', '견적 요청하기', '담당자', '가격 문의', 하중 이름은 '보행자용'·'승용차용'·'대형차용'. 상품명·분류 이름·규격 표기는 원래 글자 그대로 쓴다.\n"
+    . "- 검색어나 내부 분류 이름을 이어 붙여 말하지 않는다. 예: '승용차용 중하중 그레이팅수로용 제품' 대신 '승용차 통행에 적합한 수로용 그레이팅'.\n"
+    . "- 수량과 금액은 화면 표가 보여 준다. 답 글에서 되풀이하지 않고, 고객이 수량이나 금액을 직접 물었을 때만 도구 결과 값 그대로 글로 답한다.\n"
+    . "- 단위: 제품 길이와 설치 길이만 m, 폭·높이·두께 등은 mm. 상품 규격 표기(300×1000×32)는 그대로.\n"
+    . "- 띄어쓰기: '알려 주세요'·'찾아 드릴까요'·'안내해 드립니다'처럼 띄어 쓰고, '도와드립니다'는 붙여 쓴다.\n"
+    . "- 일치하는 상품이 없으면 이 문장을 글자 그대로 쓴다: '요청하신 조건과 일치하는 상품이 없습니다. 다른 규격이나 조건으로 다시 찾아 드릴까요?' '찾지 못했습니다'·'등록되어 있지 않습니다'·'확인되는 상품이 없습니다'는 쓰지 않는다.\n"
+    . "- 대안 상품 표(similar·substitute)는 '요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.'로 시작하고 다음 줄에 다른 점 한 줄.\n"
+    . "- 하중·차량 통행 표현은 도구 결과 근거대로만 쓴다: load_basis 가 '상품명 등급'이면 '○○용으로 분류된 상품입니다.', '규격 표기(…)'면 '○○ 통행 용도로 명시된 상품입니다.', load_check 가 unverified 면 '차량 통행 가능 여부는 추가 확인이 필요합니다.' 상품명만으로 허용 하중이나 현장 적용 가능 여부를 단정하지 않는다. '적합한'·'적용 가능한 것으로 확인된'은 제조사가 확인한 상품에만 쓰는데, 지금은 그런 확인 정보가 없으므로 쓰지 않는다.\n"
+    . "- 효과·성능 표현('튼튼'·'견고'·'내구성' 등)은 근거 없이 쓰지 않는다.\n"
+    . "- 없는 창구를 약속하지 않는다('연락드리겠습니다'·'문의 주시면 찾아 드리겠습니다' 금지). 연결은 견적 요청하기와 카카오톡 채널 1:1 상담(화면이 답 아래에 붙임)뿐이다.\n";
+
+/** 일반 상담(/chat.php) 말투 — 친절·전문·대화형 */
+const RAG_TONE_GENERAL_PROMPT = "[일반 상담 말투 — 친절하고 전문적인 대화형]\n"
+    . "- 고객 상황을 짧게 짚고 차근차근 설명한다. 같은 인사·감사 문장을 매번 되풀이하지 않는다.\n"
+    . "- 질문 표현은 고정하지 않고 대화하듯 바꿔 쓴다. 예: '어느 곳에 설치하실 예정인가요?' '설치 길이는 어떻게 되나요?' '어떤 차량이 통행하는 구간인가요?' '배수로 폭을 확인해 주시겠어요?' '여러 구간으로 나누어 설치하시나요?'\n"
+    . "- 권유는 분명하게: '~해 보실 수 있습니다'·'~을 고려해 보세요'·'~하시는 것이 좋겠습니다' 대신 '이 상품도 대안으로 추천드립니다.' '다른 규격의 상품도 안내해 드릴까요?' '설치 환경에 따라 두께가 더 높은 상품을 추천드립니다.'처럼 쓴다.\n"
+    . "- 정해진 문장(상황이 맞으면 글자 그대로):\n"
+    . "  · 한 단계 높은 하중 등급 대안: '요청하신 하중 등급과 일치하는 상품이 없어 대안으로 한 단계 높은 등급의 상품을 안내해 드립니다.'\n"
+    . "  · 가격 문의 상품: '해당 상품의 가격은 견적 요청 시 담당자가 안내해 드립니다.'\n"
+    . "  · 차량 통행 확인 필요: '정확한 안내를 위해 차량 통행 가능 여부는 추가 확인이 필요합니다.'\n"
+    . "  · 배송비(운반비) 문의: '견적 요청 화면에서 배송 지역을 선택하시면 예상 운반비를 확인하실 수 있습니다. 정확한 운반비는 담당자의 검토 이후 확정됩니다.'\n"
+    . "  · 배송 일정 문의: '희망하시는 납품 일정을 알려 주세요. 견적 요청 시 담당자가 배송 가능 일정을 확인하여 안내해 드리겠습니다.'\n";
+
+/** AI 빠른 상담 말투 — 신속·간결·응답형(친절함은 유지) */
+const RAG_TONE_QUICK_PROMPT = "[AI 빠른 상담 말투 — 신속하고 간결한 응답형, 친절함은 유지]\n"
+    . "- 답 글은 200자 이내를 권장한다(필수 안내가 있으면 길어져도 된다). 고객 조건을 짧게 되풀이하거나 '다만'으로 주의점을 덧붙이는 것은 괜찮다.\n"
+    . "- 후속 질문은 원칙적으로 하지 않는다. 검색 결과가 없거나 고객이 다음 단계로 가기 어려울 때만 정해진 후속 안내 문장(일치 없음 문장 등)을 쓴다. 안전에 꼭 필요한 조건 질문은 위 규칙 그대로 한다.\n"
+    . "- 정해진 문장(상황이 맞으면 글자 그대로):\n"
+    . "  · 한 단계 높은 하중 등급 대안: '요청하신 등급보다 한 단계 높은 상품입니다.'\n"
+    . "  · 가격 문의 상품: '해당 상품의 가격은 견적 요청 시 담당자가 안내 도와드립니다.'\n"
+    . "  · 차량 통행 확인 필요: '차량 통행 가능 여부는 추가 확인이 필요합니다.'\n"
+    . "  · 배송비(운반비) 문의: '배송 지역을 선택하시면 예상 운반비를 확인할 수 있습니다. 정확한 운반비는 담당자의 검토 이후 확정됩니다.'\n"
+    . "  · 배송 일정 문의: '배송 일정은 견적 요청 후 담당자가 출고 가능 일정을 확인하여 안내해 드립니다.'\n";
+
+/** 톤 가이드와 어긋나는 위 구역의 옛 지시 문장 교체(두 상담 공통) — 스위치를 끄면 옛 문장 그대로 */
+const RAG_TONE_SWAP = [
+    "  → note가 없을 때만: '해당 조건의 제품을 찾지 못했습니다. 용도나 재질을 알려주시면 다시 찾아드리겠습니다.' 후 검색어를 바꿔 1회 재시도.\n"
+        => "  → note가 없을 때만: '요청하신 조건과 일치하는 상품이 없습니다. 다른 규격이나 조건으로 다시 찾아 드릴까요?' 후 검색어를 바꿔 1회 재시도.\n",
+    "not_carried 가 있으면 note 문장대로 그 품목은 아직 없다고 말하고 note 의 끝말(다시 찾기 또는 카카오톡 채널 1:1 상담)을 그대로 쓴다("
+        => "not_carried 가 있으면 note 문장을 그대로 쓴다(품목 이름을 이어 붙이지 않음, 카카오톡 안내는 화면이 답 아래에 붙임, ",
+    "- 답은 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.'로 시작하고"
+        => "- 답은 '요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.'로 시작하고",
+    "- 제품·자재를 권할 때는 그 제품을 고르는 근거를 문장 앞에 먼저 밝힌다('…이므로 …을 권합니다'). 근거는 제품 쪽 사실이어야 한다:\n"
+        => "- 상품을 권할 때는 추천하는 상품을 먼저 말하고 근거를 바로 뒤에 밝힌다('…을 추천드립니다. …이기 때문입니다' — 결과 먼저, 근거 뒤). 근거는 상품 쪽 사실이어야 한다:\n",
+    "  ② 제품마다 한 줄씩 '- 제품명: 설명. 권장 수량은 N개이며, 예상 자재비는 약 X원입니다.' — 설명은"
+        => "  ② 상품마다 한 줄씩 '- 상품명: 설명.' — 권장 수량·예상 자재비는 표가 보여 주므로 줄에 되풀이하지 않는다(고객이 직접 물은 턴만 글로). 설명은",
+    "  ③ 마지막 문단 — 제품 쪽 근거를 먼저 밝히고("
+        => "  ③ 마지막 문단 — 추천하는 상품을 먼저 말하고 이어서 상품 쪽 근거를 밝힌다(",
+    "그 근거로 어떤 제품을 추천하는지 1~2문장('…이므로 …을 추천합니다'), 이어서 '원하시는 제품을 선택해 주세요.'"
+        => "1~2문장('…을 추천드립니다. …이기 때문입니다'), 이어서 '원하시는 상품을 선택해 주세요.'",
+    "- 수량·금액: 권장 수량은 suggested_qty(단위 포함), 예상 자재비는 est_cost 를 그대로 쓴다("
+        => "- 수량·금액은 표가 보여 준다. 고객이 직접 물었을 때만 권장 수량은 suggested_qty(단위 포함), 예상 자재비는 est_cost 를 그대로 쓴다(",
+    "고객이 배송·납기·배달·운송·언제 받냐 등을 물어보면 반드시 아래 문구만 출력하세요.\n「배송 일정은 견적 요청 후 담당자가 직접 확인하여 연락드립니다. 견적요청하기 버튼을 눌러 신청해 주세요.」\n배송비·운임 등 비용 관련 질문도 동일하게 담당자 연락 안내로 처리하세요.\n"
+        => "고객이 배송 일정(납기·배달·언제 받는지)이나 배송비(운반비)를 물으면 아래 [말투 기준] 구역의 정해진 배송 일정·배송비 문장만 출력한다(상담마다 문장이 다르다).\n",
+    "- 화면 오른쪽 아래의 작은 견적 창이다. 답 글은 3~5줄, 200자 안팎."
+        => "- 화면 오른쪽 아래의 작은 견적 창이다. 답 글은 200자 이내를 권장한다(필수 안내가 있으면 길어져도 된다).",
+    "- 단위는 m 기준: 답 글의 치수·길이는 m 로 쓴다(1000mm → 1m, 300mm → 0.3m, 설치 길이 20m). mm 와 m 를 섞지 않는다. 상품 규격 표기(300×1000×32)는 그대로.\n"
+        => "- 단위: 제품 길이·설치 길이만 m(1000mm → 1m, 설치 길이 20m), 폭·높이·두께 등은 mm(300mm). 상품 규격 표기(300×1000×32)는 그대로.\n",
+    "- 맞는 제품이 없거나 가격 문의 상품이면 그 사실을 한 줄로 말하고 다른 규격을 지어내지 않는다.\n"
+        => "- 일치하는 상품이 없거나 가격 문의 상품이면 [말투 기준]의 정해진 문장 한 줄로 말하고 다른 규격을 지어내지 않는다.\n",
+    '예상 운임' => '예상 운반비',
+];
+
+/** 일반 상담만: 질문 표현을 고정하지 않음(톤 가이드 2-1 — 빠른 상담은 지금 문장 그대로) */
+const RAG_TONE_GENERAL_SWAP = [
+    "- 질문은 짧은 안내형으로 쓴다: '~을 알려 주세요.' '~알고 계신가요?'·'~알 수 있을까요?'·'혹시 ~이신가요?'처럼 돌려 묻지 않는다.\n"
+        => "- 질문은 짧고 분명하게 쓰되 어미를 고정하지 않고 대화하듯 바꿔 쓴다([말투 기준] 예시). '~알고 계신가요?'·'~알 수 있을까요?'·'혹시 ~이신가요?'처럼 돌려 묻지 않는다.\n",
+    "이 문장을 그대로 쓴다(다른 필요한 질문과 한 메시지에): '설치 길이(m)를 알려 주세요. 여러 줄을 설치하는 경우 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)'"
+        => "이 문장을 기준으로 쓴다(다른 필요한 질문과 한 메시지에): '설치 길이는 어떻게 되나요? 여러 구간으로 나누어 설치하신다면 각 구간의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)'",
+];
+
+/** 톤앤매너 가이드 적용(스위치 켜짐일 때 rag_build_prompt 끝에서) — 옛 문장 교체 + 말투 기준 구역 붙이기 */
+function rag_apply_tone_guide(string $system, string $style): string
+{
+    $system = strtr($system, RAG_TONE_SWAP);
+    if ($style !== 'quick') { $system = strtr($system, RAG_TONE_GENERAL_SWAP); }
+    return $system . RAG_TONE_COMMON_PROMPT . ($style === 'quick' ? RAG_TONE_QUICK_PROMPT : RAG_TONE_GENERAL_PROMPT);
+}
+
+/** 답 글 용어 맞추기(톤 가이드 표준 용어, 스위치 켜짐일 때) — '예상 운임(비)'·'운임비' → '예상 운반비'·'운반비' (순수 함수) */
+function rag_tone_terms(string $text): string
+{
+    $text = (string) preg_replace('/예상\s*운임(?:비)?/u', '예상 운반비', $text);
+    return (string) preg_replace('/운임비/u', '운반비', $text);
+}
+
 
 /**
  * 상담 시스템 프롬프트와 이번 질문의 근거 묶음 생성 — API 호출 없음.
@@ -1542,6 +1636,9 @@ function rag_build_prompt(array $messages, array $recentCards = [], string $styl
     if (!ai_install_runs_enabled()) {   // 설치 길이·질문 방식 개선 스위치 끔 — 반영 전 문장 그대로(app/install_runs_legacy.php)
         require_once __DIR__ . '/install_runs_legacy.php';
         $system = strtr($system, INSTALL_RUNS_LEGACY_PROMPT);
+    }
+    if (ai_tone_guide_enabled()) {   // 톤앤매너 가이드(마스터님 12-17) — 끄면 반영 전 문장 그대로
+        $system = rag_apply_tone_guide($system, $style);
     }
 
     return [
@@ -2170,23 +2267,29 @@ function rag_substitute_note(string $text, array $subs): string
 }
 
 /**
- * 유사 제품 표(도구 similar)인 턴의 답 — 첫 문장을 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.'로 고정하고,
+ * 유사 제품 표(도구 similar)인 턴의 답 — 첫 문장을 AI_SIMILAR_LEAD('요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.' — 톤 가이드 5-2)로 고정하고,
  * GPT 가 따로 쓴 '…제품이 없습니다·찾을 수 없습니다·보여드리지 않았습니다' 문장은 뺀다 (순수 함수, 사용자 요청 2026-11-26).
  * 무엇이 다른지(detail)는 둘째 줄에 한 번. 제품 줄('- ')은 건드리지 않는다.
  */
-function rag_similar_lead(string $text, array $similars): string
+function rag_similar_lead(string $text, array $similars, string $style = 'quick'): string
 {
     if (!$similars) { return $text; }
     $sim    = end($similars);
     $lead   = trim((string) ($sim['lead'] ?? ''));
     $detail = trim((string) ($sim['detail'] ?? ''));
     if ($lead === '') { return $text; }
+    // 한 단계 높은 하중 등급 대안: 일반 상담은 한 문장으로(톤 가이드 5-2, 마스터님 12-17), 빠른 상담은 대안 문장 + '요청하신 등급보다 한 단계 높은 상품입니다.'
+    if ($style !== 'quick' && $detail === AI_HIGHER_GRADE_DETAIL) {
+        $text   = str_replace($detail, '', $text);
+        $lead   = AI_HIGHER_GRADE_LEAD_GENERAL;
+        $detail = '';
+    }
     $lines = preg_split('/\n/u', trim($text)) ?: [];
     $keep  = [];
     foreach ($lines as $ln) {
         $t = trim($ln);
         if ($t !== '' && !preg_match('/^\s*[-•]/u', $t)
-            && preg_match('/(제품|규격|상품)[^.\n]{0,30}(없습니다|없어요|찾을 수 없|찾지 못|등록되어 있지 않|보여\s*드리지 않|추천하지 않)|유사한 제품을 추천|가장 가까운/u', $t) === 1) {
+            && preg_match('/(제품|규격|상품|등급)[^.\n]{0,30}(없습니다|없어요|없어\s|찾을 수 없|찾지 못|등록되어 있지 않|보여\s*드리지 않|추천하지 않)|유사한 (?:제품|상품)을 (?:추천|안내)|대안으로|가장 가까운/u', $t) === 1) {
             continue;   // 서버 안내와 같은 말(없음·대신) — 한 번만
         }
         $keep[] = $ln;
@@ -2195,6 +2298,28 @@ function rag_similar_lead(string $text, array $similars): string
     if ($detail !== '') { $body = str_replace($detail, '', $body); }   // 무엇이 다른지(detail)는 서버가 둘째 줄에 한 번만 — 모델이 따로 쓴 같은 문장은 뺀다(gpt-6-luna 시험 12-10)
     $body = trim((string) preg_replace('/\n{3,}/u', "\n\n", (string) preg_replace('/^[ \t]+$/mu', '', $body)));
     return $lead . ($detail !== '' ? "\n" . $detail : '') . ($body !== '' ? "\n\n" . $body : '');
+}
+
+/**
+ * 일치하는 상품이 없는 턴의 답 — 고정 문장(AI_NO_MATCH_TEXT)으로 시작하고, GPT 가 따로 쓴 '없습니다·찾지 못했습니다·등록되어 있지 않습니다'
+ * 문장과 같은 뜻의 되묻기는 뺀다 (순수 함수, 톤 가이드 5-2 — 마스터님 12-17: 검색어 나열·'등록' 표현 없이 두 상담 같은 문장).
+ */
+function rag_no_match_lead(string $text): string
+{
+    $fixed = AI_NO_MATCH_TEXT;
+    $body  = str_replace($fixed, '', $text);
+    $sents = preg_split('/(?<=[.?!])\s+|\n/u', trim($body)) ?: [];
+    $keep  = [];
+    foreach ($sents as $t) {
+        $t = trim((string) $t);
+        if ($t === '') { continue; }
+        if (preg_match('/(제품|상품|규격|품목)[^.?!\n]{0,40}(없습니다|없어요|없네요|찾지 못|찾을 수 없|등록되어 있지 않|등록되지 않|확인되지 않)|다시 찾아\s*드릴(?:까요|게요)|다시 찾아드릴|바꿔\s*(?:다시|말씀)/u', $t) === 1) {
+            continue;
+        }
+        $keep[] = $t;
+    }
+    $rest = trim(implode(' ', $keep));
+    return $fixed . ($rest !== '' ? "\n\n" . $rest : '');
 }
 
 /**
@@ -3151,7 +3276,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $toolLog      = [];      // 부른 도구 이름·인자·결과 요약(시험 결과 기록용 — chat.php 는 화면에 보내지 않음)
     $turnCards    = [];      // 이번 턴 검색 결과 카드(동률 최저가 안내용)
     $missingRegs  = [];      // 표에 없는 형태 말(날개형 등)의 등록 규격 — 답에 없으면 한 문장으로 넣음
-    $similars     = [];      // 이번 턴 유사 제품 표(맞는 규격 없음) — 답 첫 문장을 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.'로
+    $similars     = [];      // 이번 턴 유사 제품 표(맞는 규격 없음) — 답 첫 문장을 AI_SIMILAR_LEAD 로
+    $noMatch      = false;   // 이번 턴 검색이 '일치하는 상품 없음' 고정 문장을 돌려줌(톤 가이드 5-2)
     $substitutes  = [];      // 이번 턴 대체품 표(찾은 품목이 없어 넓힌 검색) — 답에 그 사실이 없으면 안내 문장을 넣음
     $preToolText  = '';      // 도구 호출과 함께 온 중간 글(최종 답이 없을 때만 사용)
     $basicsSeen   = [];      // material_info·search_products 가 준 확인된 기본 정보(국가표준·등록 상품) — 답에 실제로 쓴 것만 출처 카드로
@@ -3356,6 +3482,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
             if (($tc['function']['name'] ?? '') === 'search_products') {
                 if (!empty($toolData['substitute'])) { $substitutes[] = $toolData['substitute']; }
                 if (!empty($toolData['similar'])) { $similars[] = $toolData['similar']; }   // 맞는 규격이 없어 유사 제품 표(2026-11-26)
+                if (str_contains((string) ($toolData['note'] ?? ''), AI_NO_MATCH_TEXT)) { $noMatch = true; }   // 일치하는 상품 없음 고정 문장(12-17)
                 $missingRegs = (array) ($toolData['missing_registered'] ?? []);   // 이번 턴 마지막 검색의 표에 없는 형태 말 등록 규격
                 if ($lowestNote !== '') { $toolData['note'] = trim($lowestNote . ' ' . (string) ($toolData['note'] ?? '')); }
             }
@@ -3427,7 +3554,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $responseText = rag_strip_place_inference($responseText);
     $responseText = rag_fix_area_question($responseText, $categoryKey === 'pavement' && ai_install_runs_enabled() && rag_is_curb_only($messages) ? 'curb' : (string) $categoryKey);   // 길이로 까는 자재에 면적(㎡)을 물으면 그 자재 치수로(운영 상담 #224·#226)   // '식당 주방은 보행자 전용 구역이므로' 같은 장소 상식 근거(운영 상담 #224·#226)
     $responseText = rag_substitute_note($responseText, $substitutes);   // 대체품 표: GPT 가 따로 말한 '수로용 제외' 문장은 빼고 서버 안내를 한 번만(운영 상담 #193·#227)
-    $responseText = rag_similar_lead($responseText, $similars);   // 유사 제품 표: 첫 문장 고정(사용자 요청 11-26)
+    $responseText = rag_similar_lead($responseText, $similars, $style);   // 유사 제품 표: 첫 문장 고정(사용자 요청 11-26, 문장 = 톤 가이드 5-2)
+    if ($noMatch && !$turnCards && !$similars && !$substitutes) {
+        $responseText = rag_no_match_lead($responseText);   // 일치하는 상품 없음: 고정 문장을 서버가 글자 그대로(톤 가이드 5-2, 마스터님 12-17)
+    }
     $matMakers = [];
     foreach ($events as $ev) { if (($ev['type'] ?? '') === 'material_sources') { $matMakers = array_merge($matMakers, array_column((array) ($ev['sources'] ?? []), 'maker')); } }
     if ($matMakers) { $responseText = rag_strip_source_phrases($responseText, $matMakers); }   // 제조사 출처는 화면 하단에만(2026-11-12)
@@ -3448,7 +3578,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     // 두 상담 같은 단위 규칙(사용자 결정 11-26, A14): 길이·설치 길이만 m, 폭·높이·두께 등은 mm('폭 0.3m' → '폭 300mm'), 예시 붙은 질문의 '(mm)' 표시 빼기
     if (function_exists('quick_reply_units')) { $responseText = quick_reply_units($responseText); }
     if ($style === 'quick') { $responseText = quick_reply_tidy($responseText); }
-    $responseText = rag_natural_phrases($responseText);   // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(12-09)
+    $responseText = rag_natural_phrases($responseText);
+    if (ai_tone_guide_enabled()) { $responseText = rag_tone_terms($responseText); }   // '예상 운임' → '예상 운반비'(톤 가이드 표준 용어, 12-17)   // '동일한 예상 자재비를 갖고 있습니다' → '예상 자재비가 동일합니다'(12-09)
     if (ai_quick_pick_table_enabled()) { $responseText = rag_strip_region_ask($responseText); }
     if ($style === 'quick' && ai_quick_pick_table_enabled() && in_array('product_cards', array_column($events, 'type'), true)) { $responseText = rag_quick_pick_tidy($responseText); }   // 추천 표가 보이면 글의 제품 나열 빼기(12-09)   // 답 글의 배송 지역·운임 묻기 빼기(마스터님 12-09, 두 상담)   // '견적서는 화면에 이미 표시되고 있으며' 같은 화면 안내 말 빼기(운영 시험 11-24)
     if ($turnCards && !array_filter($turnCards, static fn($c) => (int) ($c['price_member'] ?? $c['price_b2c'] ?? 0) > 0)) {

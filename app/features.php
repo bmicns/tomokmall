@@ -87,7 +87,7 @@ function ai_install_runs_enabled(?bool $set = null): bool
 }
 
 // 맞는 규격이 없을 때 유사 제품 표(사용자 요청 2026-11-26) — 폭·길이가 다르면 가장 가까운 등록 치수, 반드시 지킬 규격(spec_strict, 포장 블록 두께 제외)이 없으면
-// 같은 품목의 다른 규격, 필요한 하중 등급이 없으면 한 단계 높은 등급을 '해당 규격의 제품이 없습니다. 대신 아래에 유사한 제품을 추천해드립니다.'와 함께 표로.
+// 같은 품목의 다른 규격, 필요한 하중 등급이 없으면 한 단계 높은 등급을 '요청하신 조건과 일치하는 상품이 없어 대안으로 상품을 안내해 드립니다.'(톤 가이드 5-2, 12-17)와 함께 표로.
 // 차량용 포장 블록 두께(80T·공공 차도 100T)보다 얇은 제품·낮은 하중 등급은 유사 제품으로도 보이지 않는다(안전 규칙 그대로).
 // false: 반영 전처럼 표 없이 안내만. 가격·단가·계산식은 관계없이 그대로
 const FEATURE_AI_SIMILAR_PRODUCTS = true;
@@ -111,6 +111,19 @@ function ai_quick_pick_table_enabled(?bool $set = null): bool
     static $override = null;
     if ($set !== null) { $override = $set; }
     return $override ?? FEATURE_AI_QUICK_PICK_TABLE;
+}
+
+// AI 상담 톤앤매너 가이드(마스터님 12-17, docs/03-analysis/ai-tone/) — 두 상담 프롬프트에 말투 기준 구역(브랜드 성격·상담별 톤·표준 용어·정해진 문장)을 붙이고
+// 어긋나는 옛 지시 문장을 바꾼다(app/rag.php RAG_TONE_*), 답 글의 '예상 운임' → '예상 운반비'. false: 프롬프트·답 글 후처리는 반영 전 그대로
+// (서버가 넣는 고정 문장 — 일치 없음·대안·비교견적·사진 오류·첫 인사 — 은 스위치와 관계없이 새 문장). 가격·수량·하중 판정·안전 규칙은 관계없이 그대로
+const FEATURE_AI_TONE_GUIDE = true;
+
+/** 톤앤매너 가이드 프롬프트 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_tone_guide_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_TONE_GUIDE;
 }
 
 // 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)

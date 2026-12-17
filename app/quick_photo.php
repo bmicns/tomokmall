@@ -20,6 +20,9 @@ const QUICK_PHOTO_PROMPT    = "건축·토목 자재 견적서 또는 자재 목
     . "사람 이름·상호·회사명·전화번호·팩스·주소·이메일·사업자번호·계좌·도장은 절대 적지 않는다. 단가·금액·합계도 적지 않는다. "
     . "견적서·자재 목록이 아니면 items 를 빈 배열로 하고 note 에 '자재 목록이 아닙니다'. 품목은 많아도 " . QUICK_PHOTO_MAX_ITEMS . "개까지.";
 
+/** 견적서·사진 인식 실패 고정 문장(톤 가이드 5-2, 마스터님 12-17 — 비교견적·사진 담기 공통) */
+const QUICK_PHOTO_UNREADABLE = '견적서 내용을 정확하게 확인하기 어렵습니다. 견적서의 글자와 숫자가 선명하게 보이도록 다시 촬영하여 첨부해 주세요.';
+
 /**
  * base64(또는 data URL) → 확인된 이미지 [바이트, MIME] 또는 오류 문장 (순수 함수).
  * @return array{ok:bool, bytes?:string, mime?:string, error?:string}
@@ -30,19 +33,19 @@ function quick_photo_decode(string $data): array
         $data = (string) substr($data, (int) strpos($data, ',') + 1);
     }
     if ($data === '' || strlen($data) > (int) ceil(QUICK_PHOTO_MAX_BYTES * 4 / 3) + 8) {
-        return ['ok' => false, 'error' => '사진은 10MB 이하로 올려 주세요.'];
+        return ['ok' => false, 'error' => '사진은 10MB 이하의 파일로 첨부해 주세요.'];
     }
     $bytes = base64_decode($data, true);
     if ($bytes === false || $bytes === '') {
-        return ['ok' => false, 'error' => '사진을 읽을 수 없습니다. 다시 올려 주세요.'];
+        return ['ok' => false, 'error' => '사진을 인식할 수 없습니다. 선명한 사진으로 다시 첨부해 주세요.'];
     }
     if (strlen($bytes) > QUICK_PHOTO_MAX_BYTES) {
-        return ['ok' => false, 'error' => '사진은 10MB 이하로 올려 주세요.'];
+        return ['ok' => false, 'error' => '사진은 10MB 이하의 파일로 첨부해 주세요.'];
     }
     $info = @getimagesizefromstring($bytes);
     $mime = is_array($info) ? (string) ($info['mime'] ?? '') : '';
     if (!in_array($mime, ['image/jpeg', 'image/png'], true)) {
-        return ['ok' => false, 'error' => 'jpg·png 사진만 올릴 수 있습니다.'];
+        return ['ok' => false, 'error' => 'JPG 또는 PNG 형식의 사진만 첨부할 수 있습니다.'];
     }
     return ['ok' => true, 'bytes' => $bytes, 'mime' => $mime];
 }
@@ -98,10 +101,10 @@ function quick_photo_items_text(string $json): array
 {
     $items = quick_photo_items($json);
     if ($items === null) {
-        return ['ok' => false, 'error' => '사진에서 품목을 읽지 못했습니다. 더 밝고 반듯하게 찍어 다시 올려 주세요.'];
+        return ['ok' => false, 'error' => QUICK_PHOTO_UNREADABLE];
     }
     if (!$items) {
-        return ['ok' => false, 'error' => '사진에서 자재 품목을 찾지 못했습니다. 견적서나 자재 목록 사진인지 확인해 주세요.'];
+        return ['ok' => false, 'error' => QUICK_PHOTO_UNREADABLE];
     }
     $lines = [];
     foreach ($items as $i => $it) { $lines[] = ($i + 1) . ') ' . quick_photo_item_line($it); }
@@ -134,7 +137,7 @@ function quick_photo_reply_text(int $read, int $added, array $missing, bool $has
     $lines = [];
     $lines[] = $added > 0
         ? "사진에서 {$read}개 품목을 읽어 {$added}개를 이 창의 목록에 담았습니다. 수량은 사진에 적힌 대로 넣었고, 금액은 사진 속 단가가 아닌 저희 판매가로 계산했습니다."
-        : "사진에서 {$read}개 품목을 읽었지만 같은 품명·규격의 상품을 찾지 못해 담지 못했습니다.";
+        : "사진에서 {$read}개 품목을 확인했지만 일치하는 상품이 없어 담지 못했습니다.";
     if ($missing) {
         $lines[] = '확인 필요(같은 상품을 찾지 못했거나 읽기 애매함):';
         foreach ($missing as $m) { $lines[] = '- ' . $m; }

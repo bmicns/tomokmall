@@ -265,12 +265,16 @@ ok('부가세 포함 단가 → 별도(10,450 → 9,500)', $b['rows'][0]['theirs
 ok('합계: 단가 있는 같은 제품만(경계석 30개) — 없는 상품·단가 없는 줄 제외', $b['totals'] === ['their' => 285000, 'our' => 276000, 'gap' => -9000, 'pct' => 3.2] && $b['no_price'] === 1, $b['totals']);
 ok('없는 상품 줄에 대안', array_column($b['miss'][0]['alts'], 'product_id') === [20, 21, 23, 24]);
 $sum = cmp_summary($b, 'text');
-ok('안내 글: 확인한 수·제외·단가 없음·부가세·10개 넘음(회원 등급 이름 없음 — 12-10)', str_starts_with($sum, '견적서에서 확인한 4개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.')
+ok('안내 글(톤 가이드 5-2, 12-17): 일부 일치·제외·단가 없음·부가세·10개 넘음(회원 등급 이름 없음 — 12-10)', str_starts_with($sum, '견적서에서 확인한 4개 품목 중 2개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.')
     && !str_contains($sum, '회원가')
-    && str_contains($sum, '일치하는 상품이 없는 2개 품목은 금액 비교에서 제외했습니다.') && str_contains($sum, '단가가 없는 1개 품목')
-    && str_contains($sum, '부가세 포함 금액으로 확인되어') && str_contains($sum, '나눠 찍어'), $sum);
-ok('안내 글: 고객이 답한 부가세', str_contains(cmp_summary($b, 'answer'), '부가세 포함 금액이라고 하셔서')
-    && str_contains(cmp_summary(['vat' => 'ex'] + $b, 'answer'), '부가세 별도 금액으로 비교했습니다.') && !str_contains(cmp_summary(['tier' => 'corporate'] + $b, ''), '회원가'));
+    && str_contains($sum, '일치하는 상품이 없는 2개 품목은 금액 비교에서 제외했습니다.') && str_contains($sum, '견적서에 단가가 기재되지 않은 1개 품목은 구매 단가만 표시하고 금액 비교에서 제외했습니다.')
+    && str_contains($sum, '견적서에 부가세 포함 금액으로 표기되어 있어 부가세를 제외한 금액으로 비교했습니다.') && str_contains($sum, '사진 한 장당 최대 10개 품목까지 확인할 수 있습니다. 나머지 품목은 나누어 촬영한 후 다시 첨부해 주세요.'), $sum);
+ok('안내 글: 전체 일치·일치 없음·가격 비교 불가(톤 가이드 5-2)',
+    str_starts_with(cmp_summary(['miss' => [], 'no_price' => 0] + $b, ''), '견적서의 ' . count($b['rows']) . '개 품목과 일치하는 상품을 모두 찾아 금액을 비교했습니다.')
+    && cmp_summary(['rows' => [], 'no_price' => 0, 'unit_diff' => 0, 'more' => false] + $b, '') === '견적서에서 확인한 ' . count($b['miss']) . '개 품목과 일치하는 상품이 없습니다.'
+    && str_starts_with(cmp_summary(['miss' => [], 'no_price' => count($b['rows']), 'more' => false] + $b, ''), '일치하는 상품은 있으나 가격 정보가 없어 금액 비교가 어렵습니다. 견적서에 상품별 단가를 기재한 후 다시 첨부해 주세요.'));
+ok('안내 글: 고객이 답한 부가세', str_contains(cmp_summary($b, 'answer'), '말씀하신 대로 부가세를 제외한 금액으로 비교했습니다.')
+    && str_contains(cmp_summary(['vat' => 'ex'] + $b, 'answer'), '부가세를 제외한 금액을 기준으로 비교했습니다.') && !str_contains(cmp_summary(['tier' => 'corporate'] + $b, ''), '회원가'));
 ok('단위 표기: m2·M2·㎡ → m², m3·㎥ → m³, 그 밖은 그대로', cmp_unit_text('m2') === 'm²' && cmp_unit_text(' M2 ') === 'm²' && cmp_unit_text('㎡') === 'm²'
     && cmp_unit_text('m^2') === 'm²' && cmp_unit_text('m3') === 'm³' && cmp_unit_text('㎥') === 'm³' && cmp_unit_text('m') === 'm' && cmp_unit_text('개') === '개' && cmp_unit_text('m²') === 'm²');
 ok("안내 글에 ' · ' 묶음 없음", !str_contains($sum, ' · '));
@@ -291,7 +295,7 @@ ok('안내 글: 판매 단위를 바꿔 비교한 품목은 쓰지 않음(12-11)
 $puRoll = ['items' => [['unit' => '롤'] + $pu['items'][0]]] + $pu;
 $bu3 = cmp_build($puRoll, 'ex', 'customer', static fn() => $clayEa, static fn() => [$clayEa], $priceOf);
 ok('맞출 수 없는 단위(롤 ↔ 개)는 그 줄만 금액 비교에서 뺌(합계 0, 우리 단위 표시)', !empty($bu3['rows'][0]['unit_diff']) && $bu3['rows'][0]['our_unit'] === '개' && $bu3['totals']['their'] === 0 && $bu3['unit_diff'] === 1 && $bu3['unit_conv'] === 0
-    && str_contains(cmp_summary($bu3, ''), '판매 단위를 맞출 수 없는 1개 품목은 금액 비교에서 제외했습니다.'), $bu3['rows'][0] ?? null);
+    && str_contains(cmp_summary($bu3, ''), '판매 단위가 달라 직접 비교할 수 없는 1개 품목은 금액 비교에서 제외했습니다.'), $bu3['rows'][0] ?? null);
 // 배수: 낱개 ↔ m²(블록 한 장 넓이), 낱개 ↔ m(한 개 길이)만
 $clayItem = ['name' => '점토블럭', 'spec' => '230×114×60T'];
 ok('배수 낱개 → m²: 한 장 넓이(230×114 = 0.02622m²), m² → 낱개는 그 역수', abs(cmp_unit_factor('ea', 'm2', $clayM2, $clayItem) - 0.02622) < 1e-9 && abs(cmp_unit_factor('m2', 'ea', $clayEa, $clayItem) - 1 / 0.02622) < 1e-6);
@@ -395,7 +399,7 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     ok('비교 표(compare_quote): 같은 제품 1줄·없는 상품 1줄·개인회원가', ($d['ok'] ?? false) && ($ev['type'] ?? '') === 'compare_quote' && count($ev['rows'] ?? []) === 1
         && count($ev['miss'] ?? []) === 1 && ($ev['tier'] ?? '') === 'customer' && ($ev['rows'][0]['theirs'] ?? 0) === 999999, $d);
     ok("'나' 글은 비교견적 앞머리(화면은 '견적서 사진 1장')", str_starts_with((string) ($d['asked'] ?? ''), CMP_PREFIX));
-    ok('안내 글: 시안 문장', str_contains((string) ($d['text'] ?? ''), '견적서에서 확인한 2개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.'), $d['text'] ?? '');
+    ok('안내 글: 시안 문장', str_contains((string) ($d['text'] ?? ''), '견적서에서 확인한 2개 품목 중 1개 품목과 일치하는 상품을 찾아 금액을 비교했습니다.'), $d['text'] ?? '');
     $r1 = json_decode((string) @file_get_contents("{$tmp}/req-1.json"), true);
     $h1 = json_decode((string) @file_get_contents("{$tmp}/hdr-1.json"), true);
     ok('CLOVA 요청: V2·표 추출·사진 base64·비밀키 머리글', ($r1['version'] ?? '') === 'V2' && ($r1['enableTableDetection'] ?? false) === true
@@ -436,7 +440,7 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     $d = $post(['action' => 'compare_vat', 'sid' => $vsid, 'answer' => 'in'], $cookie);
     $ev = $d['events'][0] ?? [];
     ok("답 '포함' → 부가세 뺀 단가로 비교(999,999 → 909,090)·외부 호출 없음", ($d['ok'] ?? false) && ($ev['type'] ?? '') === 'compare_quote' && ($ev['vat'] ?? '') === 'in'
-        && ($ev['rows'][0]['theirs'] ?? 0) === 909090 && str_contains((string) $d['text'], '부가세 포함 금액이라고 하셔서') && !is_file("{$tmp}/n"), $d);
+        && ($ev['rows'][0]['theirs'] ?? 0) === 909090 && str_contains((string) $d['text'], '말씀하신 대로 부가세를 제외한 금액으로 비교했습니다.') && !is_file("{$tmp}/n"), $d);
     ok('세션의 읽은 품목은 지움', !isset($sess()['qc_cmp_' . $vsid]));
     $d = $post(['action' => 'compare_vat', 'sid' => $vsid, 'answer' => 'ex'], $cookie);
     ok('두 번 답하면 안내(다시 올려 주세요)', ($d['ok'] ?? null) === false && str_contains((string) ($d['error'] ?? ''), '다시 올려'), $d);
@@ -444,7 +448,7 @@ $r = json_decode(file_get_contents("$d/responses.json"), true); header("Content-
     echo "[API — 읽기 실패]\n";
     $mockSeq([json_encode(['images' => [['inferResult' => 'FAILURE']]])]);
     $d = $post(['action' => 'photo', 'sid' => $sid, 'image' => $png, 'consent' => true], $cookie);
-    ok('글을 못 읽은 사진 → 다시 찍어 올려 달라는 안내', ($d['ok'] ?? null) === false && str_contains((string) ($d['error'] ?? ''), '품목'), $d);
+    ok('글을 못 읽은 사진 → 인식 실패 고정 문장(톤 가이드 5-2)', ($d['ok'] ?? null) === false && ($d['error'] ?? '') === QUICK_PHOTO_UNREADABLE, $d);
 
     $del = $pdo->prepare("DELETE FROM chat_logs WHERE session_key IN (?, ?, ?)");
     $del->execute([$sid, $vsid, $gsid]);

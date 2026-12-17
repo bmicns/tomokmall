@@ -359,7 +359,7 @@ function renderQuoteDraft(q, container) {
 /** 답을 받지 못했을 때 고객 문구 — 기술 용어 없이(서버 app/rag.php rag_customer_error_text 와 같은 문장). 로그인 계정(카카오톡 안내 스크립트가 있음)은 카카오톡 채널 1:1 상담 끝말 */
 function aiFailText() {
   return typeof renderConsultCta === 'function'
-    ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해주시면 안내 도와드립니다.'
+    ? '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주시거나 하단의 카카오톡 채널 1:1 상담을 통해 문의해 주시면 안내 도와드립니다.'
     : '일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }
 

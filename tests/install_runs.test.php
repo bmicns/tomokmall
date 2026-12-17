@@ -151,7 +151,8 @@ echo "[질문 방식 — 공통 대화 지침]\n";
 $prompt = rag_build_prompt([['role' => 'user', 'content' => '그레이팅 필요해요']]);
 $quick  = rag_build_prompt([['role' => 'user', 'content' => '그레이팅 필요해요']], [], 'quick');
 $q1 = '설치 길이(m)를 알려 주세요. 여러 줄을 설치하는 경우 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
-ok('기존 상담 프롬프트에 질문 방식 구역 + 설치 길이 질문 문장', str_contains($prompt['system'], '=== 질문 방식') && str_contains($prompt['system'], $q1));
+ok('기존 상담 프롬프트에 질문 방식 구역 + 설치 길이 질문 문장(톤 가이드 켜면 일반 상담 기준 문장 — 12-17)', str_contains($prompt['system'], '=== 질문 방식')
+    && str_contains($prompt['system'], ai_tone_guide_enabled() ? '설치 길이는 어떻게 되나요? 여러 구간으로 나누어 설치하신다면 각 구간의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)' : $q1));
 ok('빠른 상담 프롬프트에도 같은 구역', str_contains($quick['system'], '=== 질문 방식') && str_contains($quick['system'], $q1));
 ok("프롬프트에 '~알고 계신가요?' 형식의 질문 예문 없음(금지 설명만)", preg_match_all('/알고 계신가요/u', $prompt['system']) === 1, preg_match_all('/알고 계신가요/u', $prompt['system']));
 ok('경계석은 면적이 아니라 설치 길이(필수 항목 분리)', str_contains($prompt['system'], '[경계석] 길이로 까는 자재다'));
