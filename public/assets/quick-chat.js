@@ -157,7 +157,7 @@
     const hello = aiRow('');
     hello.querySelector('.qc-a-text').innerHTML = PICK
       ? '안녕하세요. AI 빠른 상담입니다. 필요한 자재와 현장 조건을 알려 주세요. 상품 추천부터 필요 수량 계산, 견적 산출까지 빠르게 도와드립니다.'   // 첫 인사(톤 가이드 5-2, 마스터님 12-17)
-      : '필요한 자재를 편하게 말씀해 주세요. 맞는 제품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
+      : '필요한 자재를 편하게 말씀해 주세요. 맞는 상품을 찾아 <b>견적 목록</b>에 담고, 설치 길이·면적을 알려 주시면 수량도 맞춰 드려요. 여러 줄을 설치하면 각 줄의 길이를 알려 주세요. (예: 10m씩 2줄 또는 10m, 15m)';
     if (!state.msgs.length) {
       const start = document.createElement('div');
       start.innerHTML = '<div class="qc-start-label">이렇게 물어보세요</div><div class="qc-chips"></div>';
@@ -261,7 +261,7 @@
           <button type="button" class="qc-pick-add" data-act="add"${blocked ? ' disabled' : ''} aria-label="${esc(p.name)} 담기">담기</button>
         </li>`;
     }).join('');
-    box.innerHTML = `<div class="qc-picks-title">추천 제품</div><div class="qc-picks-head" aria-hidden="true"><span class="qc-ph-name">제품명</span><span class="qc-ph-price">가격</span><span class="qc-ph-rec">권장 수량</span><span class="qc-ph-add"></span></div><ul class="qc-picks-list">${rows}</ul>`;
+    box.innerHTML = `<div class="qc-picks-title">추천 상품</div><div class="qc-picks-head" aria-hidden="true"><span class="qc-ph-name">상품명</span><span class="qc-ph-price">가격</span><span class="qc-ph-rec">권장 수량</span><span class="qc-ph-add"></span></div><ul class="qc-picks-list">${rows}</ul>`;
     box.addEventListener('click', e => {
       const b = e.target.closest('button[data-act]');
       if (!b) return;
@@ -506,7 +506,7 @@
     reqBtn.disabled = false;
     if (!items.length) {
       frUi = null;
-      listBox.innerHTML = '<div class="qc-empty">아직 담은 제품이 없어요.<br>대화에서 자재를 물어보면 여기에 쌓여요.</div>';
+      listBox.innerHTML = '<div class="qc-empty">아직 담은 상품이 없어요.<br>대화에서 자재를 물어보면 여기에 쌓여요.</div>';
       return;
     }
     const rows = items.map(it => {
@@ -620,7 +620,7 @@
       quote.items = (quote.items || []).filter(x => (parseInt(x.product_id, 10) || 0) !== pid);
       listSeq++; syncBadge(); renderList(); tabList.focus();
       listChange({ action: 'remove', product_id: pid }, '빼지 못했어요. 다시 시도해 주세요.')
-        .then(d => { if (d && d.ok) toast((it ? it.name : '제품') + ' 뺐어요'); });
+        .then(d => { if (d && d.ok) toast((it ? it.name : '상품') + ' 뺐어요'); });
     } else if (act === 'frtip') {
       const tip = b.parentNode.querySelector('.qc-tip');
       const on = !tip.classList.contains('is-on');
@@ -634,7 +634,7 @@
     // 비회원은 견적 요청 불가(2026-12-02) — 이 화면에서 로그인 창만 띄운다(app/layout.php openAuthModal)
     if (window.TM_GUEST && typeof window.openAuthModal === 'function') { window.openAuthModal('login'); return; }
     if (!quote || !(quote.items || []).some(it => (parseInt(it.quantity, 10) || 0) > 0)) {
-      toast('수량이 있는 제품을 먼저 담아 주세요');
+      toast('수량이 있는 상품을 먼저 담아 주세요');
       return;
     }
     busy = true; reqBtn.disabled = true;
@@ -965,7 +965,7 @@
     const rows = ev.rows || [], miss = ev.miss || [];
     const tb = document.createElement('table');
     tb.className = 'cq-tb';
-    tb.innerHTML = '<thead><tr><th scope="col">제품명 / 규격</th><th scope="col" class="cq-qt">수량</th><th scope="col" class="cq-pc">견적서 단가</th><th scope="col" class="cq-pc">구매 단가</th><th scope="col" class="cq-ac"><span class="qc-sr">담기</span></th></tr></thead>';
+    tb.innerHTML = '<thead><tr><th scope="col">상품명 / 규격</th><th scope="col" class="cq-qt">수량</th><th scope="col" class="cq-pc">견적서 단가</th><th scope="col" class="cq-pc">구매 단가</th><th scope="col" class="cq-ac"><span class="qc-sr">담기</span></th></tr></thead>';
     const tbody = document.createElement('tbody');
     rows.forEach(r => {
       const tr = document.createElement('tr');
@@ -1019,7 +1019,7 @@
   // 화면에서 숨김(마스터님 12-10 17시 — 기능 코드·접수 API·관리자 화면은 그대로 둠). 다시 보이게 하려면 true
   const CMP_REPORT_ON = false;
   const SVG_SIREN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18v-5a5 5 0 0 1 10 0v5"/><path d="M5 18h14v3H5z"/><path d="M12 2v2M4.5 5.5l1.4 1.4M19.5 5.5l-1.4 1.4M2 12h2M20 12h2"/><path d="M10 13a2 2 0 0 1 2-2"/></svg>';
-  const RP_REASONS = [['read', '품목명·규격을 잘못 읽었어요'], ['num', '수량·단가를 잘못 읽었어요'], ['match', '다른 제품이 찾아졌어요'], ['etc', '기타']];
+  const RP_REASONS = [['read', '품목명·규격을 잘못 읽었어요'], ['num', '수량·단가를 잘못 읽었어요'], ['match', '다른 상품이 찾아졌어요'], ['etc', '기타']];
   const RP_MEMO_MAX = 200;
   function reportRow(ev) {
     const row = document.createElement('div');

@@ -104,7 +104,7 @@ function renderConsultCta(container, opts) {
     <p class="consult-cta-hours">${CONSULT_HOURS_TEXT}</p>` : `
     <div class="consult-cta-head">
       <svg width="${opts && opts.compact ? 16 : 18}" height="${opts && opts.compact ? 16 : 18}" viewBox="0 0 24 24" fill="none" stroke="#004EA1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13a8 8 0 0 1 16 0"></path><rect x="3" y="13" width="4" height="6" rx="1.5"></rect><rect x="17" y="13" width="4" height="6" rx="1.5"></rect><path d="M19 19c0 1.5-2 2.5-5 2.5"></path></svg>
-      <span class="consult-cta-title">어떤 제품이 맞는지 확신이 서지 않으세요?</span>
+      <span class="consult-cta-title">어떤 상품이 맞는지 확신이 서지 않으세요?</span>
     </div>
     <p class="consult-cta-desc">카카오톡 채널을 통해 문의를 남겨 주시면 담당자가 1:1로 상담을 도와드립니다.</p>
     <button type="button" class="consult-cta-btn">${CONSULT_KAKAO_SVG}<span>카카오톡 채널 1:1 상담하기</span></button>

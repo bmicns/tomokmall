@@ -250,7 +250,7 @@ function quick_chat_list_quote(): array
 function quick_chat_estimate_text(array $m): string
 {
     if ($m['empty']) {
-        return '아직 이 창에 담긴 제품이 없습니다. 자재·규격·수량을 먼저 알려 주세요.';
+        return '아직 이 창에 담긴 상품이 없습니다. 자재·규격·수량을 먼저 알려 주세요.';
     }
     $skip = $m['skipped'] ? '수량이 정해지지 않아 옮기지 않은 품목: ' . implode(', ', $m['skipped']) . ' — 필요하신 수량을 알려 주세요.' : '';
     if ($m['moved'] === 0) {
@@ -363,7 +363,7 @@ if ($action === 'add') {
     $st  = $pid > 0 && db() ? db()->prepare('SELECT id FROM products WHERE id = ? AND is_active = 1') : null;
     if ($st) { $st->execute([$pid]); }
     if (!ai_quick_pick_table_enabled() || !$st || !$st->fetchColumn() || $qty < 0 || $qty > 99999) {
-        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 제품입니다.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '지금은 담을 수 없는 상품입니다.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $list = cart_session_read();
@@ -382,7 +382,7 @@ if ($action === 'qty' || $action === 'remove') {
     $list = cart_quick_list_edit(cart_session_read(), $pid, $qty);
     if ($list === null) {
         if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }
-        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '견적 목록에 없는 제품입니다.', 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'sid' => $sid, 'error' => '견적 목록에 없는 상품입니다.', 'quote' => quick_chat_list_quote()], JSON_UNESCAPED_UNICODE);
         exit;
     }
     cart_session_write($list);

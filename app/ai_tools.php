@@ -1600,11 +1600,27 @@ function ai_dims_by_name(array $rows, string $k): array
     return $out;
 }
 
-/** 치수 조건 0건 안내 문구 (순수 함수) — 확인된 등록 치수가 있으면 함께. $dims [상품명 => 치수 목록], $axisName '폭'·'길이' */
+/**
+ * 검색어 → 고객에게 말할 상품 이름 (순수 함수, 톤 가이드 1장 5번 — 마스터님 12-17): 검색어를 이어 붙이지 않고 쇼핑몰 말 순서로.
+ * 하중 등급 낱말(중하중·안전중하중·경하중 등)은 빼고(등급은 '○○용으로 분류된'으로 따로 말함), '…용' 낱말은 앞으로 — '그레이팅 수로용' → '수로용 그레이팅'.
+ */
+function ai_query_phrase(string $query): string
+{
+    $toks = preg_split('/\s+/u', trim((string) preg_replace('/(?:안전)?(?:초?중|경|보행|승용|대형)하중/u', ' ', $query))) ?: [];
+    $toks = array_values(array_filter($toks, static fn($t) => $t !== ''));
+    $use  = array_values(array_filter($toks, static fn($t) => mb_strlen($t) >= 2 && str_ends_with($t, '용')));
+    $rest = array_values(array_filter($toks, static fn($t) => !(mb_strlen($t) >= 2 && str_ends_with($t, '용'))));
+    $p = trim(implode(' ', array_merge($use, $rest)));
+    return $p !== '' ? $p : trim($query);
+}
+
+/** 치수 조건 0건 안내 문구 (순수 함수, 문장 = 톤 가이드 12-17) — 확인된 치수가 있으면 함께. $dims [상품명 => 치수 목록], $axisName '폭'·'길이' */
 function ai_dim_no_match_text(string $query, string $cond, array $dims, string $axisName): string
 {
-    return "{$cond}로 확인된 '{$query}' 제품이 없습니다. 조건이 다른 제품은 보여 드리지 않았습니다."
-        . ($dims ? ' 등록된 ' . ($axisName === '길이' ? '길이는 ' : '폭은 ') . ai_format_widths($dims) . '입니다. 규격을 다시 확인해 주세요.' : '');
+    $p = ai_query_phrase($query);
+    return "{$cond}인 {$p}" . ai_josa($p, '과', '와') . ' 일치하는 상품이 없습니다. 조건이 다른 상품은 보여 드리지 않았습니다.'
+        . ($dims ? ' 확인된 ' . ($axisName === '길이' ? '길이는 ' : '폭은 ') . ai_format_widths($dims) . '입니다.' : '')
+        . ' 다른 규격이나 조건으로 다시 찾아 드릴까요?';
 }
 
 /** 등록 치수·가까운 치수를 고를 때 보는 후보 수 — 같은 검색어 상품 전체를 보려고 넉넉히(80 이면 업체가 늘었을 때 가벼운 등급 이름만 남아 차량 조건 뒤 0개, 운영 시험 11-27) */
@@ -1837,20 +1853,24 @@ function ai_is_channel_cover_query(string $query): bool
         && preg_match('/맨홀|집수정/u', $query) !== 1;
 }
 
-/** 같은 폭의 같은 등급 그레이팅으로 바꿔 보여 줄 때의 안내 (순수 함수) — $cond '폭 500mm'. 높은 등급만 있었거나($heavier) 이미 보여 준 제품뿐이었을 때($excludedNames) */
+/**
+ * 같은 폭의 같은 등급 그레이팅으로 바꿔 보여 줄 때의 안내 (순수 함수) — $cond '폭 500mm'. 높은 등급만 있었거나($heavier) 이미 보여 준 제품뿐이었을 때($excludedNames).
+ * 문장 = 톤 가이드(마스터님 12-17): 검색어를 이어 붙이지 않고 '승용차용으로 분류된 수로용 그레이팅'처럼, 이유 먼저·'대안으로'.
+ */
 function ai_broadened_note(string $query, string $cond, string $traffic, array $heavier, array $excludedNames = []): string
 {
-    // 2026-11-12 사용자 요청: 제품 이름은 작은따옴표로, 이유를 먼저·'대안으로'로 이어 흐름이 보이게, 같은 말을 두 번 하지 않게
     $label = AI_TRAFFIC_CLASS_LABEL[$traffic] ?? '';
-    $q = "'{$query}'";
+    $p     = ai_query_phrase($query);
+    $what  = ($label !== '' ? "{$label}으로 분류된 " : '') . $p;
+    $alt   = '대안으로 같은 폭의 ' . ($label !== '' ? "{$label}으로 분류된 " : '') . '다른 그레이팅을 안내해 드립니다.';
     if ($excludedNames && !$heavier) {
-        return "{$label} {$q} 제품은 {$cond}에서 직전에 보여 드린 " . implode(', ', array_map(static fn($n) => "'{$n}'", array_slice($excludedNames, 0, 4)))
-            . " 외에는 없습니다. 대안으로 같은 폭의 다른 {$label} '그레이팅' 제품을 보여 드립니다.";
+        return "{$cond}인 {$what}" . ai_josa($p, '은', '는') . ' 직전에 보여 드린 ' . implode(', ', array_map(static fn($n) => "'{$n}'", array_slice($excludedNames, 0, 4)))
+            . " 외에 일치하는 상품이 없습니다. {$alt}";
     }
     $why = $heavier
-        ? ' 같은 폭의 ' . $q . ai_josa($query, '은', '는') . ' ' . implode(', ', array_map(static fn($l) => (string) preg_replace("/^([^(]+)/u", "'$1'", $l), ai_heavier_labels($heavier))) . '뿐이라 필요보다 높은 하중 등급이어서 표에서 뺐습니다.'
+        ? " 같은 폭의 {$p}" . ai_josa($p, '은', '는') . ' ' . implode(', ', array_map(static fn($l) => (string) preg_replace("/^([^(]+)/u", "'$1'", $l), ai_heavier_labels($heavier))) . '뿐이라 요청하신 등급보다 높은 하중 등급이어서 표에서 뺐습니다.'
         : '';
-    return "{$label} {$q} 제품은 {$cond}가 없습니다.{$why} 대안으로 같은 폭의 {$label} '그레이팅' 제품을 보여 드립니다.";
+    return "{$cond}인 {$what}" . ai_josa($p, '과', '와') . " 일치하는 상품이 없습니다.{$why} {$alt}";
 }
 
 /** 받침 유무로 조사 고르기 (순수 함수) — 한글 끝 글자 받침이 있으면 $withFinal('은'), 없으면 $without('는'). 한글이 아니면 '은(는)' 식 */
@@ -2134,9 +2154,9 @@ function ai_missing_terms_note(array $missing, string $cond = ''): string
     $cond = $cond !== '' ? "이 조건({$cond})" : '이 조건';
     $parts = [];
     foreach ($missing as $t => $widths) {
-        $parts[] = "'{$t}'이(가) 들어간 제품은 {$cond}에서 찾지 못해 표에 없습니다" . ($widths ? '(등록: ' . ai_format_widths($widths, 2) . ')' : '') . '.';
+        $parts[] = "요청하신 '{$t}' 상품은 {$cond}과 일치하는 상품이 없어 표에 없습니다" . ($widths ? '(확인된 규격: ' . ai_format_widths($widths, 2) . ')' : '') . '.';
     }
-    return implode(' ', $parts) . ' 표의 제품은 그 제품이 아닙니다.';
+    return implode(' ', $parts) . ' 표의 상품은 요청하신 상품과 다른 상품입니다.';   // 문장 = 톤 가이드(12-17)
 }
 
 /**
