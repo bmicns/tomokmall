@@ -202,6 +202,10 @@
 
 **코드 반영(12-17, 작업 브랜치 `claude/project-thread-lebmae`)**: 서버 고정 문장(일치 없음 `AI_NO_MATCH_TEXT`·대안 `AI_SIMILAR_LEAD`·높은 등급·비교견적 `cmp_summary` 5상황+7꼬리·사진 오류·인식 실패 `QUICK_PHOTO_UNREADABLE`·오류 문구 띄어쓰기·첫 인사 2곳)은 바로 교체, 일치 없음 턴은 `rag_no_match_lead` 가 답 첫머리에 고정 문장을 넣음. 프롬프트는 `app/rag.php` `RAG_TONE_COMMON_PROMPT`·`RAG_TONE_GENERAL_PROMPT`·`RAG_TONE_QUICK_PROMPT` 구역 + `RAG_TONE_SWAP`·`RAG_TONE_GENERAL_SWAP` 옛 문장 교체 + 답 글 `rag_tone_terms`('예상 운반비'), 스위치 `FEATURE_AI_TONE_GUIDE`. 아직 안 한 것: 화면 라벨 2차, `RAG_CLAIM_RE` 근거 있는 성능 표현 허용(지금은 보수적으로 계속 뺌), `ai_broadened_note`·`ai_missing_terms_note`·`ai_dim_no_match_text` 의 검색어를 이어 붙인 문장(표가 있는 턴), JS 고정 문구(견적 접수 카드·두께 미등록 상자).
 
+**코드 반영 2차(12-17 오후)**: 화면 라벨 표준 용어, 표가 나오는 턴 안내문 3종(`ai_query_phrase` — '승용차용으로 분류된 수로용 그레이팅'), JS 고정 문구(견적 접수 카드, 두께 미등록 상자)는 운영 반영(main `b20e1e5`, G261217-6KHWN).
+
+**성능 표현 근거 문장 대조(마스터님 12-17 15:01 결정 '근거 문장 대조')**: `app/rag.php` `RAG_CLAIM_EVIDENCE`·`rag_claim_supported`. 답의 성능 문장(내구성, 오래 사용, 튼튼, 균열 방지, 품질 우수)은 이번 턴 `material_info` 제조사 원문(`by_product`)에 같은 뜻의 문장이 있고, 근거 제품이 여럿이면 답 문장에 그 제품 이름이 있을 때만 남긴다. 그 밖에는 기존처럼 뺀다. '신뢰성이 높다', '신뢰할 수 있', '안심하고'는 근거가 있어도 뺀다. 하중과 차량 통행 문장(`RAG_LOAD_CLAIM_RE`)과 경계석 두께 기준은 기존 규칙 그대로다. 근거로 보지 않는 것: 토목몰이 쓴 분류 설명(`category_desc`), 국가표준 번호만 있는 `basics`. 상품 상세 설명과 공식 기준([L번호])은 지금 성능 근거 대조에 연결하지 않았다(답에 거의 쓰이지 않음, 필요해지면 추가).
+
 **v0.4에서 더해진 것**
 
 - 성능 및 하중 표현(v0.5 기준 네 가지 상태): 지금 `app/ai_tools.php` 1197 `ai_load_status` 는 근거를 '상품명 등급'과 '규격 표기(보도용, 차도용)'로 나눠 돌려주고, 877~878 에서 `load_check`(verified, unverified)로 넘긴다. 근거가 상품명 등급이면 "○○용으로 분류된 상품입니다.", 규격 표기면 "○○ 통행 용도로 명시된 상품입니다.", unverified 면 "차량 통행 가능 여부는 추가 확인이 필요합니다."로 연결한다. 제조사 확인값은 아직 데이터가 없어(A7 — 별도 표로 2단계, SQL 승인 따로) 그 전까지 '확인된 상품' 문장과 '적합한'은 답에 나오지 않는다. 판정 규칙은 바꾸지 않고 답 글의 표현만 바꾼다. `app/rag.php` 2419 `RAG_LOAD_CLAIM_RE` 가 '적합' 문장을 빼는 조건도 이 기준에 맞춘다. `app/ai_tools.php` 961 '필요보다 튼튼하고 가격이 높을 수 있습니다'는 "요청하신 등급보다 한 단계 높은 상품입니다."로.
