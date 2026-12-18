@@ -333,52 +333,124 @@ function render_header(string $title, string $mode = 'normal'): void
 </div>
 
 <!-- ── 회원가입 모달 ─────────────────────────────────── -->
+<!-- 기업회원 2단계(사업자 확인 → 회원 정보 입력)·카카오 우편번호 사업장 주소 — 시안 V6BizJoinAfter·Step2·Addr 확정(마스터님 12-18).
+     개인회원은 같은 창 모양으로 회원 정보 + 약관 동의 한 번에. 이용약관·처리방침 전문 칸은 회원가입 2안(11-30) 그대로(app/legal.php) -->
 <div class="auth-overlay" id="modal-register" onclick="if(event.target===this)closeAuthModal()">
-  <div class="auth-modal">
-    <button class="auth-modal-close" onclick="closeAuthModal()">×</button>
-    <div class="auth-modal-title">회원가입</div>
-    <div class="auth-modal-tabs">
-      <button class="auth-modal-tab active" onclick="switchRegTab(this,'customer')">개인회원</button>
-      <button class="auth-modal-tab" onclick="switchRegTab(this,'corporate')">기업회원</button>
+  <div class="rg-modal" role="dialog" aria-modal="true" aria-labelledby="m-reg-title">
+    <!-- 주소 검색(카카오 우편번호 — 창 안에 넣어 보여 줌) -->
+    <div class="rg-view" id="m-reg-addr-view" hidden>
+      <div class="rg-head">
+        <div class="rg-head-l">
+          <button class="rg-ib rg-ib-l" type="button" aria-label="뒤로" onclick="closeRegAddr()"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3L5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <h2>주소 검색</h2>
+        </div>
+        <button class="rg-ib" type="button" aria-label="닫기" onclick="closeRegAddr()"><span aria-hidden="true">×</span></button>
+      </div>
+      <div class="rg-addr-box" id="m-reg-addr-box"></div>
     </div>
-    <input type="hidden" id="m-reg-role" value="customer">
-    <div class="auth-modal-field">
-      <label class="auth-modal-label" id="m-reg-name-label">이름</label>
-      <input id="m-reg-name" type="text" class="auth-modal-input" placeholder="홍길동" maxlength="80" autocomplete="name">
+
+    <div class="rg-view" id="m-reg-main-view">
+      <div class="rg-head">
+        <h2 id="m-reg-title">회원가입</h2>
+        <button class="rg-ib" type="button" aria-label="닫기" onclick="closeAuthModal()"><span aria-hidden="true">×</span></button>
+      </div>
+      <div class="rg-body" id="m-reg-body">
+        <div class="rg-tabs" role="tablist">
+          <button class="rg-tab on" type="button" role="tab" aria-selected="true" id="m-reg-tab-customer" onclick="switchRegTab(this,'customer')">개인회원</button>
+          <button class="rg-tab" type="button" role="tab" aria-selected="false" id="m-reg-tab-corporate" onclick="switchRegTab(this,'corporate')">기업회원</button>
+        </div>
+        <input type="hidden" id="m-reg-role" value="customer">
+
+        <!-- 기업회원 1단계: 사업자 확인(국세청 진위확인·상태조회) -->
+        <div class="rg-part" id="m-reg-step1" hidden>
+          <div class="rg-steps"><b>1. 사업자 확인</b><span aria-hidden="true">›</span><span>2. 회원 정보 입력</span></div>
+          <div class="rg-sec">
+            <p class="rg-sec-t">사업자 정보</p>
+            <p class="rg-sec-d">사업자등록증에 적힌 내용 그대로 입력해 주세요. 국세청에 등록된 정보로 확인합니다.</p>
+            <div class="rg-f"><label for="m-reg-bizno">사업자등록번호<em>*</em></label>
+              <input id="m-reg-bizno" class="rg-in" type="text" inputmode="numeric" placeholder="숫자 10자리" maxlength="12" autocomplete="off" oninput="regBizNoInput(this)"></div>
+            <div class="rg-f"><label for="m-reg-ceo">대표자명<em>*</em></label>
+              <input id="m-reg-ceo" class="rg-in" type="text" placeholder="홍길동" maxlength="40" autocomplete="off" oninput="regBizChanged()">
+              <p class="rg-hint">공동대표인 경우 한 분의 성함만 입력해 주세요.</p></div>
+            <div class="rg-f"><label for="m-reg-open">개업일자<em>*</em></label>
+              <input id="m-reg-open" class="rg-in" type="text" inputmode="numeric" placeholder="예) 20200101" maxlength="8" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,8);regBizChanged()" onkeydown="if(event.key==='Enter')regVerifyBiz()">
+              <p class="rg-hint">사업자등록증의 개업연월일 8자리를 입력해 주세요.</p></div>
+            <button class="rg-bt rg-bt-l" type="button" id="m-reg-verify" onclick="regVerifyBiz()">사업자 확인</button>
+            <p class="rg-hint" id="m-reg-verifying" hidden>국세청에 확인하고 있습니다.</p>
+            <div class="rg-res" id="m-reg-res" role="status" hidden></div>
+            <button class="rg-tl" type="button" id="m-reg-reinput" onclick="regBizReinput()" hidden>사업자 정보 다시 입력</button>
+          </div>
+          <div class="rg-sec" id="m-reg-co-sec" hidden>
+            <div class="rg-f"><label for="m-reg-company">상호명<em>*</em></label>
+              <input id="m-reg-company" class="rg-in" type="text" placeholder="사업자등록증의 상호" maxlength="120" autocomplete="organization" oninput="regSyncNext()"></div>
+          </div>
+        </div>
+
+        <!-- 회원 정보(개인회원 전체 · 기업회원 2단계) -->
+        <div class="rg-part" id="m-reg-form">
+          <div class="rg-steps" id="m-reg-steps2" hidden><span>1. 사업자 확인</span><span aria-hidden="true">›</span><b>2. 회원 정보 입력</b></div>
+          <div class="rg-sec">
+            <p class="rg-sec-t" id="m-reg-info-title">회원 정보</p>
+            <div class="rg-f"><label for="m-reg-name" id="m-reg-name-label">이름<em>*</em></label>
+              <input id="m-reg-name" class="rg-in" type="text" placeholder="홍길동" maxlength="80" autocomplete="name"></div>
+            <div class="rg-f"><label for="m-reg-email">이메일<em>*</em></label>
+              <input id="m-reg-email" class="rg-in" type="email" placeholder="hong@example.com" maxlength="160" autocomplete="email"></div>
+            <div class="rg-f"><label for="m-reg-pw">비밀번호<em>*</em><span>(8자 이상)</span></label>
+              <input id="m-reg-pw" class="rg-in" type="password" placeholder="비밀번호" maxlength="100" autocomplete="new-password"></div>
+            <div class="rg-f"><label for="m-reg-pw2">비밀번호 확인<em>*</em></label>
+              <input id="m-reg-pw2" class="rg-in" type="password" placeholder="비밀번호 재입력" maxlength="100" autocomplete="new-password"></div>
+          </div>
+          <!-- 사업장 주소(기업회원만 — 마스터님 12-18 '가입 때 주소 받기'). 전화번호·기본 배송지는 계속 가입 때 받지 않음(11-27) -->
+          <div class="rg-sec" id="m-reg-addr-sec" hidden>
+            <p class="rg-sec-t">사업장 주소</p>
+            <div class="rg-f"><label for="m-reg-zip">우편번호<em>*</em></label>
+              <div class="rg-row"><input id="m-reg-zip" class="rg-in" type="text" readonly placeholder="주소 검색을 눌러 주세요" onclick="openRegAddr()"><button class="rg-bt rg-bt-l" type="button" onclick="openRegAddr()">주소 검색</button></div></div>
+            <div class="rg-addr-more" id="m-reg-addr-more" hidden>
+              <input id="m-reg-addr" class="rg-in" type="text" readonly aria-label="기본 주소">
+              <div class="rg-f"><label for="m-reg-addr-detail">상세주소</label>
+                <input id="m-reg-addr-detail" class="rg-in" type="text" placeholder="동, 호수 등 나머지 주소" maxlength="255" autocomplete="off"></div>
+            </div>
+          </div>
+          <div class="rg-sec">
+            <p class="rg-sec-t">약관 동의</p>
+            <div>
+              <div class="auth-legal-title" id="m-reg-terms-title">이용약관</div>
+              <div class="auth-legal-doc" id="m-reg-terms-doc" data-src="/terms.php?embed=1" data-full="/terms.php" tabindex="0" role="region" aria-labelledby="m-reg-terms-title"><p class="auth-legal-loading">불러오는 중...</p></div>
+              <label class="auth-legal-row auth-legal-row-first"><input type="checkbox" id="m-reg-agree-terms" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 이용약관의 내용에 동의합니다.</span></label>
+              <div class="auth-legal-title" id="m-reg-privacy-title">개인정보 처리방침</div>
+              <div class="auth-legal-doc" id="m-reg-privacy-doc" data-src="/privacy.php?embed=1" data-full="/privacy.php" tabindex="0" role="region" aria-labelledby="m-reg-privacy-title"><p class="auth-legal-loading">불러오는 중...</p></div>
+              <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-privacy" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 개인정보 처리방침의 내용에 동의합니다.</span></label>
+              <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-age" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 만 14세 이상입니다.</span></label>
+              <label class="auth-legal-row auth-legal-all"><input type="checkbox" id="m-reg-agree-all" onchange="toggleRegAgreeAll(this.checked)"><span>위 내용에 모두 동의합니다</span></label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 가입 완료 -->
+        <div class="rg-part rg-done" id="m-reg-done" hidden>
+          <svg width="48" height="48" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="#004EA1" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" stroke="#004EA1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3 id="m-reg-done-title">회원가입이 완료되었습니다</h3>
+          <p id="m-reg-done-text">로그인 후 이용해 주세요.</p>
+        </div>
+      </div>
+
+      <div class="rg-foot">
+        <div class="rg-foot-part" id="m-reg-foot1" hidden>
+          <button class="rg-bt rg-bt-p" type="button" id="m-reg-next" disabled onclick="regGoStep2()">다음</button>
+        </div>
+        <div class="rg-foot-part" id="m-reg-foot2">
+          <p class="rg-err" id="m-reg-err" role="alert" hidden></p>
+          <div class="rg-row">
+            <button class="rg-bt rg-bt-l rg-bt-44" type="button" id="m-reg-prev" onclick="regGoStep1()" hidden>이전</button>
+            <button class="rg-bt rg-bt-p is-off" type="button" id="m-reg-btn" onclick="doAuthRegister()" aria-disabled="true">가입하기</button>
+          </div>
+          <p class="rg-switch">이미 계정이 있으신가요? <a onclick="openAuthModal('login')">로그인</a></p>
+        </div>
+        <div class="rg-foot-part" id="m-reg-foot3" hidden>
+          <button class="rg-bt rg-bt-p" type="button" onclick="openAuthModal('login')">로그인</button>
+        </div>
+      </div>
     </div>
-    <div class="auth-modal-field" id="m-reg-company-wrap" style="display:none">
-      <label class="auth-modal-label">회사명</label>
-      <input id="m-reg-company" type="text" class="auth-modal-input" placeholder="(주)비엠아이씨앤에스" maxlength="120" autocomplete="organization">
-    </div>
-    <hr class="auth-modal-divider">
-    <div class="auth-modal-field">
-      <label class="auth-modal-label">이메일</label>
-      <input id="m-reg-email" type="email" class="auth-modal-input" placeholder="hong@example.com" maxlength="160" autocomplete="email">
-    </div>
-    <div class="auth-modal-field">
-      <label class="auth-modal-label">비밀번호 <span class="auth-opt-tag">(8자 이상)</span></label>
-      <input id="m-reg-pw" type="password" class="auth-modal-input" placeholder="비밀번호" maxlength="100" autocomplete="new-password">
-    </div>
-    <div class="auth-modal-field">
-      <label class="auth-modal-label">비밀번호 확인</label>
-      <input id="m-reg-pw2" type="password" class="auth-modal-input" placeholder="비밀번호 재입력" maxlength="100" autocomplete="new-password"
-        onkeydown="if(event.key==='Enter')doAuthRegister()">
-    </div>
-    <!-- 이용약관·개인정보 처리방침: 케이토목처럼 전문을 펼쳐 두고 동의(회원가입 2안, 사용자 결정 2026-11-30).
-         전화번호·주소는 가입 때 받지 않는다(견적·주문 때 받음 — 처리방침 제1조, 11-27 결정). 본문은 창을 열 때 불러온다(app/legal.php) -->
-    <hr class="auth-modal-divider auth-legal-divider">
-    <div class="auth-legal-title" id="m-reg-terms-title">이용약관</div>
-    <div class="auth-legal-doc" id="m-reg-terms-doc" data-src="/terms.php?embed=1" data-full="/terms.php" tabindex="0" role="region" aria-labelledby="m-reg-terms-title"><p class="auth-legal-loading">불러오는 중...</p></div>
-    <label class="auth-legal-row auth-legal-row-first"><input type="checkbox" id="m-reg-agree-terms" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 이용약관의 내용에 동의합니다.</span></label>
-    <div class="auth-legal-title" id="m-reg-privacy-title">개인정보 처리방침</div>
-    <div class="auth-legal-doc" id="m-reg-privacy-doc" data-src="/privacy.php?embed=1" data-full="/privacy.php" tabindex="0" role="region" aria-labelledby="m-reg-privacy-title"><p class="auth-legal-loading">불러오는 중...</p></div>
-    <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-privacy" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 개인정보 처리방침의 내용에 동의합니다.</span></label>
-    <label class="auth-legal-row"><input type="checkbox" id="m-reg-agree-age" onchange="syncRegAgree()"><span><span class="auth-legal-req">[필수]</span> 만 14세 이상입니다.</span></label>
-    <label class="auth-legal-row auth-legal-all"><input type="checkbox" id="m-reg-agree-all" onchange="toggleRegAgreeAll(this.checked)"><span>위 내용에 모두 동의합니다</span></label>
-    <p class="auth-modal-err" id="m-reg-err" role="alert"></p>
-    <p class="auth-modal-ok" id="m-reg-ok">가입 완료! 로그인 화면으로 이동합니다...</p>
-    <button class="auth-modal-btn auth-reg-btn is-off" id="m-reg-btn" onclick="doAuthRegister()" aria-disabled="true">가입하기</button>
-    <p class="auth-modal-switch">이미 계정이 있으신가요? <a onclick="openAuthModal('login')">로그인</a></p>
   </div>
 </div>
 
@@ -399,7 +471,7 @@ function openAuthModal(type) {
   ['login','register','admin'].forEach(function(t){ document.getElementById('modal-'+t).classList.remove('open'); });
   document.getElementById('modal-'+type).classList.add('open');
   document.body.style.overflow='hidden';
-  if(type==='register')loadRegLegalDocs();
+  if(type==='register'){loadRegLegalDocs();if(REG.step==='done')regResetAll();closeRegAddr();}
   setTimeout(function(){ var el=document.getElementById({login:'m-login-email',admin:'m-admin-email'}[type]||'m-reg-name'); if(el)el.focus(); },80);
 }
 function closeAuthModal() {
@@ -412,13 +484,150 @@ function switchAuthTab(btn) {
   btn.closest('.auth-modal-tabs').querySelectorAll('.auth-modal-tab').forEach(function(b){ b.classList.remove('active'); });
   btn.classList.add('active');
 }
+// 회원가입 창(기업회원 2단계 — 마스터님 12-18 시안 확정). 단계: 'cs'(개인회원) | 1 | 2 | 'done'
+var REG = { step: 'cs', bizOk: false, bizNo: '' };
+function regEl(id){ return document.getElementById(id); }
+function regShow(id, on){ var el=regEl(id); if(el) el.hidden=!on; }
+function regRender(){
+  var corp = regEl('m-reg-role').value === 'corporate', s = REG.step;
+  regShow('m-reg-step1', s === 1);
+  regShow('m-reg-form', s === 'cs' || s === 2);
+  regShow('m-reg-done', s === 'done');
+  regShow('m-reg-steps2', s === 2);
+  regShow('m-reg-addr-sec', s === 2);
+  regShow('m-reg-foot1', s === 1);
+  regShow('m-reg-foot2', s === 'cs' || s === 2);
+  regShow('m-reg-foot3', s === 'done');
+  regShow('m-reg-prev', s === 2);
+  regEl('m-reg-info-title').textContent = corp ? '담당자 정보' : '회원 정보';
+  regEl('m-reg-name-label').innerHTML = (corp ? '담당자명' : '이름') + '<em>*</em>';
+  regEl('m-reg-body').scrollTop = 0;
+}
 function switchRegTab(btn, role) {
-  btn.closest('.auth-modal-tabs').querySelectorAll('.auth-modal-tab').forEach(function(b){ b.classList.remove('active'); });
-  btn.classList.add('active');
-  document.getElementById('m-reg-role').value = role;
-  var isCorp = role === 'corporate';
-  document.getElementById('m-reg-company-wrap').style.display = isCorp ? '' : 'none';
-  document.getElementById('m-reg-name-label').textContent = isCorp ? '담당자명' : '이름';
+  document.querySelectorAll('#modal-register .rg-tab').forEach(function(b){ b.classList.remove('on'); b.setAttribute('aria-selected','false'); });
+  btn.classList.add('on'); btn.setAttribute('aria-selected','true');
+  regEl('m-reg-role').value = role;
+  REG.step = role === 'corporate' ? (REG.step === 2 ? 2 : 1) : 'cs';
+  regHideErr();
+  regRender();
+}
+function regGoStep1(){ REG.step = 1; regHideErr(); regRender(); }
+function regGoStep2(){
+  if (!REG.bizOk || !regEl('m-reg-company').value.trim()) return;
+  REG.step = 2; regHideErr(); regRender();
+  setTimeout(function(){ regEl('m-reg-name').focus(); }, 30);
+}
+function regSyncNext(){ regEl('m-reg-next').disabled = !(REG.bizOk && regEl('m-reg-company').value.trim()); }
+
+// 사업자등록번호: 숫자만 받아 123-45-67890 으로 자동 하이픈
+function regBizNoInput(el){
+  var d = el.value.replace(/\D/g,'').slice(0,10);
+  el.value = d.length > 5 ? d.slice(0,3)+'-'+d.slice(3,5)+'-'+d.slice(5) : (d.length > 3 ? d.slice(0,3)+'-'+d.slice(3) : d);
+  el.classList.remove('bad');
+  regBizChanged();
+}
+// 사업자등록번호 체크섬(서버 app/biz_verify.php 와 같은 규칙 — 국세청에 보내기 전 오타 걸러냄)
+function regBizNoValid(no){
+  var d = no.replace(/\D/g,'');
+  if (d.length !== 10 || d === '0000000000') return false;
+  var w=[1,3,7,1,3,7,1,3,5], s=0;
+  for (var i=0;i<9;i++) s += (+d[i])*w[i];
+  s += Math.floor((+d[8])*5/10);
+  return (10 - s%10)%10 === +d[9];
+}
+function regBizChanged(){ regShow('m-reg-res', false); }
+function regBizLock(on){
+  ['m-reg-bizno','m-reg-ceo','m-reg-open'].forEach(function(id){ regEl(id).readOnly = on; });
+  regShow('m-reg-verify', !on);
+  regShow('m-reg-reinput', on);
+  regShow('m-reg-co-sec', on);
+}
+var REG_ICON_OK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="#004EA1" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" stroke="#004EA1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var REG_ICON_NO = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="#C0392B" stroke-width="1.5"/><path d="M8 4.5v4.2" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.9" fill="#C0392B"/></svg>';
+function regBizResult(ok, lines){
+  var box = regEl('m-reg-res');
+  box.className = 'rg-res ' + (ok ? 'ok' : 'no');
+  box.innerHTML = (ok ? REG_ICON_OK : REG_ICON_NO) + '<div>' + lines.filter(Boolean).map(function(t){ var p=document.createElement('p'); p.textContent=t; return p.outerHTML; }).join('') + '</div>';
+  box.hidden = false;
+}
+async function regVerifyBiz(){
+  var noEl = regEl('m-reg-bizno'), no = noEl.value, ceo = regEl('m-reg-ceo').value.trim(), open = regEl('m-reg-open').value;
+  if (!regBizNoValid(no)) { noEl.classList.add('bad'); regBizResult(false, ['사업자등록번호 10자리를 정확히 입력해 주세요.']); return; }
+  if (!ceo) { regBizResult(false, ['대표자명을 입력해 주세요.']); return; }
+  if (!/^\d{8}$/.test(open)) { regBizResult(false, ['개업일자 8자리를 정확히 입력해 주세요.']); return; }
+  var btn = regEl('m-reg-verify');
+  btn.disabled = true; regShow('m-reg-verifying', true); regShow('m-reg-res', false);
+  var d = null;
+  try {
+    var r = await fetch('/api/auth/biz-verify.php', {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin',
+      body: JSON.stringify({b_no:no, ceo:ceo, open_date:open})});
+    d = await r.json().catch(function(){ return null; });
+  } catch (e) { d = null; }
+  btn.disabled = false; regShow('m-reg-verifying', false);
+  // 조회가 안 되면(네트워크·서버 오류 포함) 다음 단계로 가지 않는다(마스터님 12-18 '국세청 조회 안 될 때 가입 막기')
+  if (!d) { regBizResult(false, ['국세청 조회가 원활하지 않습니다. 잠시 후 다시 시도해 주세요.']); return; }
+  if (d.ok) {
+    REG.bizOk = true; REG.bizNo = no.replace(/\D/g,'');
+    regBizResult(true, [d.message, d.tax_type ? '과세유형 ' + d.tax_type : '']);
+    regBizLock(true); regSyncNext();
+    setTimeout(function(){ regEl('m-reg-company').focus(); }, 30);
+    return;
+  }
+  if (d.result === 'format') noEl.classList.add('bad');
+  regBizResult(false, [d.message, d.result === 'mismatch' ? '사업자등록번호, 대표자명, 개업일자를 다시 확인해 주세요.' : (d.result === 'closed' && d.end_dt ? '폐업일자 ' + d.end_dt : '')]);
+}
+function regBizReinput(){
+  REG.bizOk = false; REG.bizNo = '';
+  regBizLock(false); regShow('m-reg-res', false); regSyncNext();
+  regEl('m-reg-bizno').focus();
+}
+
+// 사업장 주소: 카카오(다음) 우편번호 서비스를 창 안에 넣어 보여 준다(키 없음 — postcode.map.kakao.com/guide)
+function regLoadPostcode(cb){
+  if (window.daum && window.daum.Postcode) { cb(); return; }
+  var s = document.createElement('script');
+  s.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  s.onload = cb;
+  s.onerror = function(){ closeRegAddr(); regShowErr('주소 검색을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); };
+  document.head.appendChild(s);
+}
+function openRegAddr(){
+  regShow('m-reg-main-view', false); regShow('m-reg-addr-view', true);
+  var box = regEl('m-reg-addr-box');
+  box.innerHTML = '';
+  regLoadPostcode(function(){
+    new daum.Postcode({
+      width: '100%', height: '100%', animation: false, hideMapBtn: true,
+      theme: { bgColor: '#FFFFFF', searchBgColor: '#FFFFFF', queryTextColor: '#222222', postcodeTextColor: '#004EA1', emphTextColor: '#004EA1', outlineColor: '#DDDDDD' },
+      oncomplete: function(data){
+        var addr = data.roadAddress || data.jibunAddress;
+        if (data.buildingName && data.apartment === 'Y') addr += ' (' + data.buildingName + ')';
+        regEl('m-reg-zip').value = data.zonecode;
+        regEl('m-reg-addr').value = addr;
+        regShow('m-reg-addr-more', true);
+        closeRegAddr();
+        regHideErr();
+        setTimeout(function(){ regEl('m-reg-addr-detail').focus(); }, 30);
+      }
+    }).embed(box, { autoClose: false });
+  });
+}
+// /register.php·?signup=corporate|customer 로 들어오면 가입 창을 연다(기업회원은 1단계 사업자 확인부터)
+document.addEventListener('DOMContentLoaded', function(){
+  var m = /[?&]signup=(corporate|customer)\b/.exec(location.search);
+  if (!m || !window.TM_GUEST) return;
+  openAuthModal('register');
+  if (m[1] === 'corporate') switchRegTab(regEl('m-reg-tab-corporate'), 'corporate');
+});
+function closeRegAddr(){ regShow('m-reg-addr-view', false); regShow('m-reg-main-view', true); regEl('m-reg-addr-box').innerHTML = ''; }
+
+function regResetAll(){
+  REG = { step: 'cs', bizOk: false, bizNo: '' };
+  ['m-reg-bizno','m-reg-ceo','m-reg-open','m-reg-company','m-reg-name','m-reg-email','m-reg-pw','m-reg-pw2','m-reg-zip','m-reg-addr','m-reg-addr-detail'].forEach(function(id){ regEl(id).value=''; });
+  regBizLock(false); regShow('m-reg-res', false); regShow('m-reg-addr-more', false); regSyncNext();
+  toggleRegAgreeAll(false);
+  var b = regEl('m-reg-btn'); b.disabled = false; b.textContent = '가입하기';
+  switchRegTab(regEl('m-reg-tab-customer'), 'customer');
 }
 
 async function doAuthLogin() {
@@ -465,7 +674,7 @@ function syncRegAgree(){
   var btn=document.getElementById('m-reg-btn');
   btn.classList.toggle('is-off',!ok);
   btn.setAttribute('aria-disabled',ok?'false':'true');
-  if(ok){var err=document.getElementById('m-reg-err');if(err.dataset.agree==='1'){err.style.display='none';err.dataset.agree='';}}
+  if(ok){var err=document.getElementById('m-reg-err');if(err.dataset.agree==='1'){regHideErr();}}
 }
 function toggleRegAgreeAll(on){
   REG_AGREE_IDS.forEach(function(id){ document.getElementById(id).checked=on; });
@@ -487,33 +696,49 @@ function loadRegLegalDocs(){
   });
 }
 
+function regShowErr(msg){ var e=regEl('m-reg-err'); e.textContent=msg; e.hidden=false; }
+function regHideErr(){ var e=regEl('m-reg-err'); e.hidden=true; e.dataset.agree=''; }
+
 async function doAuthRegister() {
-  var role=document.getElementById('m-reg-role').value;
-  var name=document.getElementById('m-reg-name').value.trim();
-  var co=role==='corporate'?document.getElementById('m-reg-company').value.trim():'';
-  var email=document.getElementById('m-reg-email').value.trim();
-  var pw=document.getElementById('m-reg-pw').value;
-  var pw2=document.getElementById('m-reg-pw2').value;
-  var err=document.getElementById('m-reg-err');
-  var btn=document.getElementById('m-reg-btn');
-  err.dataset.agree='';
-  if(!name){authShowErr(err,'이름을 입력해주세요.');return;}
-  if(role==='corporate'&&!co){authShowErr(err,'회사명을 입력해주세요.');return;}
-  if(!email){authShowErr(err,'이메일을 입력해주세요.');return;}
-  if(pw.length<8){authShowErr(err,'비밀번호는 8자 이상이어야 합니다.');return;}
-  if(pw!==pw2){authShowErr(err,'비밀번호가 일치하지 않습니다.');return;}
-  if(!regAgreeOk()){authShowErr(err,'필수 항목에 모두 동의해 주세요.');err.dataset.agree='1';return;}
-  btn.disabled=true;btn.textContent='처리 중...';err.style.display='none';
+  var role=regEl('m-reg-role').value, corp=role==='corporate';
+  var name=regEl('m-reg-name').value.trim();
+  var co=corp?regEl('m-reg-company').value.trim():'';
+  var email=regEl('m-reg-email').value.trim();
+  var pw=regEl('m-reg-pw').value;
+  var pw2=regEl('m-reg-pw2').value;
+  var zip=regEl('m-reg-zip').value.trim(), addr=regEl('m-reg-addr').value.trim(), addrDetail=regEl('m-reg-addr-detail').value.trim();
+  var btn=regEl('m-reg-btn');
+  regHideErr();
+  if(corp&&(!REG.bizOk||!co)){regGoStep1();return;}
+  if(!name){regShowErr(corp?'담당자명을 입력해 주세요.':'이름을 입력해 주세요.');return;}
+  if(!email){regShowErr('이메일을 입력해 주세요.');return;}
+  if(pw.length<8){regShowErr('비밀번호는 8자 이상이어야 합니다.');return;}
+  if(pw!==pw2){regShowErr('비밀번호가 일치하지 않습니다.');return;}
+  if(corp&&(!zip||!addr)){regShowErr('사업장 주소를 검색해 주세요.');return;}
+  if(!regAgreeOk()){regShowErr('필수 항목에 모두 동의해 주세요.');regEl('m-reg-err').dataset.agree='1';return;}
+  btn.disabled=true;btn.textContent='처리 중...';
+  var body={role:role,name:name,company_name:co,email:email,password:pw,agree_terms:true,agree_privacy:true,age_14:true};
+  if(corp){body.biz_no=REG.bizNo;body.biz_zip=zip;body.biz_address=addr;body.biz_address_detail=addrDetail;}
   try{
-    var r=await fetch('/api/auth/register.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,name,company_name:co,email,password:pw,agree_terms:true,agree_privacy:true,age_14:true})});
+    var r=await fetch('/api/auth/register.php',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(body)});
     // 오류도 200 + ok:false 로 온다. JSON 이 아니면(서버 오류 페이지 등) 일반 문구
     var d=await r.json().catch(function(){return null;});
+    btn.disabled=false;btn.textContent='가입하기';
     if(d&&d.ok){
-      btn.style.display='none';
-      document.getElementById('m-reg-ok').style.display='block';
-      setTimeout(function(){openAuthModal('login');},1800);
-    }else{authShowErr(err,(d&&d.error)||'가입에 실패했습니다.');btn.disabled=false;btn.textContent='가입하기';}
-  }catch{authShowErr(err,'네트워크 오류가 발생했습니다.');btn.disabled=false;btn.textContent='가입하기';}
+      regEl('m-reg-done-title').textContent=corp?'기업회원 가입이 완료되었습니다':'회원가입이 완료되었습니다';
+      regEl('m-reg-done-text').innerHTML='';
+      if(corp){
+        regEl('m-reg-done-text').append(co+' 담당자님, 환영합니다.',document.createElement('br'),'로그인 후 기업회원 가격으로 견적을 받아 보세요.');
+      }else{
+        regEl('m-reg-done-text').textContent='로그인 후 이용해 주세요.';
+      }
+      REG.step='done';regRender();
+      return;
+    }
+    // 사업자 확인이 만료됐으면(30분) 1단계로 돌려 다시 확인
+    if(d&&d.step===1){regBizReinput();regGoStep1();regBizResult(false,[d.error]);return;}
+    regShowErr((d&&d.error)||'가입에 실패했습니다.');
+  }catch(e){btn.disabled=false;btn.textContent='가입하기';regShowErr('네트워크 오류가 발생했습니다.');}
 }
 function authShowErr(el,msg){el.textContent=msg;el.style.display='block';}
 
@@ -533,7 +758,7 @@ function openDaumPost(target) {
   }
   if (window.daum && window.daum.Postcode) { _open(); return; }
   var s = document.createElement('script');
-  s.src = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  s.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
   s.onload = _open;
   document.head.appendChild(s);
 }

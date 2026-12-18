@@ -67,6 +67,18 @@ function privacy_table_exists(PDO $pdo, string $table): bool
     return $cache[$table];
 }
 
+/** users 표에 칸이 있는지(요청마다 한 번) — 사업자 확인 칸(20261218) 반영 전에도 탈퇴가 멈추지 않게 */
+function privacy_user_column_exists(PDO $pdo, string $column): bool
+{
+    static $cache = [];
+    if (!array_key_exists($column, $cache)) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'users\' AND COLUMN_NAME = :c');
+        $st->execute(['c' => $column]);
+        $cache[$column] = (int) $st->fetchColumn() > 0;
+    }
+    return $cache[$column];
+}
+
 /** 진행 중(확정·승인 뒤 납품 전) 견적 수 — 탈퇴를 막는 조건, 마이페이지 탈퇴 화면 안내에도 쓴다 */
 function privacy_active_estimate_count(int $userId): int
 {
@@ -148,6 +160,15 @@ function privacy_withdraw_user(int $userId, ?int $reasonCode = null, string $mem
             throw new RuntimeException('already_withdrawn');
         }
         $done['users'] = 1;
+
+        // 기업회원 사업자 정보·사업장 주소(마스터님 12-18 — 가입 때 국세청 확인)도 지운다
+        if (privacy_user_column_exists($pdo, 'biz_no')) {
+            $pdo->prepare(
+                'UPDATE users SET biz_no = NULL, biz_ceo_name = NULL, biz_open_date = NULL, biz_verified_at = NULL,
+                        biz_zip = NULL, biz_address = NULL, biz_address_detail = NULL
+                  WHERE id = :id'
+            )->execute(['id' => $userId]);
+        }
 
         // 견적: 개인정보 칸만(금액 칸은 건드리지 않음 — P0-4)
         $st = $pdo->prepare(

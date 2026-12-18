@@ -251,6 +251,75 @@ a { color: inherit; text-decoration: none; }
 .auth-reg-btn{margin-top:12px;}
 .auth-reg-btn.is-off{opacity:.5;}
 @media (max-width:640px){.auth-legal-row{min-height:44px;}}
+/* 회원가입 창(기업회원 2단계·사업장 주소 — 시안 V6BizJoinAfter·Step2·Addr 확정, 마스터님 12-18). 디자인 시스템 값: 간격 4·8·12·16·24, 입력·버튼 40(주요 44), 모서리 4(창 8), 선 #DDDDDD/#E5E5E5 */
+.rg-modal{position:relative;display:flex;flex-direction:column;width:100%;max-width:480px;max-height:calc(100vh - 32px);margin:16px;background:#FFFFFF;border:1px solid #DDDDDD;border-radius:8px;color:#222222;font-family:var(--font);}
+.rg-modal [hidden]{display:none !important;}
+.rg-modal *{box-sizing:border-box;}
+.rg-view{display:flex;flex-direction:column;min-height:0;flex:1;}
+.rg-head{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 24px;border-bottom:1px solid #E5E5E5;flex-shrink:0;}
+.rg-head h2{margin:0;font-size:18px;font-weight:700;line-height:1.3;}
+.rg-head-l{display:flex;align-items:center;}
+.rg-ib{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin-right:-12px;padding:0;background:none;border:0;border-radius:50%;cursor:pointer;color:#222222;font-size:24px;line-height:1;}
+.rg-ib:hover{background:#F7F7F7;}
+.rg-ib-l{margin:0 4px 0 -12px;}
+.rg-body{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:24px;flex:1;min-height:0;-webkit-overflow-scrolling:touch;}
+.rg-part{display:flex;flex-direction:column;gap:24px;}
+.rg-tabs{display:flex;border-bottom:2px solid #DDDDDD;}
+.rg-tab{flex:1;height:40px;padding:0;background:none;border:0;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-2px;font-size:14px;font-weight:500;color:#6B6B6B;cursor:pointer;font-family:var(--font);}
+.rg-tab:hover{background:#F7F7F7;}
+.rg-tab.on{color:#004EA1;font-weight:600;border-bottom-color:#004EA1;}
+.rg-steps{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.3;color:#6B6B6B;}
+.rg-steps b{color:#222222;font-weight:600;}
+.rg-sec{display:flex;flex-direction:column;gap:16px;}
+.rg-sec p{margin:0;}
+.rg-sec-t{font-size:16px;font-weight:700;line-height:1.3;}
+.rg-sec-d{font-size:13px;line-height:1.5;color:#555555;margin-top:-12px !important;word-break:keep-all;}
+.rg-f{display:flex;flex-direction:column;gap:4px;}
+.rg-f label{display:block;font-size:13px;line-height:1.3;font-weight:500;color:#222222;}
+.rg-f label em{font-style:normal;color:#C0392B;margin-left:2px;}
+.rg-f label span{font-weight:400;color:#6B6B6B;margin-left:4px;}
+.rg-modal .rg-in{height:40px;width:100%;padding:0 12px;border:1px solid #DDDDDD;border-radius:4px;font-size:14px;color:#222222;background:#FFFFFF;outline:none;font-family:var(--font);}
+.rg-modal .rg-in:focus{border-color:#004EA1;}
+.rg-modal .rg-in[readonly]{background:#F7F7F7;color:#555555;}
+.rg-modal .rg-in.bad{border-color:#C0392B;}
+.rg-hint{font-size:12px;line-height:1.5;color:#6B6B6B;}
+.rg-row{display:flex;gap:8px;}
+.rg-row .rg-in{flex:1;min-width:0;}
+.rg-row .rg-bt-p{flex:1;width:auto;}
+.rg-bt{height:40px;padding:0 16px;border-radius:4px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;font-family:var(--font);}
+.rg-bt-l{background:#FFFFFF;border:1px solid #222222;color:#222222;}
+.rg-bt-l:hover{background:#F7F7F7;}
+.rg-bt-l:disabled{border-color:#DDDDDD;color:#9A9A9A;cursor:default;background:#FFFFFF;}
+.rg-bt-44{height:44px;}
+.rg-bt-p{width:100%;height:44px;background:#004EA1;border:0;color:#FFFFFF;font-size:15px;}
+.rg-bt-p:hover{background:#004EA1;}
+.rg-bt-p:disabled,.rg-bt-p.is-off{background:#B8C9DD;cursor:default;}
+.rg-tl{align-self:flex-start;padding:0;background:none;border:0;font-size:13px;color:#555555;text-decoration:underline;cursor:pointer;font-family:var(--font);}
+.rg-tl:hover{background:none;}
+.rg-res{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.5;}
+.rg-res svg{flex-shrink:0;margin-top:3px;}
+.rg-res.ok{color:#222222;}
+.rg-res.no{color:#C0392B;}
+.rg-res p+p{margin-top:4px !important;font-size:13px;color:#555555;}
+.rg-addr-more{display:flex;flex-direction:column;gap:16px;margin-top:-8px;}
+.rg-addr-box{height:min(520px, calc(100vh - 90px));flex-shrink:0;overflow:hidden;}
+.rg-err{margin:0;font-size:13px;line-height:1.5;color:#C0392B;}
+.rg-foot{padding:16px 24px;border-top:1px solid #E5E5E5;flex-shrink:0;}
+.rg-foot-part{display:flex;flex-direction:column;gap:8px;}
+.rg-switch{margin:0;font-size:12px;color:#6B6B6B;text-align:center;}
+.rg-switch a{color:#004EA1;cursor:pointer;text-decoration:underline;}
+.rg-done{align-items:center;gap:8px;text-align:center;padding:48px 0 24px;}
+.rg-done h3{margin:0;font-size:20px;font-weight:700;line-height:1.3;}
+.rg-done p{margin:0;font-size:14px;line-height:1.6;color:#555555;}
+.rg-modal .auth-legal-row-first{margin-bottom:12px;}
+@media (max-width:640px){
+  .rg-modal{max-width:none;height:100%;max-height:none;margin:0;border:0;border-radius:0;}
+  .rg-head{padding:0 16px;}
+  .rg-body{padding:16px;}
+  .rg-foot{padding:16px;}
+  .rg-ib-l{margin-left:-8px;}
+  .rg-addr-box{height:auto;flex:1;min-height:0;}
+}
 
 /* 검색 줄 (헤더 '검색' 버튼으로 열림) — 흰 줄 + 아래 화면 어둡게 */
 .header-search-wrap {
