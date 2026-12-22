@@ -9,6 +9,7 @@ declare(strict_types=1);
  *       ④ OPENAI_CHAT_URL 은 127.0.0.1 목업만 허용(그 밖의 주소는 무시)
  *       ⑤ 검색 약속 → 강제 검색: OpenAI 는 도구를 지정하면 finish_reason='stop'+도구 호출로 답한다 — 도구를 실행해야 함(재시험 2에서 빈 답변 원인),
  *          도구도 답도 없으면 버린 안내 문장을 돌려줌, '알려 주시면 찾아 드리겠습니다' 같은 조건부 안내는 강제 검색하지 않음
+ *       ⑥ 바로 묻는 질문('흄관 300mm 있어요?') → 되묻는 답 대신 검색 먼저, 표가 비면 되물은 답으로, 스위치를 끄면 예전처럼(마스터님 결정 2026-12-22)
  * 실행: DB_HOST=127.0.0.1 DB_NAME=tomokmall_test DB_USER=… DB_PASS=… php tests/rag_process_loop.test.php
  */
 error_reporting(E_ALL & ~E_WARNING & ~E_DEPRECATED & ~E_NOTICE);
@@ -41,11 +42,11 @@ usleep(400000);
 $toolCall = static fn(int $i) => ['choices' => [['finish_reason' => 'tool_calls', 'message' => ['role' => 'assistant', 'content' => null,
     'tool_calls' => [['id' => "call_{$i}", 'type' => 'function', 'function' => ['name' => 'material_info', 'arguments' => '{"topic":"[테스트]흄관"}']]]]]]];
 $answer = static fn(string $t) => ['choices' => [['finish_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => $t]]]];
-$run = static function (array $responses) use ($tmp): array {
+$run = static function (array $responses, string $say = '흄관은 무슨 KS 규격 제품을 쓰면 돼요?', string $style = 'consult') use ($tmp): array {
     array_map('unlink', glob("{$tmp}/req-*.json") ?: []);
     @unlink("{$tmp}/n");
     file_put_contents("{$tmp}/responses.json", json_encode($responses, JSON_UNESCAPED_UNICODE));
-    $res = rag_process([['role' => 'user', 'content' => '흄관은 무슨 KS 규격 제품을 쓰면 돼요?']], 'loop-test');
+    $res = rag_process([['role' => 'user', 'content' => $say]], 'loop-test', $style);
     $reqs = [];
     foreach (range(1, (int) @file_get_contents("{$tmp}/n")) as $i) { $reqs[] = json_decode((string) @file_get_contents("{$tmp}/req-{$i}.json"), true); }
     return [$res, $reqs];
@@ -103,6 +104,23 @@ try {
     ok('강제 검색에도 도구·답이 없으면 버렸던 안내 문장을 돌려줌(빈 답변 아님)', $r6['ok'] === true && $r6['text'] === '80mm 블록을 찾아 드릴게요. 잠시만 기다려 주세요.' && count($q6) === 2);
     [$r7, $q7] = $run([$answer('차량이 올라가면 80mm 이상이 필요합니다. 면적을 알려 주시면 찾아 드리겠습니다.')]);
     ok('조건부 안내는 강제 검색하지 않고 그대로 답함', $r7['ok'] === true && str_contains($r7['text'], '면적을 알려 주시면') && count($q7) === 1);
+
+    echo "[바로 묻는 질문 → 검색 먼저(마스터님 결정 2026-12-22)]\n";
+    $ask = '알맞은 흄관을 고르려면 설치 장소와 설치 길이를 알려 주세요.';
+    $search = static fn(string $args) => ['choices' => [['finish_reason' => 'stop', 'message' => ['role' => 'assistant', 'content' => null,
+        'tool_calls' => [['id' => 'call_d', 'type' => 'function', 'function' => ['name' => 'search_products', 'arguments' => $args]]]]]]];
+    [$d1, $dq1] = $run([$answer($ask), $search('{"query":"흄관","spec_mm":300}'), $answer('[테스트] 네, 내경 300mm 흄관이 있습니다.')], '흄관 300mm 있어요? 길이는 몇 미터짜리예요?');
+    ok('되묻는 답은 버리고 search_products 를 지정해 다시 요청 → 표와 답', $d1['ok'] === true && $d1['text'] === '[테스트] 네, 내경 300mm 흄관이 있습니다.'
+        && ($dq1[1]['tool_choice']['function']['name'] ?? '') === 'search_products' && count($dq1) === 3
+        && in_array('product_cards', array_column($d1['events'] ?? [], 'type'), true));
+    [$d2, $dq2] = $run([$answer($ask), $search('{"query":"[테스트]없는품목zzz"}'), $answer('요청하신 조건과 일치하는 상품이 없습니다.')], '[테스트]없는품목 흄관 가격 알려 주세요.');
+    ok('검색해도 표가 비면 일치 없음이라고 단정하지 않고 처음에 되물은 답', $d2['ok'] === true && $d2['text'] === $ask, $d2['text'] ?? '');
+    ai_direct_inquiry_enabled(false);
+    [$d3, $dq3] = $run([$answer($ask)], '흄관 300mm 있어요?');
+    ok('스위치를 끄면 예전처럼 되묻는 답 그대로(요청 1회)', $d3['ok'] === true && $d3['text'] === $ask && count($dq3) === 1);
+    ai_direct_inquiry_enabled(true);
+    [$d4, $dq4] = $run([$answer('설치 면적(㎡)을 알려 주세요.')], '인도에 깔 보도블록 추천해 주세요.');
+    ok("바로 묻는 질문이 아니면('추천해 주세요') 검색을 강제하지 않음", $d4['ok'] === true && count($dq4) === 1);
 
     echo "[도구와 함께 온 중간 글 — 2026-11-02 실제 GPT-4o: '검색해 볼게요'·'오류가 발생했습니다'·검색 전 추측성 종류 설명이 최종 답 앞에 붙음]\n";
     $withText = static fn(string $t, string $name, string $args, int $i) => ['choices' => [['finish_reason' => 'tool_calls', 'message' => ['role' => 'assistant', 'content' => $t,

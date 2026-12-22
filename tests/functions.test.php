@@ -1831,6 +1831,13 @@ eq('검색 강제 판정: 카탈로그 형태 말(직전 표 있음)·폭+품목
     rag_must_search('마당에 폭 300 배수로 20m 덮개 필요해요', $ec('마당에 폭 300 배수로 20m 덮개 필요해요'), [], false, '', false),
     rag_must_search('배송은 언제 돼요?', $ec('배송은 언제 돼요?'), [], true, '그레이팅', false),
     rag_must_search('날개형은 안돼??', $ec('날개형은 안돼??'), ['날개형'], true, '그레이팅', true)], [true, true, false, false]);
+eq('바로 묻는 질문(있는지·파는지·가격·몇 m짜리 + 품목 이름) 판정 — 12-22', array_map('rag_direct_inquiry', [
+    '흄관 300mm 있어요? 길이는 몇 미터짜리예요?', 'PE 이중벽관 200 가격 알려 주세요.', 'U형 측구 300x300 있어요?', '파형강관 600 파나요?',
+    '인터로킹 블록 가격이 얼마예요?', '화강 경계석 있어요?', '차가 다니는 도로에 쓸 맨홀 뚜껑 600 사이즈 있나요?',
+    '경계석 찾고 있어요.', '흄관 찾고 있는데요', '인도에 깔 보도블록 추천해 주세요.', '배송은 며칠 걸려요?', '이거 얼마예요?', '집 앞 주차장 배수로에 덮개를 놓으려고 해요.']),
+    [true, true, true, true, true, true, true, false, false, false, false, false, false]);
+eq('바로 묻는 질문 품목: 기존 품목 + 측구·PE관·파형강관·보도블록(검색 강제 판단에만)', [rag_inquiry_family('U형 측구'), rag_inquiry_family('PE관'), rag_inquiry_family('파형강관 600'), rag_inquiry_family('흄관'), rag_inquiry_family('배송')],
+    ['수로관', '관', '관', '관', '']);
 eq('길이로 까는 자재의 면적 질문 → 그 자재 치수(블록은 그대로)', [
     rag_fix_area_question('필요한 배수관 뚜껑의 면적(㎡) 또는 수량을 알려주시면 추천해 드리겠습니다.', 'grating'),
     rag_fix_area_question('필요한 면적(㎡)이나 수량(개)을 말씀해 주시면 안내해 드리겠습니다.', 'pe_pipe'),

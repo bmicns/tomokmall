@@ -2453,6 +2453,28 @@ function rag_must_search(string $lastUser, array $explicit, array $formTerms, bo
 }
 
 /**
+ * 바로 묻는 질문인지 (순수 함수, 마스터님 결정 2026-12-22) — 품목 이름과 함께 있는지·파는지·가격·단가·얼마·몇 m짜리·길이가 몇인지를 물음.
+ * 예: '흄관 300mm 있어요? 길이는 몇 미터짜리예요?'·'PE 이중벽관 200 가격 알려 주세요'·'파형강관 600 파나요?'.
+ * '찾고 있어요'처럼 '~고 있다'는 묻는 말이 아니다. 이런 턴은 필수 항목(설치 장소·길이 등)을 되묻기 전에 search_products 를 먼저 부른다(rag_process). '경계석 찾고 있어요'·'추천해 주세요'는 해당 없음.
+ */
+function rag_direct_inquiry(string $text): bool
+{
+    if (rag_inquiry_family($text) === '') { return false; }
+    return preg_match('/(?<!고)(?<!고\s)있(?:어요|어\s*\?|나요|습니까|는지|을까요|냐|니)|파(?:나요|시나요|세요|는지)|판매\s*(?:하|되|중)|가격|얼마|단가|몇\s*(?:m|미터|메타)\s*짜리|길이(?:는|가)\s*(?:몇|얼마)/u', $text) === 1;
+}
+
+/** 바로 묻는 질문의 품목 (순수 함수) — rag_product_family 에 관류·측구 이름을 더함(검색 강제 판단에만 씀, rag_product_family 는 그대로) */
+function rag_inquiry_family(string $text): string
+{
+    if (($f = rag_product_family($text)) !== '') { return $f; }
+    $q = str_replace(' ', '', $text);
+    if (preg_match('/측구|플륨/u', $q) === 1) { return '수로관'; }
+    if (preg_match('/PE관|PVC관|유공관|파형강관|강관|우수관|하수관|THP관|HDPE관/iu', $q) === 1) { return '관'; }
+    if (preg_match('/보도블[록럭]|인터로킹|점토블[록럭]|잔디블[록럭]|경계블[록럭]|연석/u', $q) === 1) { return '블록'; }
+    return '';
+}
+
+/**
  * 길이로 까는 자재(그레이팅·수로관·관)에 면적(㎡)을 묻는 문장 바로잡기 (순수 함수, 2026-11-12 — 운영 상담 #224·#226 '배수관 뚜껑의 면적(㎡) 또는 수량').
  * 프롬프트로도 고쳤지만 남으면 '면적(㎡) (또는 수량)'을 그 자재의 치수(폭·설치 길이 / 관경·총 길이)로 바꾼다. 블록·포장재 등은 그대로.
  */
@@ -3355,6 +3377,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     // 품목은 앞선 말에만 있어도('그레이팅 필요해요' → '폭 320 10m씩 2줄 승용차') 치수를 말하면 검색(운영 시험 11-27 — 검색 없이 '등록 안 됨')
     $mustSearch = rag_must_search($lastUser, $explicit, $formTerms, (bool) $recentCards, (string) (($recentCards ? rag_recent_cond($sid) : [])['query'] ?? '') ?: quick_fq_user_text($messages), $alreadyLowest && !$wantsAlt);
     $forcedMust = false;
+    // 바로 묻는 질문('흄관 300mm 있어요?'·'가격 알려 주세요') — 필수 항목을 되묻기 전에 검색 먼저(마스터님 결정 12-22). 되물은 답은 표가 비었을 때 쓰려고 남긴다
+    $directAsk   = ai_direct_inquiry_enabled() && !($alreadyLowest && !$wantsAlt) && rag_direct_inquiry($lastUser);
+    $directAskQ  = '';   // 검색 전에 GPT 가 쓴 되묻는 답
+    $directFallback = false;
     $wantsCheap  = $recentCards && rag_wants_cheaper($lastUser);
     $trafficInfo = rag_traffic_info($messages);
     $recentCond  = $recentCards ? rag_recent_cond($sid) : [];
@@ -3441,9 +3467,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
             continue;
         }
         // 검색 없이 답한 턴인데 검색이 필요한 말(카탈로그의 형태 말·폭/길이 + 품목)이면 그 답은 버리고 search_products 를 1회 강제(운영 상담 #228·#233)
-        if ($noTool && !$toolUsed && !$forcedMust && ($mustSearch
+        if ($noTool && !$toolUsed && !$forcedMust && ($mustSearch || $directAsk
                 || (rag_is_unregistered_claim((string) $content) && rag_product_family(quick_fq_user_text($messages)) !== ''))) {   // 검색 없이 '등록되지 않음'이라고 단정한 답도(운영 시험 11-27)
             $forcedMust = true;
+            if ($directAsk && !$mustSearch && rag_is_question_reply((string) $content)) { $directAskQ = (string) $content; }
             $promised = (string) $content;   // 강제해도 도구를 안 부르면 이 답이라도 돌려준다
             $oaiMessages[] = ['role' => 'system', 'content' => '고객이 말한 조건(품목·폭·길이·형태)으로 지금 search_products 를 호출해 등록 여부와 규격을 확인한 뒤 그 결과로 답한다. 검색 없이 등록되지 않았다·특수 제작이 필요하다고 단정하지 않는다.'];
             $forceSearch = true;
@@ -3577,6 +3604,14 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
 
     $events = rag_last_quote_only($events);   // 한 턴에 여러 개 담으면 견적 카드는 마지막(모두 담긴 상태) 하나만
 
+    // 바로 묻는 질문으로 검색을 먼저 했는데 표가 비었으면(일치 없음·유사·대체 표도 없음) '일치 없음'이라고 단정하지 않고 처음에 되물은 답으로(12-22)
+    if ($directAskQ !== '' && !$turnCards && !$similars && !$substitutes
+        && !array_filter($events, static fn($e) => in_array($e['type'] ?? '', ['product_cards', 'quote_draft'], true))) {
+        $responseText   = $directAskQ;
+        $noMatch        = false;
+        $directFallback = true;
+    }
+
     if (trim($responseText) === '' && $preToolText !== '') {
         $responseText = $preToolText;
     }
@@ -3612,7 +3647,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
         $responseText = rag_strip_unlisted_dims($responseText, $turnCards, $messages);   // 표에 없는 치수('길이 1m')를 덧붙이지 않음(사용자 요청 11-27)
     }
     // 빠른 상담: 도구 없이 질문만 한 답 → 기존 상담과 같은 필수 항목 질문(폭·설치 길이 줄 구성·차량 등, 이미 말한 항목 빼고)으로 고정(사용자 요청 11-26)
-    if ($style === 'quick' && ai_install_runs_enabled() && !$toolLog && !$events && rag_is_question_reply($responseText)) {
+    if ($style === 'quick' && ai_install_runs_enabled() && ((!$toolLog && !$events) || $directFallback) && rag_is_question_reply($responseText)) {
         $fqCat = $categoryKey === 'pavement' && rag_is_curb_only($messages) ? 'curb' : (string) $categoryKey;
         if (($fq = quick_first_question($fqCat, $messages, ($trafficInfo['class'] ?? '') !== '' && ($trafficInfo['strength'] ?? '') === 'strong')) !== null) { $responseText = $fq; }
     }

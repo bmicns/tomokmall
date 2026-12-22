@@ -126,6 +126,19 @@ function ai_tone_guide_enabled(?bool $set = null): bool
     return $override ?? FEATURE_AI_TONE_GUIDE;
 }
 
+// 바로 묻는 질문은 상품 표 먼저(마스터님 결정 2026-12-22, 모델 gpt-6-luna 유지) — '흄관 300mm 있어요?'·'PE 이중벽관 200 가격 알려 주세요'처럼
+// 품목 이름과 함께 있는지·가격·단가·몇 m짜리를 물으면 설치 장소·길이를 되묻기 전에 search_products 를 먼저 부르게 한다(두 상담 공통, app/rag.php rag_direct_inquiry).
+// 검색해도 표가 비면 예전처럼 필요한 정보를 묻는 답으로 돌아간다. false: 반영 전처럼(필수 항목을 모두 확인한 뒤 검색). 가격·검색 조건·안전 규칙은 관계없이 그대로
+const FEATURE_AI_DIRECT_INQUIRY = true;
+
+/** 바로 묻는 질문 상품 표 먼저 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_direct_inquiry_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_DIRECT_INQUIRY;
+}
+
 // 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)
 // | 'all' = 로그인 회원 전체(실결제 전환 후). 키(/app/.env)·DB 칸(orders.estimate_id)이 없으면 스위치와 관계없이 안 보인다(app/payment.php)
 // 2026-12-03 마스터님 요청: 이니시스 심사 — 일반(개인)·기업회원에게도 결제 칸을 보임(되돌리려면 'staff')

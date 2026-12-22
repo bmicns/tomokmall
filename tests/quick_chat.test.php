@@ -451,7 +451,7 @@ header("Content-Type: application/json"); echo json_encode($r[$n - 1] ?? end($r)
     ]);
     [$st, $d] = $post(['action' => 'new'], $cookie);
     $nsid = (string) ($d['sid'] ?? '');
-    [$st, $d] = $post(['action' => 'ask', 'sid' => $nsid, 'msg' => "{$pName} {$pSpec} 얼마에요?"], $cookie);
+    [$st, $d] = $post(['action' => 'ask', 'sid' => $nsid, 'msg' => "{$pName} {$pSpec} 보여 주세요."], $cookie);   // 12-22: '얼마에요?'는 바로 묻는 질문(검색 먼저, rag_process_loop 시험)이라 품명+규격 담기만 보도록 '보여 주세요'
     $forced = false;
     foreach (glob("{$tmp}/req-*.json") ?: [] as $f) {
         $rq = json_decode((string) file_get_contents($f), true);
