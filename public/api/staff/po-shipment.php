@@ -5,7 +5,7 @@ declare(strict_types=1);
  * POST JSON {action, estimate_id, vendor_id, ...}
  *   save_po   — 발주서 작성·수정(매입 단가 → 금액은 서버 계산)
  *   save_ship — 송장 작성·수정
- *   send      — 팩스 전송 {doc:'PO'|'SHIP', id} (팝빌, app/po_fax.php)
+ *   send      — 팩스 전송 {doc:'PO'|'SHIP', id} (바로빌, app/po_fax.php)
  *   logs      — 전송 내역 {doc:'PO'|'SHIP', id}
  *   memo      — 직원 메모만 저장(견적 상태와 관계없이 — estimates.staff_memo, 가격 칸 아님)
  * 오류는 HTTP 200 + {"ok":false,"error":…}(estimates.php 와 같은 방식), 예외 상세는 서버 로그에만.
