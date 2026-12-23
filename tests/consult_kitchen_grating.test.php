@@ -178,7 +178,7 @@ try {
     $messages = [];
     [$u1] = $turn('그레이팅 폭 300 길이 30m', [$call(['query' => '그레이팅 수로용', 'spec_mm' => 300, 'length_m' => 30], 15), $say('표입니다.')]);
     ok('불명확: 서버가 통행 조건을 지어내지 않음(traffic 없음) · 폭 300 은 width_mm 로', !isset($u1['tools'][0]['input']['traffic']) && (float) ($u1['tools'][0]['input']['width_mm'] ?? 0) === 300.0);
-    ok('불명확: 같은 폭 전 등급, 낮은 금액 순(프롬프트는 통행 여부를 먼저 묻게 함)', array_column($cards($u1), 'name') === ['중하중그레이팅수로용', '안전중하중그레이팅수로용']);
+    ok('불명확: 같은 폭의 보행자용 → 승용차용 → 대형차용을 모두(마스터님 12-23)', array_values(array_unique(array_map(static fn($c) => ai_grating_load_class((string) $c['name']), $cards($u1)))) === ['pedestrian', 'car', 'truck']);
     // 일반 AI 상담 답 글 단위(사용자 결정 11-26, A14): 길이·설치 길이만 m, 폭·높이·두께는 mm, 예시 붙은 질문의 (mm) 표시 빼기
     $messages = [];
     [$uu] = $turn('그레이팅 단위 확인', [$say('1. 배수로의 폭(mm)을 알려 주세요. (예: 0.3m)' . "\n" . '두께 0.06m, 높이 0.05m, 길이 1000mm 제품이고 설치 길이 10m 입니다.')]);

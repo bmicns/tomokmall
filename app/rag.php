@@ -1751,6 +1751,9 @@ function rag_prepare_search_input(array $input, array $ctx): array
     } elseif ($ti['class'] !== '' && $gt === '') {
         $input['traffic'] = $ti['class'];
         $fills[] = "traffic {$ti['class']} 채움(" . ($ti['strength'] === 'strong' ? '고객 말' : '장소로 짐작') . ')';
+    } elseif (ai_grade_size_guide_enabled() && $ti['class'] === '' && $gt === 'pedestrian' && empty($ctx['place_hint'])) {   // 고객이 통행 조건·장소를 말하지 않았는데 GPT 가 보행자용으로 좁힘 → 등급별로 모두(마스터님 12-23)
+        unset($input['traffic']);
+        $fills[] = 'traffic pedestrian 뺌(고객이 통행 조건을 말하지 않음 — 등급별로 모두 보여 줌)';
     }
     $recentCond = $ctx['recent_cond'] ?? [];
     $prevFam = rag_product_family((string) ($recentCond['query'] ?? ''));
@@ -1782,6 +1785,8 @@ function rag_prepare_search_input(array $input, array $ctx): array
     $explicit = $ctx['explicit'] ?? [];
     [$input, $f2] = rag_apply_explicit($input, $explicit, $sameFamily);
     $fills = array_merge($fills, $f2);
+    [$input, $f5] = rag_apply_channel_size($input, $ctx['channel_size'] ?? null, $explicit);   // 수로관 '300x300' = 폭×깊이(12-23)
+    $fills = array_merge($fills, $f5);
     [$input, $f3, $c3] = rag_apply_ambiguity($input, $explicit);
     $fills = array_merge($fills, $f3);
     $clarify = array_merge($clarify, $c3);
@@ -1857,6 +1862,61 @@ function rag_prepare_search_input(array $input, array $ctx): array
     }
     return [$input, $fills, implode(' ', array_values(array_unique($clarify)))];
 }
+
+/**
+ * 고객이 수로관을 '300x300'·'300*300*2000'으로 말한 규격 (순수 함수, 마스터님 12-23) — 폭×깊이(×길이). 나중 말이 이긴다.
+ * 그 뒤에 폭·깊이·높이를 따로 말하거나 다른 품목('그레이팅 300x1000')의 규격이면 쓰지 않는다.
+ * @return array{w:float, d:float, l:?float}|null
+ */
+function rag_channel_size(array $messages): ?array
+{
+    $size = null;
+    foreach ($messages as $m) {
+        if (($m['role'] ?? '') !== 'user') { continue; }
+        $t = (string) ($m['content'] ?? '');
+        if (preg_match('/(?<![\d.])(\d{2,4})\s*(?:mm|㎜)?\s*[x×*]\s*(\d{2,4})(?!\d)\s*(?:mm|㎜)?(?:\s*[x×*]\s*(\d{3,5})(?!\d))?/iu', $t, $x)) {
+            $size = ai_is_channel_body_query($t) || rag_inquiry_family($t) === ''
+                ? ['w' => (float) $x[1], 'd' => (float) $x[2], 'l' => isset($x[3]) ? (float) $x[3] : null] : null;
+        } elseif (preg_match('/(?:폭|너비|깊이|높이)\s*(?:은|는|을|를|이|가|:)?\s*\d/u', $t)) {
+            $size = null;
+        }
+    }
+    return $size;
+}
+
+/** 수로관 검색 입력을 고객이 말한 폭×깊이로 바로잡기 (순수 함수) — GPT 가 깊이를 제품 길이·규격 숫자로 넘긴 값은 뺀다. [입력, 바꾼 내용] */
+function rag_apply_channel_size(array $input, ?array $size, array $explicit = []): array
+{
+    if ($size === null || !ai_grade_size_guide_enabled() || !ai_is_channel_body_query((string) ($input['query'] ?? ''))) { return [$input, []]; }
+    $is = static fn(string $k, float $v): bool => ($g = ai_parse_mm($input[$k] ?? null)) !== null && abs($g - $v) < 0.5;
+    if (!isset($explicit['cond']['product_length_mm']) && isset($input['product_length_mm']) && ($size['l'] === null || !$is('product_length_mm', $size['l'])) && ($is('product_length_mm', $size['d']) || $is('product_length_mm', $size['w']))) {
+        unset($input['product_length_mm']);
+    }
+    if ($is('spec_mm', $size['w']) || $is('spec_mm', $size['d'])) { unset($input['spec_mm'], $input['spec_strict']); }
+    $input['width_mm'] = $size['w'];
+    $input['depth_mm'] = $size['d'];
+    if ($size['l'] !== null) { $input['product_length_mm'] = $size['l']; }
+    return [$input, ['수로관 규격 ' . spec_axis_num($size['w']) . '×' . spec_axis_num($size['d']) . ' → 폭×깊이' . ($size['l'] !== null ? '×길이' : '')]];
+}
+
+/** 서버 안내 $lead 를 답 맨 앞에 한 번만 넣고, GPT 가 같은 내용($drop)을 따로 말한 문장은 뺀다 (순수 함수, 마스터님 12-23). 제품 줄('- ')은 그대로 */
+function rag_single_lead(string $text, string $lead, string $drop): string
+{
+    if ($lead === '') { return $text; }
+    $out = [];
+    foreach (explode("\n", str_replace($lead, '', $text)) as $line) {
+        if (preg_match('/^\s*[-•]/u', $line)) { $out[] = $line; continue; }
+        $sents = preg_split('/(?<=[.!?])\s+/u', trim($line)) ?: [];
+        $out[] = implode(' ', array_filter($sents, static fn($s) => $s !== '' && preg_match($drop, (string) $s) !== 1));
+    }
+    $body = trim((string) preg_replace('/\n{3,}/u', "\n\n", implode("\n", $out)));
+    return $lead . ($body !== '' ? "\n\n" . $body : '');
+}
+
+/** 등급이 섞인 그레이팅 표에서 GPT 가 따로 쓰면 겹치는 말(등급·차량·일치 없음·대안·설치 장소 되묻기) */
+const RAG_GRADE_MIX_DROP = '/보행자|승용차|대형차|하중|차량|통행|설치\s*(?:하실\s*)?(?:장소|위치|하실\s*곳)|일치하는\s*상품|대안/u';
+/** 없는 형태의 수로관 표에서 GPT 가 따로 쓰면 겹치는 말 */
+const RAG_FORM_ALT_DROP = '/[A-Z]형|없|않|못\s*했|대안|대신|다른\s*(?:상품|제품|형태|종류)|확인된\s*규격|표에/u';
 
 /**
  * 고객 말이 모호한 조건 처리 (순수 함수, 2026-11-12) — [입력, 바꾼 내용, 확인 질문 근거]. 서버가 해석을 정하지 않고 GPT 가 확인 질문을 하게 한다.
@@ -2233,6 +2293,13 @@ function rag_wants_lighter(string $msg): bool
     return preg_match('/과한|과하|과해|과잉|오버\s*스펙|필요\s*이상|너무\s*(튼튼|무겁|무거운|강한|센)/u', $msg) === 1;
 }
 
+/** 통행 조건 낱말 목록(rag_traffic_info)에 없는 설치 장소를 고객이 말했는지 (순수 함수, 12-23) — 말했으면 GPT 가 장소로 판단한 보행자 조건을 그대로 둔다 */
+function rag_place_hint(array $messages): bool
+{
+    $t = implode(' ', array_map(static fn($m) => ($m['role'] ?? '') === 'user' ? (string) ($m['content'] ?? '') : '', $messages));
+    return preg_match('/카페|병원|학교|유치원|어린이집|매장|상가|사무실|현관|계단|마당|테라스|수영장|샤워|탈의|옥외\s*데크|데크|캠핑|펜션|텃밭|화단/u', $t) === 1;
+}
+
 /** 직전 표 제품이 모두 가장 낮은 하중 등급(상품명 등급 — 보행자용)인지 (순수 함수 — 행은 ai_rows_by_ids) */
 function rag_all_lowest_grade(array $rows): bool
 {
@@ -2340,8 +2407,10 @@ function rag_drop_substitute_sentences(string $text, string $searched): string
             $c = (string) preg_replace("/[\s'\"]/u", '', (string) $sen);
             $hit = false;
             foreach ($keys as $k) {
-                if (mb_strpos($c, $k) !== false && preg_match('/없|아닌|아니|않|대신|대체|대안|제외|뺐|빼|빠|이상이라|과잉|높은\s*(하중\s*)?등급/u', (string) $sen)) { $hit = true; break; }
+                if (mb_strpos($c, $k) !== false && preg_match('/없|아닌|아니|아닙|않|대신|대체|대안|제외|뺐|빼|빠|이상이라|과잉|높은\s*(하중\s*)?등급/u', (string) $sen)) { $hit = true; break; }
             }
+            // 검색어를 줄여 말한 문장('보행자용 수로 그레이팅과 일치하는 상품이 없습니다')·'대안으로 …'도 서버 안내와 같은 말(마스터님 12-23 — 같은 안내 한 번만)
+            if (!$hit && preg_match('/일치하는\s*(?:상품|제품)(?:은|이|을)?\s*(?:없|찾)|대안(?:으로|\s*상품)/u', (string) $sen)) { $hit = true; }
             if (!$hit) { $kept[] = $sen; }
         }
         $out[] = implode(' ', $kept);
@@ -3336,6 +3405,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $promised     = '';      // 검색 약속 문장(강제 검색 재요청 때 버림 — 도구가 안 불리면 되살림)
     $toolLog      = [];      // 부른 도구 이름·인자·결과 요약(시험 결과 기록용 — chat.php 는 화면에 보내지 않음)
     $turnCards    = [];      // 이번 턴 검색 결과 카드(동률 최저가 안내용)
+    $gradeMix     = '';      // 등급이 섞인 그레이팅 표 안내(마스터님 12-23)
+    $formAlt      = '';      // 없는 형태의 수로관 안내(마스터님 12-23)
     $missingRegs  = [];      // 표에 없는 형태 말(날개형 등)의 등록 규격 — 답에 없으면 한 문장으로 넣음
     $similars     = [];      // 이번 턴 유사 제품 표(맞는 규격 없음) — 답 첫 문장을 AI_SIMILAR_LEAD 로
     $noMatch      = false;   // 이번 턴 검색이 '일치하는 상품 없음' 고정 문장을 돌려줌(톤 가이드 5-2)
@@ -3387,6 +3458,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $runsCtx     = ai_install_runs_enabled() ? install_runs_from_messages($messages) : null;   // 여러 줄 설치('10m씩 2줄'·'10m, 15m'·'총 30m 3줄') — 마지막으로 설치 길이를 말한 고객 말 기준(2026-11-26)
     $searchCtx   = [
         'explicit'     => $explicit,
+        'channel_size' => rag_channel_size($messages),
+        'place_hint'   => rag_place_hint($messages),
         'runs'         => $runsCtx,
         'traffic'      => $trafficInfo,
         'recent_cards' => $recentCards,
@@ -3550,6 +3623,8 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
                 if (!empty($toolData['substitute'])) { $substitutes[] = $toolData['substitute']; }
                 if (!empty($toolData['similar'])) { $similars[] = $toolData['similar']; }   // 맞는 규격이 없어 유사 제품 표(2026-11-26)
                 if (str_contains((string) ($toolData['note'] ?? ''), AI_NO_MATCH_TEXT)) { $noMatch = true; }   // 일치하는 상품 없음 고정 문장(12-17)
+                $gradeMix    = (string) ($toolData['grade_mix'] ?? '');   // 등급이 섞인 그레이팅 표 안내(12-23)
+                $formAlt     = (string) ($toolData['form_alt'] ?? '');    // 없는 형태의 수로관 안내(12-23)
                 $missingRegs = (array) ($toolData['missing_registered'] ?? []);   // 이번 턴 마지막 검색의 표에 없는 형태 말 등록 규격
                 if ($lowestNote !== '') { $toolData['note'] = trim($lowestNote . ' ' . (string) ($toolData['note'] ?? '')); }
             }
@@ -3637,6 +3712,10 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $matMakers = [];
     foreach ($events as $ev) { if (($ev['type'] ?? '') === 'material_sources') { $matMakers = array_merge($matMakers, array_column((array) ($ev['sources'] ?? []), 'maker')); } }
     if ($matMakers) { $responseText = rag_strip_source_phrases($responseText, $matMakers); }   // 제조사 출처는 화면 하단에만(2026-11-12)
+    if ($turnCards && !$similars && !$substitutes) {   // 서버 안내는 맨 앞에 한 번만(마스터님 12-23) — 바로 묻는 질문의 없는 형태 안내는 이 두 문장이 답 전부
+        if ($gradeMix !== '')    { $responseText = rag_single_lead($responseText, $gradeMix, RAG_GRADE_MIX_DROP); }
+        elseif ($formAlt !== '') { $responseText = $directAsk ? $formAlt : rag_single_lead($responseText, $formAlt, RAG_FORM_ALT_DROP); $missingRegs = []; }
+    }
     $responseText = rag_registered_note($responseText, $missingRegs);   // 없는 형태 말의 등록 규격을 빠뜨렸으면(운영 상담 #199)
     $responseText = rag_dedupe_evaluation($responseText);
     $responseText = rag_length_m_text($responseText);   // 제품 길이(L)는 항상 m(사용자 요청 11-26, A14) — '길이 1000mm' → '길이 1m'

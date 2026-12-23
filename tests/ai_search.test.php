@@ -186,7 +186,8 @@ $r = search(['query' => '그레이팅 수로용', 'width_mm' => 500, 'length_m' 
 ok('승용차 폭 500mm 유사 제품 표: 한 단계 높은 등급(대형차용)만 — 보행자용(하중 부족)은 없음', !empty($r['products']) && !empty($r['similar'])
     && !array_filter($r['products'], static fn($c) => ai_load_class_of($c) !== 'truck') && str_contains((string) ($r['note'] ?? ''), AI_HIGHER_GRADE_DETAIL), (string) ($r['note'] ?? ''));
 $r = search(['query' => '그레이팅 수로용', 'width_mm' => 300, 'length_m' => 30]);
-ok('통행 조건 불명확(traffic 없음): 등급 필터 없이 같은 폭 전 등급, 낮은 금액 순(중하중 → 안전중하중)', $names($r) === ['중하중그레이팅수로용', '안전중하중그레이팅수로용'] && !isset($r['traffic']));
+$cls = array_map(static fn($n) => ai_grating_load_class($n), $names($r));
+ok('통행 조건 불명확(traffic 없음): 같은 폭의 보행자용 → 승용차용 → 대형차용을 모두(마스터님 12-23), 등급 안내 한 번', array_values(array_unique($cls)) === ['pedestrian', 'car', 'truck'] && !isset($r['traffic']) && substr_count((string) ($r['note'] ?? ''), '하중 등급별로') === 1, implode(',', $names($r)));
 $r = search(['query' => 'PE 배수관', 'spec_mm' => 100, 'length_m' => 20, 'traffic' => 'pedestrian']);
 ok('그레이팅이 아닌 검색은 하중 등급 영향 없음(traffic 표시도 없음)', !empty($r['products']) && !isset($r['traffic']) && !isset($r['over_spec_excluded']));
 

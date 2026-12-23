@@ -110,16 +110,30 @@
 .qc-pick-name { display: block; font-size: 13px; font-weight: 600; color: var(--color-text-primary); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qc-pick-name:hover { color: var(--color-primary); text-decoration: underline; }
 .qc-pick-spec { font-size: 12px; color: #777; overflow-wrap: anywhere; }
-/* 가격·권장 수량은 각자 열(마스터님 12-17) — 머리 줄과 같은 폭 */
-.qc-picks-head { display: flex; gap: 8px; align-items: center; height: 32px; padding: 0 12px; font-size: 12px; color: #777; border-bottom: 1px solid #EEE; }
-.qc-ph-name { flex: 1; min-width: 0; }
-.qc-ph-price, .qc-pick-price { flex: 0 0 104px; text-align: right; }
-.qc-ph-rec, .qc-pick-rec { flex: 0 0 72px; text-align: right; }
-.qc-ph-add { flex: 0 0 52px; }
-.qc-pick-price { align-self: center; font-size: 13px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; }
+/* 가격·권장 수량은 각자 열(마스터님 12-17) — 머리 줄과 같은 폭. 창이 좁으면(기본 400px) 상품명 칸이 남지 않아 규격이 한 글자씩 꺾이므로
+   상품명·규격을 윗줄 전체 폭에, 가격·권장 수량·담기를 아랫줄에 둔다(마스터님 12-23). 창을 넓히면 열로 돌아간다 */
+.qc-picks { container-type: inline-size; }
+.qc-picks-head { display: none; gap: 8px; align-items: center; height: 32px; padding: 0 12px; font-size: 12px; color: #777; border-bottom: 1px solid #EEE; }
+.qc-picks-list .qc-pick { flex-wrap: wrap; }
+.qc-pick-info { flex: 1 1 calc(100% - 56px); }
+.qc-pick-price { flex: 1; min-width: 0; padding-left: 56px; align-self: center; font-size: 13px; font-weight: 700; color: var(--color-text-primary); white-space: nowrap; }
 .qc-pick-price span { font-size: 12px; font-weight: 400; color: #777; }
 .qc-pick-rec { align-self: center; font-size: 12px; color: #777; }
+.qc-pick-rec:not(:has(.qc-rec)) { display: none; }
 .qc-pick-rec .qc-rec { margin-top: 0; justify-content: flex-end; font-size: 12px; }
+.qc-pick-rec .qc-rec::before { content: '권장'; margin-right: 4px; }
+@container (max-width: 299px) { .qc-pick-price { padding-left: 0; } }   /* 폭 360px 휴대폰 — 가격과 권장 수량이 붙지 않게 */
+@container (min-width: 440px) {
+  .qc-picks-head { display: flex; }
+  .qc-picks-list .qc-pick { flex-wrap: nowrap; }
+  .qc-pick-info { flex: 1; }
+  .qc-pick-price { padding-left: 0; }
+  .qc-ph-name { flex: 1; min-width: 0; }
+  .qc-ph-price, .qc-pick-price { flex: 0 0 104px; text-align: right; }
+  .qc-ph-rec, .qc-pick-rec, .qc-pick-rec:not(:has(.qc-rec)) { display: block; flex: 0 0 72px; text-align: right; }
+  .qc-pick-rec .qc-rec::before { content: none; }
+  .qc-ph-add { flex: 0 0 52px; }
+}
 .qc-panel .qc-pick-add {
   flex: 0 0 52px; align-self: center; height: 32px; padding: 0; border: 1px solid var(--color-primary); border-radius: 4px;
   background: #fff; color: var(--color-primary); font-size: 12.5px; font-weight: 600; white-space: nowrap;

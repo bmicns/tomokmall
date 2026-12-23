@@ -1280,6 +1280,30 @@ eq('GPT 가 따로 말한 수로용 없음·제외 문장은 빼고 서버 안�
     "식당 주방에 맞는 그레이팅입니다.\n\n{$subN}\n\n- A: 설명");
 eq('대체품이라고 따로 말한 문장(#225)도 빼고 안내 한 번', rag_substitute_note("표에 있는 제품은 대형차용으로 과잉 등급인 '안전중하중그레이팅수로용'이 아닌 보행자용 대체품입니다.\n\n- A", $subs), "{$subN}\n\n- A");
 eq("제품 줄('- ')에 수로용이 있어도 지우지 않음", str_contains(rag_substitute_note("표입니다.\n\n- 디자인그레이팅수로용: 수로용 덮개가 아닌 디자인형입니다.", $subs), '- 디자인그레이팅수로용: 수로용 덮개가 아닌 디자인형입니다.'), true);
+echo "[그레이팅 등급별 표·수로관 300x300 읽기 (마스터님 2026-12-23)]\n";
+$us = static fn(string ...$t) => array_map(static fn($x) => ['role' => 'user', 'content' => $x], $t);
+$rw = static fn(string $n) => ['name' => $n];
+$mix = array_map($rw, ['A그레이팅', 'B그레이팅', 'C그레이팅', '중하중그레이팅수로용', '안전중하중그레이팅수로용']);
+eq('뒤로 밀린 등급도 표에 남김(보행자 → 승용차 → 대형차 순)', array_column(ai_pick_by_grade($mix, 3), 'name'), ['A그레이팅', '중하중그레이팅수로용', '안전중하중그레이팅수로용']);
+eq('등급 안내 한 번', ai_grade_mix_note($mix, '폭 300mm'), "폭 300mm 그레이팅을 하중 등급별로 안내해 드립니다. '중하중그레이팅수로용'은 승용차용, '안전중하중그레이팅수로용'은 대형차용, 나머지는 보행자용으로 분류된 상품입니다. 설치 장소에 차량이 다니는지 알려 주시면 맞는 상품으로 추천해 드리겠습니다.");
+eq('등급이 하나뿐이면 안내 없음', ai_grade_mix_note([$rw('A그레이팅')], '폭 300mm'), '');
+eq('GPT 가 따로 쓴 등급·없음 문장은 빼고 안내 한 번만', rag_single_lead("폭 300mm인 보행자용 그레이팅과 일치하는 상품이 없습니다. 가격은 표에서 확인해 주세요.\n\n- A: 보행자용입니다.", 'L.', RAG_GRADE_MIX_DROP), "L.\n\n가격은 표에서 확인해 주세요.\n\n- A: 보행자용입니다.");
+eq('보행자용 대체품 표: 검색어를 줄여 말한 없음 문장도 빼고 안내 한 번만', rag_substitute_note('폭 500mm인 보행자용 수로 그레이팅과 일치하는 상품이 없습니다. 표에서 가격을 확인해 주세요.', $subs), "표에서 가격을 확인해 주세요.\n\n{$subN}");
+$pp = static fn(array $in, array $msgs) => rag_prepare_search_input($in, ['explicit' => rag_explicit_conditions($msgs), 'traffic' => rag_traffic_info($msgs), 'place_hint' => rag_place_hint($msgs), 'channel_size' => rag_channel_size($msgs)])[0];
+eq('통행 조건을 말하지 않으면 GPT 의 보행자 조건을 뺌', isset($pp(['query' => '그레이팅', 'width_mm' => 300, 'traffic' => 'pedestrian'], $us('그레이팅 폭 300 얼마예요?'))['traffic']), false);
+eq('사람만·주방·카페는 보행자 조건 유지, 차량 조건은 빼지 않음', [
+    $pp(['query' => '그레이팅', 'traffic' => 'pedestrian'], $us('사람만 다녀요 그레이팅 폭 300'))['traffic'] ?? '', $pp(['query' => '그레이팅', 'traffic' => 'pedestrian'], $us('식당 주방 그레이팅 폭 300'))['traffic'] ?? '',
+    $pp(['query' => '그레이팅', 'traffic' => 'pedestrian'], $us('카페 바닥 그레이팅 폭 300'))['traffic'] ?? '', $pp(['query' => '그레이팅', 'traffic' => 'truck'], $us('그레이팅 폭 300'))['traffic'] ?? ''], ['pedestrian', 'pedestrian', 'pedestrian', 'truck']);
+$cs = $pp(['query' => 'U형 측구', 'width_mm' => 300, 'product_length_mm' => 300], $us('U형 측구 300x300 있어요?'));
+eq('수로관 300x300 = 폭×깊이(길이 아님)', [$cs['width_mm'], $cs['depth_mm'], isset($cs['product_length_mm'])], [300.0, 300.0, false]);
+$cs = $pp(['query' => '측구 수로관', 'spec_mm' => 300], $us('측구수로관 300*400*2000 얼마예요?'));
+eq('셋째 숫자는 길이', [$cs['width_mm'], $cs['depth_mm'], $cs['product_length_mm'], isset($cs['spec_mm'])], [300.0, 400.0, 2000.0, false]);
+eq('그레이팅 300x1000 은 수로관 규격으로 읽지 않음', rag_channel_size($us('그레이팅 300x1000 있어요?')), null);
+eq('뒤에 폭을 다시 말하면 앞 규격을 쓰지 않음', rag_channel_size($us('측구 300x300', '폭은 400으로 바꿔 주세요')), null);
+eq('수로관 본체를 찾는 말', [ai_is_channel_body_query('U형 측구'), ai_is_channel_body_query('그레이팅 높이조절용 측구수로관'), ai_is_channel_body_query('플륨관/수로관뚜껑'), ai_is_channel_body_query('스텐볼라드 U형')], [true, true, false, false]);
+eq('깊이: 칸이 없으면 규격 둘째 숫자', [ai_row_depth_mm(['spec' => '규격: 300*275*2000*120T']), ai_row_depth_mm(['dim_depth' => '300.0', 'spec' => '']), ai_row_depth_mm(['spec' => '300*275*120T'])], [275.0, 300.0, 275.0]);
+eq('가까운 등록 폭 4개', ai_near_widths(['210', '260', '310', '360', '425', '1055'], 300), ['210', '260', '310', '360']);
+eq('없는 형태 안내 두 문장', ai_form_alt_note(['U형' => ['U형플륨관(벤치1종)' => ['310', '425']]], '폭 300mm·깊이 300mm'), '요청하신 조건과 일치하는 U형 상품이 없어 대안으로 폭 300mm·깊이 300mm 수로관을 안내해 드립니다. U형 상품은 U형플륨관(벤치1종) 310·425mm 규격이 있습니다.');
 echo "[장소 상식 근거·제조사 출처 앞말 걸러내기 (2026-11-12 운영 #224·#226·#197)]\n";
 eq('장소 판단 앞부분만 지우고 뒤 문장은 둠', [rag_strip_place_inference('식당 주방은 보행자 전용 구역이므로, 보행자용 그레이팅을 사용하시면 됩니다. 폭을 알려 주세요.'),
     rag_strip_place_inference('식당 주방은 일반적으로 보행자 전용 구역으로 간주되므로, 그레이팅을 선택하면 됩니다.')],

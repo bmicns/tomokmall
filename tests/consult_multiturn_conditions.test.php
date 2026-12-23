@@ -186,7 +186,8 @@ try {
         $d2 = $cards($e2); $shown = array_merge($shown, $ids($d2));
         $j2 = $in($e2);
         ok('앞 턴에 말한 폭 500·제품 길이 1000 을 검색에 반영(GPT 가 빠뜨려도)', (float) ($j2['width_mm'] ?? 0) === 500.0 && (float) ($j2['product_length_mm'] ?? 0) === 1000.0 && !isset($j2['traffic']), $j($j2) . ' ' . $fills($e2));
-        ok('추천표: 폭 W 500mm · 길이 L 1m, 낮은 금액 순', $allSize($d2, '폭 W 500mm · 길이 L 1m') && array_column($d2, 'price_member') === (function ($p) { sort($p); return $p; })(array_column($d2, 'price_member')), $j(array_map(static fn($c) => [$c['name'], $c['price_member']], $d2)));
+        $key2 = array_map(static fn($c) => [AI_LOAD_RANK[ai_grating_load_class((string) $c['name'])] ?? 9, $c['price_member']], $d2);
+        ok('추천표: 폭 W 500mm · 길이 L 1m, 등급 순(보행자용 → 대형차용, 마스터님 12-23)·같은 등급은 낮은 금액 순', $allSize($d2, '폭 W 500mm · 길이 L 1m') && $key2 === (function ($p) { sort($p); return $p; })($key2), $j(array_map(static fn($c) => [$c['name'], $c['price_member']], $d2)));
         ok("통행을 말하지 않음 → 통행 조건을 만들지 않음('마당'으로 짐작 안 함)", !isset($j2['traffic']));
 
         echo " 3) 치수 변경 '폭은 400으로 바꿔 줘.'\n";

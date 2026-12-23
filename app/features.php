@@ -139,6 +139,20 @@ function ai_direct_inquiry_enabled(?bool $set = null): bool
     return $override ?? FEATURE_AI_DIRECT_INQUIRY;
 }
 
+// 그레이팅 등급별 표·수로관 규격 읽기(마스터님 2026-12-23, 두 상담 공통):
+//  ① 고객이 차량 조건을 말하지 않았으면 그레이팅을 보행자용·승용차용·대형차용 모두 한 표에 보여 주고, 등급 안내는 서버가 한 번만 넣는다.
+//  ② 수로관 '300x300'은 폭×깊이(셋째 숫자가 있으면 길이)로 읽고, 없는 형태(U형 등)는 수로관 종류의 규격만 두 문장으로 안내한다.
+// false: 반영 전처럼. 가격·수량 계산·고객이 말한 차량 조건의 안전 규칙은 스위치와 관계없이 그대로
+const FEATURE_AI_GRADE_SIZE_GUIDE = true;
+
+/** 등급별 표·수로관 규격 읽기 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_grade_size_guide_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_GRADE_SIZE_GUIDE;
+}
+
 // 확정 견적서 온라인 결제(포트원 V2·KG이니시스, 사용자 결정 2026-12-02) — 'off' = 안 보임 | 'staff' = 관리자·직원만(테스트 단계)
 // | 'all' = 로그인 회원 전체(실결제 전환 후). 키(/app/.env)·DB 칸(orders.estimate_id)이 없으면 스위치와 관계없이 안 보인다(app/payment.php)
 // 2026-12-03 마스터님 요청: 이니시스 심사 — 일반(개인)·기업회원에게도 결제 칸을 보임(되돌리려면 'staff')

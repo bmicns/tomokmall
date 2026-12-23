@@ -696,6 +696,18 @@ function tool_search_products(array $input): string
         [$okRows, $unkRows] = ai_filter_dims($rows, $want);
         $rows = array_merge($okRows, $unkRows);
     }
+    // ⓪ 수로관 깊이(depth_mm — 고객이 '300x300'으로 말한 둘째 숫자, 서버가 넣음, 12-23): 깊이가 같은 규격이 있으면 그것만, 없으면 같은 폭을 두고 알린다
+    $depthMm   = ai_grade_size_guide_enabled() ? (ai_parse_mm($input['depth_mm'] ?? null) ?? 0.0) : 0.0;
+    $depthNote = '';
+    if ($depthMm > 0 && $rows && !$onlyIds) {
+        $same = array_values(array_filter($rows, static fn($r) => abs((ai_row_depth_mm($r) ?? -1.0) - $depthMm) < 0.5));
+        if ($same) {
+            $rows = $same;
+            $cond .= ($cond !== '' ? '·' : '') . '깊이 ' . spec_axis_num($depthMm) . 'mm';
+        } else {
+            $depthNote = '요청하신 깊이 ' . spec_axis_num($depthMm) . 'mm와 일치하는 상품은 없어 깊이가 다른 상품을 안내해 드립니다.';
+        }
+    }
 
     // ⓪ 용도 배타 필터: 부속(집게·몰드 등) 제외 — 지정 상품(only_ids)은 이미 고객에게 보인 제품이라 그대로
     if (!$onlyIds) {
@@ -797,6 +809,22 @@ function tool_search_products(array $input): string
         }
     }
 
+    // ⓪-6 통행 조건을 모르는 그레이팅(마스터님 12-23): 같은 폭의 보행자용·승용차용·대형차용을 모두 후보로 — 등급은 답에서 한 번 안내
+    $gradeMix = ai_grade_size_guide_enabled() && !$onlyIds && !$excludeIds && !$strongerIds && $traffic === '' && isset($want['w']) && $rows
+        && ai_is_cover_query($query) && preg_match('/그레이팅/u', $query) === 1 && preg_match('/하중|보행자|승용차|대형차/u', $query) !== 1 &&   // '중하중 그레이팅'처럼 등급을 말했으면 그 등급만
+        (int) ($input['max_est_cost'] ?? 0) <= 0 && (int) ($input['max_unit_price'] ?? 0) <= 0;
+    if ($gradeMix) {
+        $have = array_flip(array_map(static fn($r) => (int) $r['id'], $rows));
+        foreach (array_keys(AI_LOAD_RANK) as $cls) {
+            if (array_filter($rows, static fn($r) => ai_load_class_of($r) === $cls)) { continue; }
+            [$add] = ai_filter_dims(ai_same_class_gratings($query, $want['w'], $cls, $fetch), $want);
+            foreach ($add as $r) {
+                if (!isset($have[(int) $r['id']]) && ai_is_cover_row($r)) { $rows[] = ['_grade_add' => true] + $r; $have[(int) $r['id']] = true; }
+            }
+        }
+        $limit = max($limit, AI_GRADE_MIX_LIMIT);
+    }
+
     // 소요 수량 자동 계산 입력 (고객이 길이/면적을 말한 경우)
     $lengthM = (float) ($input['length_m'] ?? 0);
     $areaM2  = (float) ($input['area_m2'] ?? 0);
@@ -837,9 +865,9 @@ function tool_search_products(array $input): string
     // 검색어가 모두 분류 이름에 맞은 상품이 있으면, 그 상품과 상품명에 검색어가 모두 있는 상품만(나머지는 '블록' 같은 한 낱말로만 걸린 다른 품목 — 2026-11-12 '투수블록')
     if ($matchCatIds && array_filter($distinct, $catHit)) {
         $full = max(1, count($textTerms));
-        $distinct = array_values(array_filter($distinct, static fn($p) => $catHit($p) === 1 || $nameHits((string) $p['name']) >= $full));
+        $distinct = array_values(array_filter($distinct, static fn($p) => !empty($p['_grade_add']) || $catHit($p) === 1 || $nameHits((string) $p['name']) >= $full));
     }
-    $products = array_slice($distinct, 0, $limit);
+    $products = $gradeMix || ($onlyIds && $traffic === '' && ai_grade_size_guide_enabled()) ? ai_pick_by_grade($distinct, $limit) : array_slice($distinct, 0, $limit);
 
     // 고르는 기준(초보 고객용 쉬운 설명) — 상품 규격 + 사람이 확정한 외부 자료(제조사·KS 표기, 가격 제외). 외부 테이블이 없으면 상품 규격만
     $knowledge = ext_knowledge_for_products(array_column($products, 'id'));
@@ -1026,6 +1054,11 @@ function tool_search_products(array $input): string
         $out['substitute'] = ['searched' => $query, 'note' => $substituteNote];
         foreach ($out['products'] as $i => $c) { $out['products'][$i]['substitute_for'] = $query; }
     }
+    if ($gradeMix && ($gm = ai_grade_mix_note($products, $cond)) !== '') {   // 등급이 둘 이상 섞인 표 — 답에는 rag_grade_mix_lead 가 이 안내를 한 번만 넣는다
+        $out['grade_mix'] = $gm;
+        $extraNotes[] = $gm;
+    }
+    if ($depthNote !== '') { $extraNotes[] = $depthNote; }
     if ($recheck) {
         $out['recheck'] = $recheck;   // 앞서 보인 제품을 지금 조건으로 다시 확인한 결과
         $rn = ai_recheck_note($recheck);
@@ -1074,8 +1107,12 @@ function tool_search_products(array $input): string
         $out['not_carried'] = true;
     }
     // 대체품 표(broadened)도 확인한다 — 2026-11-10 운영 상담 #195 '날개형은 안돼??': 날개형 등록 규격(185~385mm) 안내 없이 다른 제품만 보임
-    $missing = ai_missing_terms_registered(ai_missing_terms($query, $products));
+    $channel = ai_grade_size_guide_enabled() && ai_is_channel_body_query($query);   // 수로관·측구를 찾는 말이면 등록 규격도 수로관 종류에서만('U형' → 스텐볼라드 U형 제외, 12-23)
+    $missing = ai_missing_terms_registered(ai_missing_terms($query, $products), $channel, $channel ? ($want['w'] ?? null) : null);
     if ($missing) {
+        if ($channel) {
+            $out['form_alt'] = ai_form_alt_note($missing, $depthNote === '' ? $cond : ai_dim_cond_label($want, $specMm)) . ($depthNote !== '' ? ' ' . $depthNote : '');
+        }
         $out['missing_terms'] = array_keys($missing);
         // 말별 등록 규격('플륨관용(날개형U-TYPE) 185·285·295·385mm') — 답에 빠지면 rag_process 가 한 문장으로 넣는다(2026-11-11 운영 상담 #199)
         $out['missing_registered'] = array_filter(array_map(static fn($w) => $w ? ai_format_widths($w, 2) : '', $missing));
@@ -2129,8 +2166,9 @@ function ai_missing_terms(string $query, array $rows): array
 
 /**
  * 없는 말 중 카탈로그 판매 상품의 상품명·규격에 실제로 있는 것만 (DB) — [말 => [상품명 => 등록 폭]]. 조건어(보행자·주방 등)는 상품명에 없으므로 빠진다.
+ * $channelOnly: 수로관 종류 상품의 규격만(없으면 빈 목록). $nearWidth: 등록 폭이 많으면 찾는 폭과 가까운 4개만.
  */
-function ai_missing_terms_registered(array $terms): array
+function ai_missing_terms_registered(array $terms, bool $channelOnly = false, ?float $nearWidth = null): array
 {
     $out = [];
     foreach ($terms as $t) {
@@ -2142,10 +2180,96 @@ function ai_missing_terms_registered(array $terms): array
         $tl = mb_strtolower((string) $t);
         $rows = array_values(array_filter($rows, static fn($r) => mb_strpos(mb_strtolower(($r['name'] ?? '') . ' ' . ($r['spec'] ?? '')), $tl) !== false));
         if ($rows) {
-            $out[(string) $t] = ai_widths_by_name($rows);
+            if ($channelOnly) {
+                $rows = array_values(array_filter($rows, static fn($r) => ai_is_channel_body_query(($r['name'] ?? '') . ' ' . ($r['category_name'] ?? ''))));
+            }
+            $widths = $rows ? ai_widths_by_name($rows) : [];
+            if ($nearWidth !== null) { $widths = array_map(static fn(array $ws) => ai_near_widths($ws, $nearWidth), $widths); }
+            $out[(string) $t] = $widths;
         }
     }
     return $out;
+}
+
+/** 수로관 본체(수로관·측구·플륨)를 찾는 말인지 (순수 함수) — 덮개·그레이팅·집게 같은 부속이면 아님 */
+function ai_is_channel_body_query(string $q): bool
+{
+    return preg_match('/수로관|측구|플륨|플룸/u', $q) === 1 && preg_match('/덮개|뚜껑|커버|집게|플륨관용|(?<!높이조절용 )그레이팅(?!\s*높이)/u', $q) !== 1;
+}
+
+/** 등록 폭 목록에서 찾는 폭과 가까운 것만, 작은 순 (순수 함수) */
+function ai_near_widths(array $widths, float $want, int $max = 4): array
+{
+    if (count($widths) <= $max) { return $widths; }
+    usort($widths, static fn($a, $b) => (abs((float) $a - $want) <=> abs((float) $b - $want)) ?: ((float) $a <=> (float) $b));
+    $near = array_slice($widths, 0, $max);
+    usort($near, static fn($a, $b) => (float) $a <=> (float) $b);
+    return $near;
+}
+
+/** 수로관 행의 깊이(mm) (순수 함수) — 깊이 칸, 없으면 높이 칸, 없으면 규격 원문 '폭*깊이*길이'의 둘째 숫자 */
+function ai_row_depth_mm(array $row): ?float
+{
+    foreach (['dim_depth', 'dim_h'] as $k) {
+        if ((float) ($row[$k] ?? 0) > 0) { return (float) $row[$k]; }
+    }
+    return preg_match('/^(?:규격\s*:)?\s*\d+(?:\.\d+)?\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*\d/iu', trim((string) ($row['spec'] ?? '')), $m) ? (float) $m[1] : null;
+}
+
+/** 없는 형태의 수로관 안내 두 문장 (순수 함수, 마스터님 12-23) — 대안 표 안내 + 그 형태의 등록 규격 */
+function ai_form_alt_note(array $missing, string $cond): string
+{
+    $terms = implode('·', array_keys($missing));
+    $regs  = implode(', ', array_filter(array_map(static fn($w) => $w ? ai_format_widths($w, 2) : '', $missing)));
+    return "요청하신 조건과 일치하는 {$terms} 상품이 없어 대안으로 " . ($cond !== '' ? "{$cond} " : '') . '수로관을 안내해 드립니다.'
+        . ($regs !== '' ? " {$terms} 상품은 {$regs} 규격이 있습니다." : '');
+}
+
+/** 등급별 표에 담는 상품 수(빠른 상담 표가 보여 주는 줄 수와 같음) */
+const AI_GRADE_MIX_LIMIT = 6;
+
+/**
+ * 하중 등급이 빠지지 않게 고르기 (순수 함수, 마스터님 12-23) — 앞에서부터 $limit 개를 고르되 뒤로 밀린 등급이 있으면 가장 많은 등급의 끝 상품과 바꾼다.
+ * 보행자용 → 승용차용 → 대형차용 → 등급 확인 안 됨 순, 같은 등급 안에서는 받은 순서(가격순) 그대로.
+ */
+function ai_pick_by_grade(array $rows, int $limit): array
+{
+    $cls  = static fn(array $r): string => ai_load_class_of($r);
+    $pick = array_slice($rows, 0, $limit);
+    $rest = array_slice($rows, $limit);
+    foreach (array_keys(AI_LOAD_RANK) as $c) {
+        if (array_filter($pick, static fn($r) => $cls($r) === $c)) { continue; }
+        $cand = array_values(array_filter($rest, static fn($r) => $cls($r) === $c));
+        if (!$cand) { continue; }
+        $count = array_count_values(array_map($cls, $pick));
+        arsort($count);
+        $most = (string) array_key_first($count);
+        if ($count[$most] < 2) { continue; }
+        for ($i = count($pick) - 1; $i >= 0; $i--) {
+            if ($cls($pick[$i]) === $most) { $pick[$i] = $cand[0]; break; }
+        }
+    }
+    usort($pick, static fn($a, $b) => (AI_LOAD_RANK[$cls($a)] ?? 9) <=> (AI_LOAD_RANK[$cls($b)] ?? 9));
+    return $pick;
+}
+
+/** 등급이 섞인 표의 안내 (순수 함수, 마스터님 12-23) — 등급이 하나뿐이면 ''. 문장은 톤 가이드 하중 표현('○○용으로 분류된 상품입니다') */
+function ai_grade_mix_note(array $rows, string $cond): string
+{
+    $by = [];
+    foreach ($rows as $r) { $by[ai_load_class_of($r)][(string) $r['name']] = true; }
+    if (count(array_intersect_key($by, AI_LOAD_RANK)) < 2) { return ''; }
+    $names = static fn(string $c): string => implode(', ', array_map(static fn($n) => "'{$n}'", array_keys($by[$c])));
+    $parts = [];
+    foreach (['car', 'truck'] as $c) {
+        if (isset($by[$c])) { $parts[] = $names($c) . ai_josa((string) array_key_last($by[$c]), '은', '는') . ' ' . AI_TRAFFIC_CLASS_LABEL[$c]; }
+    }
+    if (isset($by['pedestrian'])) {
+        $parts[] = isset($by['']) ? $names('pedestrian') . ai_josa((string) array_key_last($by['pedestrian']), '은', '는') . ' 보행자용' : '나머지는 보행자용';
+    }
+    return ($cond !== '' ? "{$cond} " : '') . '그레이팅을 하중 등급별로 안내해 드립니다. ' . implode(', ', $parts) . '으로 분류된 상품입니다.'
+        . (isset($by['']) ? ' ' . $names('') . ai_josa((string) array_key_last($by['']), '은', '는') . ' 하중 등급 확인이 필요합니다.' : '')
+        . ' 설치 장소에 차량이 다니는지 알려 주시면 맞는 상품으로 추천해 드리겠습니다.';
 }
 
 /** 없는 말 안내 (순수 함수) — "'날개형'이(가) 들어간 제품은 이 조건(규격 500mm)에서 찾지 못해 표에 없습니다(등록: 플륨관용(날개형U-TYPE) 185·285·295·385mm)." */
