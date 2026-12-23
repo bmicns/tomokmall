@@ -628,6 +628,9 @@ function tool_search_products(array $input): string
     $onlyIds   = ai_int_list($input['only_ids'] ?? null, 20);
     $recheckIds = $onlyIds ?: ai_int_list($input['recheck_ids'] ?? null, 20);
     $recheckRows = $recheckIds ? ai_rows_by_ids($recheckIds) : [];
+    if (ai_grade_size_guide_enabled()) {   // 앞 표에 '실제 폭 295mm'로 보여 준 그레이팅은 다음 턴의 폭 300 조건에도 맞는 것으로(12-23)
+        $recheckRows = array_map(static fn($r) => (preg_match('/그레이팅/u', (string) ($r['name'] ?? '')) ? ['_nominal' => true] : []) + $r, $recheckRows);
+    }
     $recheck   = $recheckRows ? ai_recheck($recheckRows, $want, $traffic) : [];
     $rows      = $onlyIds ? $recheckRows : $find($effQuery, $fetch);
     $matchCatIds = [];
@@ -671,9 +674,19 @@ function tool_search_products(array $input): string
         }
     }
 
+    // 등급을 말한 그레이팅(통행 조건 또는 '중하중' — 업체마다 '중하중그레이팅수로용'·'중하중 그레이팅'처럼 이름이 달라 등급으로 찾음)의 실제 폭 표기 상품 — 아래 ⓪-7 에서 씀
+    $wantCls     = $traffic !== '' ? $traffic : (str_contains($query, '중하중') ? ai_grating_load_class($query) : '');
+    $actual      = isset($want['w']) ? ai_grating_actual_width($want['w']) : null;
+    $gradeActual = [];
+    if (ai_grade_size_guide_enabled() && !$onlyIds && $actual !== null && $wantCls !== '' && ai_is_cover_query($query) && ai_is_plain_grating_query(str_replace(['안전중하중', '중하중'], '', $query))) {
+        $skipIds     = ai_int_list($input['exclude_ids'] ?? null);
+        $gradeActual = array_values(array_filter(ai_same_class_gratings($query, $actual, $wantCls, $fetch), static fn($r) => ai_is_cover_row($r) && !in_array((int) $r['id'], $skipIds, true)
+            && (!isset($want['l']) || in_array(ai_row_dim_mm($r, 'l'), [$want['l'], $want['l'] - 5.0], true))));
+    }
+
     // ③ 같은 용도의 같은 종류(사용자 요청 11-27): 찾은 품명이 사이트에 없으면(이름이 다름) 용도가 분명할 때만 같은 종류·같은 용도 상품에서 찾아
     //    유사 제품 표로 — 예: '스틸 그레이팅 수로용' → '그레이팅 수로용'(수로 덮개끼리, 맨홀·집수정용은 넣지 않음). 용도를 모르면 넓히지 않는다.
-    if (!$rows && !$onlyIds && empty($input['_same_use']) && empty($input['_similar']) && ai_similar_products_enabled()
+    if (!$rows && !$gradeActual && !$onlyIds && empty($input['_same_use']) && empty($input['_similar']) && ai_similar_products_enabled()
         && ($use = ai_same_use_query($qText)) !== null && !ai_exclude_accessories(search_products($qText, 20), $qText)) {   // 이름으로 찾은 상품이 아예 없을 때만(치수가 안 맞아 빈 것은 아래 가까운 치수로)
         $in = ['query' => $use['query'], '_same_use' => true] + $input;
         unset($in['recheck_ids'], $in['queries']);
@@ -811,7 +824,7 @@ function tool_search_products(array $input): string
 
     // ⓪-6 통행 조건을 모르는 그레이팅(마스터님 12-23): 같은 폭의 보행자용·승용차용·대형차용을 모두 후보로 — 등급은 답에서 한 번 안내
     $gradeMix = ai_grade_size_guide_enabled() && !$onlyIds && !$excludeIds && !$strongerIds && $traffic === '' && isset($want['w']) && $rows
-        && ai_is_cover_query($query) && preg_match('/그레이팅/u', $query) === 1 && preg_match('/하중|보행자|승용차|대형차/u', $query) !== 1 &&   // '중하중 그레이팅'처럼 등급을 말했으면 그 등급만
+        && ai_is_plain_grating_query($query) &&   // '중하중'·'무소음'처럼 등급·종류를 말했으면 그 상품만
         (int) ($input['max_est_cost'] ?? 0) <= 0 && (int) ($input['max_unit_price'] ?? 0) <= 0;
     if ($gradeMix) {
         $have = array_flip(array_map(static fn($r) => (int) $r['id'], $rows));
@@ -822,7 +835,26 @@ function tool_search_products(array $input): string
                 if (!isset($have[(int) $r['id']]) && ai_is_cover_row($r)) { $rows[] = ['_grade_add' => true] + $r; $have[(int) $r['id']] = true; }
             }
         }
+        // 실제 폭이 호칭보다 5mm 작게 표기된 상품(295*995 등 — 운영 판매 상품은 중하중이 이 표기뿐, 12-23 운영 확인)도 함께. 실제 폭은 답에서 알림(ai_grade_mix_note)
+        $names  = array_flip(array_map(static fn($r) => (string) $r['name'], $rows));
+        foreach ($actual !== null ? array_keys(AI_LOAD_RANK) : [] as $cls) {
+            foreach (ai_same_class_gratings($query, $actual, $cls, $fetch) as $r) {
+                if (isset($want['l']) && !in_array(ai_row_dim_mm($r, 'l'), [$want['l'], $want['l'] - 5.0], true)) { continue; }
+                if (!isset($have[(int) $r['id']]) && !isset($names[(string) $r['name']]) && ai_is_cover_row($r)) {
+                    $rows[] = ['_grade_add' => true, '_actual_w' => $actual] + $r; $have[(int) $r['id']] = true;
+                }
+            }
+        }
         $limit = max($limit, AI_GRADE_MIX_LIMIT);
+    }
+    // ⓪-7 등급을 말했는데(통행 조건 또는 '중하중') 그 폭에 그 등급이 없으면: 실제 폭이 5mm 작게 표기된 같은 등급 상품을 먼저(12-23 운영 확인 — 폭 300 중하중은 295*995 로만 등록)
+    if (!$gradeMix && $gradeActual && !array_filter($rows, static fn($r) => ai_load_class_of($r) === $wantCls)) {
+        $add = $gradeActual;
+        if (!$strongerIds) {
+            $add  = array_map(static fn($r) => ['_grade_add' => true, '_actual_w' => $actual, '_load' => 'ok'] + $r, $add);
+            $rows = array_merge($add, $traffic === '' ? [] : array_values(array_filter($rows, static fn($r) => ($r['_load'] ?? '') !== '')));   // '중하중'만 말했으면 그 등급만
+            $extraNotes[] = '폭 ' . spec_axis_num((float) $want['w']) . 'mm 조건에는 실제 폭이 ' . spec_axis_num($actual) . 'mm로 표기된 상품을 안내해 드립니다.';
+        }
     }
 
     // 소요 수량 자동 계산 입력 (고객이 길이/면적을 말한 경우)
@@ -1055,6 +1087,7 @@ function tool_search_products(array $input): string
         foreach ($out['products'] as $i => $c) { $out['products'][$i]['substitute_for'] = $query; }
     }
     if ($gradeMix && ($gm = ai_grade_mix_note($products, $cond)) !== '') {   // 등급이 둘 이상 섞인 표 — 답에는 rag_grade_mix_lead 가 이 안내를 한 번만 넣는다
+        foreach ($out['_sse'][0]['products'] as $i => $c) { $out['_sse'][0]['products'][$i]['grade_mix'] = 1; }   // 화면: 빠른 상담 표가 6줄에서 자르지 않게
         $out['grade_mix'] = $gm;
         $extraNotes[] = $gm;
     }
@@ -1530,10 +1563,11 @@ function ai_dim_check(array $row, array $want): array
     $by = [];
     foreach ($want as $k => $mm) {
         [$col, $alts] = AI_DIM_AXES[$k];
+        $actual = !empty($row['_nominal']) && in_array($k, ['w', 'l'], true) ? ai_grating_actual_width((float) $mm) : null;
         if ($fresh) {
             $v = $row[$col] ?? null;
             if ($v !== null && $v !== '') {
-                $by[$k] = abs((float) $v - $mm) < 0.5 ? 'match' : 'mismatch';
+                $by[$k] = abs((float) $v - $mm) < 0.5 || ($actual !== null && abs((float) $v - $actual) < 0.5) ? 'match' : 'mismatch';
                 continue;
             }
             $near = array_filter($alts, static fn($c) => ($row[$c] ?? null) !== null && $row[$c] !== '' && abs((float) $row[$c] - $mm) < 0.5);
@@ -1541,7 +1575,7 @@ function ai_dim_check(array $row, array $want): array
             continue;
         }
         if (isset($labeled[$k])) {
-            $by[$k] = abs($labeled[$k] - $mm) < 0.5 ? 'match' : 'mismatch';
+            $by[$k] = abs($labeled[$k] - $mm) < 0.5 || ($actual !== null && abs($labeled[$k] - $actual) < 0.5) ? 'match' : 'mismatch';
             continue;
         }
         $nameSize = ai_name_size_spec($row);   // 등록 규격이 없고 상품명이 규격 코드인 상품(1련암거): 그 코드만 본다(중량 '2,900kg' 같은 숫자는 치수 아님)
@@ -1772,6 +1806,7 @@ function ai_is_cover_row(array $r): bool
 {
     $n = (string) ($r['name'] ?? '');
     if (preg_match('/뚜껑|덮개|커버|cover|주철/iu', $n . ' ' . (string) ($r['category_name'] ?? ''))) { return true; }
+    if (preg_match('/(?:수로관|플륨관?)용\s*그레이팅/u', $n)) { return true; }   // '측구수로관용 그레이팅'은 수로관에 덮는 그레이팅(12-23)
     return preg_match('/그레이팅/u', $n) === 1 && preg_match('/수로관|플륨|높이\s*조절/u', $n) !== 1;
 }
 
@@ -2226,7 +2261,7 @@ function ai_form_alt_note(array $missing, string $cond): string
 }
 
 /** 등급별 표에 담는 상품 수(빠른 상담 표가 보여 주는 줄 수와 같음) */
-const AI_GRADE_MIX_LIMIT = 6;
+const AI_GRADE_MIX_LIMIT = 10;
 
 /**
  * 하중 등급이 빠지지 않게 고르기 (순수 함수, 마스터님 12-23) — 앞에서부터 $limit 개를 고르되 뒤로 밀린 등급이 있으면 가장 많은 등급의 끝 상품과 바꾼다.
@@ -2253,6 +2288,19 @@ function ai_pick_by_grade(array $rows, int $limit): array
     return $pick;
 }
 
+/** 종류·등급을 말하지 않은 그레이팅 검색어인지 (순수 함수, 12-23) — '그레이팅'·'그레이팅 수로용'·'그레이팅 300 가격'은 참, '중하중 그레이팅'·'무소음 그레이팅'·'집수정용 그레이팅'은 거짓 */
+function ai_is_plain_grating_query(string $query): bool
+{
+    if (!str_contains($query, '그레이팅')) { return false; }
+    return preg_replace('/그레이팅|덮개|뚜껑|커버|배수로용?|수로용?|측구용?|폭|규격|가격|단가|상품|제품|자재|일반|\d+(?:\.\d+)?\s*(?:mm|미리|㎜|m)?|[\s,.·xX×*()]/u', '', $query) === '';
+}
+
+/** 그레이팅 호칭 폭(50mm 단위)의 실제 표기 폭 (순수 함수, 12-23) — 300 → 295. 호칭 폭이 아니면 null */
+function ai_grating_actual_width(float $widthMm): ?float
+{
+    return $widthMm >= 100 && fmod($widthMm, 50.0) === 0.0 ? $widthMm - 5 : null;
+}
+
 /** 등급이 섞인 표의 안내 (순수 함수, 마스터님 12-23) — 등급이 하나뿐이면 ''. 문장은 톤 가이드 하중 표현('○○용으로 분류된 상품입니다') */
 function ai_grade_mix_note(array $rows, string $cond): string
 {
@@ -2269,6 +2317,7 @@ function ai_grade_mix_note(array $rows, string $cond): string
     }
     return ($cond !== '' ? "{$cond} " : '') . '그레이팅을 하중 등급별로 안내해 드립니다. ' . implode(', ', $parts) . '으로 분류된 상품입니다.'
         . (isset($by['']) ? ' ' . $names('') . ai_josa((string) array_key_last($by['']), '은', '는') . ' 하중 등급 확인이 필요합니다.' : '')
+        . (($aw = array_filter(array_column($rows, '_actual_w'))) ? ' 실제 폭이 ' . spec_axis_num((float) reset($aw)) . 'mm로 표기된 상품도 함께 안내해 드립니다.' : '')
         . ' 설치 장소에 차량이 다니는지 알려 주시면 맞는 상품으로 추천해 드리겠습니다.';
 }
 

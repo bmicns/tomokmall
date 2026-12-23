@@ -94,7 +94,7 @@
 | `docs/02-design/syc-products.md` 외 `syc-*`·`multi-vendor-*` | 상용콘크리트·일괄 등록·다업체 작업 |
 | `docs/03-analysis/work-types-v5.md` | 작업별 추천 자재 |
 | `docs/03-analysis/ai-sourcing/legal-sources/*` | 법령 근거·80T 상담 문구 |
-| `docs/03-analysis/ai-sourcing/prod-apply/DEPLOY-LOG.md` | 운영 반영 이력·현재 상태 |
+| `docs/03-analysis/ai-sourcing/prod-apply/DEPLOY-LOG.md` | 12-23 까지의 운영 반영 이력(그 뒤로는 추가하지 않음 — `deploy-ops.md` 3장) |
 | `docs/03-analysis/ai-tone/ai_consulting_tone_guide.md` (+ `ai_consulting_ui_guide.md`·`ai_consulting_tone_changelog.md`) | AI 상담 답변 문구·프롬프트·고정 문장을 쓰거나 고치기 전(필수) |
 
 ---

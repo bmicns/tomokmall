@@ -66,9 +66,10 @@
   }
   // 대화 글과 '견적서로 옮김' 바로가기만 남긴다(견적 표는 목록 탭이 서버에서 다시 받음)
   // 추천 제품 표(PICK)는 다시 그릴 칸만 남긴다(가격은 그때 표에 보인 값 — 담을 때 금액은 서버가 다시 계산)
-  const PICK_KEYS = ['id', 'name', 'spec', 'spec_label', 'price_b2c', 'price_member', 'price_state', 'unit', 'image_url', 'suggested_qty', 'qty_basis'];
+  const PICK_KEYS = ['id', 'name', 'spec', 'spec_label', 'price_b2c', 'price_member', 'price_state', 'unit', 'image_url', 'suggested_qty', 'qty_basis', 'grade_mix'];
+  const pickRows = ps => ps.slice(0, ps.some(p => p.grade_mix) ? 10 : 6);   // 하중 등급별 표는 뒤쪽 등급이 잘리지 않게 모두(12-23)
   const slimEvent = e => e.type === 'product_cards'
-    ? { type: e.type, products: (e.products || []).slice(0, 6).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
+    ? { type: e.type, products: pickRows(e.products || []).map(p => Object.fromEntries(PICK_KEYS.filter(k => p[k] !== undefined).map(k => [k, p[k]]))) }
     : { type: e.type, url: e.url };
   // 보낸 견적서 사진: 작은 사진(img, 긴 변 THUMB_SIDE)은 이 탭에, 크게 보기는 서버에 보관한 표 부분(full — 비교견적 회원, 12-09)
   const slim = msgs => msgs.slice(-30).map(m => ({ role: m.role, text: m.text, img: m.img || undefined, full: m.full || undefined, error: m.error || undefined,
@@ -238,7 +239,7 @@
   function pickTable(products) {
     const box = document.createElement('div');
     box.className = 'qc-picks';
-    const rows = products.slice(0, 6).map(p => {
+    const rows = pickRows(products).map(p => {
       const pid = parseInt(p.id, 10) || 0;
       const price = p.price_member != null ? Number(p.price_member) : Number(p.price_b2c);
       const state = p.price_state || (Number(p.price_b2c) > 0 ? 'ok' : 'inquiry');

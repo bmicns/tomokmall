@@ -1304,6 +1304,12 @@ eq('수로관 본체를 찾는 말', [ai_is_channel_body_query('U형 측구'), a
 eq('깊이: 칸이 없으면 규격 둘째 숫자', [ai_row_depth_mm(['spec' => '규격: 300*275*2000*120T']), ai_row_depth_mm(['dim_depth' => '300.0', 'spec' => '']), ai_row_depth_mm(['spec' => '300*275*120T'])], [275.0, 300.0, 275.0]);
 eq('가까운 등록 폭 4개', ai_near_widths(['210', '260', '310', '360', '425', '1055'], 300), ['210', '260', '310', '360']);
 eq('없는 형태 안내 두 문장', ai_form_alt_note(['U형' => ['U형플륨관(벤치1종)' => ['310', '425']]], '폭 300mm·깊이 300mm'), '요청하신 조건과 일치하는 U형 상품이 없어 대안으로 폭 300mm·깊이 300mm 수로관을 안내해 드립니다. U형 상품은 U형플륨관(벤치1종) 310·425mm 규격이 있습니다.');
+echo "[그레이팅 실제 폭 표기 295mm (운영 확인 2026-12-23)]\n";
+eq('호칭 폭 → 실제 폭', [ai_grating_actual_width(300.0), ai_grating_actual_width(295.0), ai_grating_actual_width(50.0)], [295.0, null, null]);
+eq('종류·등급을 말하지 않은 그레이팅만', array_map('ai_is_plain_grating_query', ['그레이팅', '그레이팅 수로용', '그레이팅 300 가격', '중하중 그레이팅', '무소음 그레이팅', '집수정용 그레이팅', '측구수로관']), [true, true, true, false, false, false, false]);
+eq('측구수로관용 그레이팅은 덮개, 높이조절용 측구수로관은 본체', [ai_is_cover_row($rw('측구수로관용 그레이팅')), ai_is_cover_row($rw('그레이팅 높이조절용 측구수로관')), ai_is_cover_row($rw('사각수로관 CN(더블 그레이팅형)'))], [true, false, false]);
+eq('실제 폭 상품이 섞이면 안내 한 문장', str_contains(ai_grade_mix_note([$rw('A그레이팅'), $rw('중하중 그레이팅') + ['_actual_w' => 295.0]], '폭 300mm'), "분류된 상품입니다. 실제 폭이 295mm로 표기된 상품도 함께 안내해 드립니다. 설치 장소에"), true);
+eq('앞 표의 295mm 상품은 다음 턴 폭 300 조건에도 유지', [ai_dim_check(['spec' => '규격: 폭 295mm', '_nominal' => true], ['w' => 300.0])['status'], ai_dim_check(['spec' => '규격: 폭 295mm'], ['w' => 300.0])['status']], ['match', 'mismatch']);
 echo "[장소 상식 근거·제조사 출처 앞말 걸러내기 (2026-11-12 운영 #224·#226·#197)]\n";
 eq('장소 판단 앞부분만 지우고 뒤 문장은 둠', [rag_strip_place_inference('식당 주방은 보행자 전용 구역이므로, 보행자용 그레이팅을 사용하시면 됩니다. 폭을 알려 주세요.'),
     rag_strip_place_inference('식당 주방은 일반적으로 보행자 전용 구역으로 간주되므로, 그레이팅을 선택하면 됩니다.')],

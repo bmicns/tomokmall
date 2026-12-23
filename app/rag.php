@@ -1769,6 +1769,11 @@ function rag_prepare_search_input(array $input, array $ctx): array
             $input['cover_use'] = 'channel';
             $fills[] = "수로 덮개 상담 유지(검색어에 '수로'가 빠짐 — 집수정(맨홀)용 제외)";
         }
+        // 고객이 수로를 말하지 않았는데 GPT 가 '수로용'을 붙이면 그 이름이 없는 그레이팅이 표에서 빠짐 → 등급별로 모두 보이게 뺌(마스터님 12-23)
+        if (ai_grade_size_guide_enabled() && ($ctx['said_channel'] ?? true) === false && ai_traffic_value($input['traffic'] ?? null) === '' && preg_match('/수로용?/u', $q) === 1 && ai_is_plain_grating_query($q)) {
+            $q = $input['query'] = trim((string) preg_replace('/배?수로용?/u', '', $q));
+            $fills[] = "검색어에서 '수로용' 뺌(고객이 말하지 않음)";
+        }
         foreach ($ctx['form_terms'] ?? [] as $t) {
             if (mb_strpos(str_replace(' ', '', $q), (string) $t) === false) {
                 $q .= ' ' . $t;
@@ -1914,7 +1919,7 @@ function rag_single_lead(string $text, string $lead, string $drop): string
 }
 
 /** 등급이 섞인 그레이팅 표에서 GPT 가 따로 쓰면 겹치는 말(등급·차량·일치 없음·대안·설치 장소 되묻기) */
-const RAG_GRADE_MIX_DROP = '/보행자|승용차|대형차|하중|차량|통행|설치\s*(?:하실\s*)?(?:장소|위치|하실\s*곳)|일치하는\s*상품|대안/u';
+const RAG_GRADE_MIX_DROP = '/실제\s*폭|보행자|승용차|대형차|하중|차량|통행|설치\s*(?:하실\s*)?(?:장소|위치|하실\s*곳)|일치하는\s*상품|대안/u';
 /** 없는 형태의 수로관 표에서 GPT 가 따로 쓰면 겹치는 말 */
 const RAG_FORM_ALT_DROP = '/[A-Z]형|없|않|못\s*했|대안|대신|다른\s*(?:상품|제품|형태|종류)|확인된\s*규격|표에/u';
 
@@ -3460,6 +3465,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
         'explicit'     => $explicit,
         'channel_size' => rag_channel_size($messages),
         'place_hint'   => rag_place_hint($messages),
+        'said_channel' => (bool) preg_match('/수로|측구|트렌치|플륨/u', implode(' ', array_map(static fn($m) => ($m['role'] ?? '') === 'user' && is_string($m['content'] ?? null) ? $m['content'] : '', $messages))),
         'runs'         => $runsCtx,
         'traffic'      => $trafficInfo,
         'recent_cards' => $recentCards,
@@ -3713,7 +3719,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     foreach ($events as $ev) { if (($ev['type'] ?? '') === 'material_sources') { $matMakers = array_merge($matMakers, array_column((array) ($ev['sources'] ?? []), 'maker')); } }
     if ($matMakers) { $responseText = rag_strip_source_phrases($responseText, $matMakers); }   // 제조사 출처는 화면 하단에만(2026-11-12)
     if ($turnCards && !$similars && !$substitutes) {   // 서버 안내는 맨 앞에 한 번만(마스터님 12-23) — 바로 묻는 질문의 없는 형태 안내는 이 두 문장이 답 전부
-        if ($gradeMix !== '')    { $responseText = rag_single_lead($responseText, $gradeMix, RAG_GRADE_MIX_DROP); }
+        if ($gradeMix !== '')    { $responseText = $directAsk ? $gradeMix : rag_single_lead($responseText, $gradeMix, RAG_GRADE_MIX_DROP); }
         elseif ($formAlt !== '') { $responseText = $directAsk ? $formAlt : rag_single_lead($responseText, $formAlt, RAG_FORM_ALT_DROP); $missingRegs = []; }
     }
     $responseText = rag_registered_note($responseText, $missingRegs);   // 없는 형태 말의 등록 규격을 빠뜨렸으면(운영 상담 #199)
