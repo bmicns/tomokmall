@@ -18,19 +18,6 @@ declare(strict_types=1);
     ];
     spl_autoload_register(static function (string $class) use ($psr4, $classmap, $base): void {
         if (isset($classmap[$class])) { require $classmap[$class]; return; }
-        // 팝빌 SDK 는 한 파일에 여러 클래스 — 파일 단위로 읽음(팩스만 씀)
-        // SDK 가 PHP 8.4 에서 내는 '선언 방식' 경고(E_DEPRECATED)는 화면에 나오지 않게 읽는 동안만 끔. 통신 방식 = curl
-        if (strncmp($class, 'Linkhub\\', 8) === 0) {
-            if (!defined('LINKHUB_COMM_MODE')) { define('LINKHUB_COMM_MODE', 'CURL'); }
-            $old = error_reporting(error_reporting() & ~E_DEPRECATED);
-            require_once $base . '/linkhub/linkhub/src/Authority.php';
-            if (strncmp($class, 'Linkhub\\Popbill\\', 16) === 0) {
-                require_once $base . '/linkhub/popbill/src/PopbillBase.php';
-                require_once $base . '/linkhub/popbill/src/PopbillFax.php';
-            }
-            error_reporting($old);
-            return;
-        }
         foreach ($psr4 as $prefix => $dir) {
             if (strncmp($class, $prefix, strlen($prefix)) === 0) {
                 $file = $dir . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';

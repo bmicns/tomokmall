@@ -42,7 +42,7 @@ function pos_render_sections(array $estimate): void
     }
     $closedNote = $open ? '' : '견적이 완료된 뒤에 작성할 수 있습니다.';
     $dots = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="13" cy="8" r="1.5" fill="currentColor"/></svg>';
-    // 진행 = 마지막 전송 결과. 결과를 기다리는 전송이 있으면 화면을 열 때 팝빌에 한 번 물어 갱신(12-16 — 전송 내역 창을 열어야만 바뀌던 문제)
+    // 진행 = 마지막 전송 결과. 결과를 기다리는 전송이 있으면 화면을 열 때 바로빌에 한 번 물어 갱신(12-16 — 전송 내역 창을 열어야만 바뀌던 문제)
     $stText = function (string $type, ?array $d): string {
         if ($d && ($d['status'] ?? '') === 'SENT') { pos_fax_refresh($type, (int) $d['id']); }
         return pos_progress_text($d, $d ? pos_last_send_result($type, (int) $d['id']) : null);

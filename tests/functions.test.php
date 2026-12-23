@@ -1993,14 +1993,25 @@ $kept = rag_last_quote_only($evs);
 ok('한 턴 견적 카드는 마지막 하나만', count($kept) === 4 && $kept[2]['n'] === 2 && $kept[3]['type'] === 'legal_sources');
 eq('견적 카드 없으면 그대로', rag_last_quote_only([['type' => 'a']]), [['type' => 'a']]);
 
-// 팝빌 팩스(12-15): 번호 정리·결과 코드 해석
-require_once __DIR__ . '/../app/popbill_fax.php';
-eq('팩스 번호: 하이픈 제거', popbill_fax_number('031-000-0001'), '0310000001');
-eq('팩스 번호: 너무 짧으면 빈 값', popbill_fax_number('1234'), '');
-eq('팩스 결과: 완료+100 = 성공', popbill_fax_result_map(3, 100)[0], 'SUCCESS');
-eq('팩스 결과: 완료+504 = 실패(잘못된 수신번호)', popbill_fax_result_map(3, 504), ['FAIL', '504', '잘못된 수신번호']);
-eq('팩스 결과: 취소 = 실패', popbill_fax_result_map(4, 0)[0], 'FAIL');
-ok('팩스 결과: 전송중이면 아직 없음', popbill_fax_result_map(2, 0) === null);
+// 바로빌 팩스(12-23): 번호 정리·결과 코드 해석·SOAP 요청/응답
+require_once __DIR__ . '/../app/barobill_fax.php';
+eq('팩스 번호: 하이픈 제거', barobill_fax_number('031-000-0001'), '0310000001');
+eq('팩스 번호: 너무 짧으면 빈 값', barobill_fax_number('1234'), '');
+eq('팩스 결과: 완료+802 = 성공', barobill_fax_result_map(3, '802')[0], 'SUCCESS');
+eq('팩스 결과: 완료+804 = 실패(잘못된 수신번호)', barobill_fax_result_map(3, '804'), ['FAIL', '804', '잘못된 수신번호']);
+eq('팩스 결과: 전송실패+통화중', barobill_fax_result_map(6, '803'), ['FAIL', '803', '통화중']);
+eq('팩스 결과: 일부만 성공 = 실패', barobill_fax_result_map(7, ''), ['FAIL', 'S7', '일부 쪽만 전송됨']);
+eq('팩스 결과: 취소 = 실패', barobill_fax_result_map(4, '')[0], 'FAIL');
+ok('팩스 결과: 전송중이면 아직 없음', barobill_fax_result_map(2, '') === null);
+ok('팩스 결과: 완료인데 결과 코드가 아직 없으면 기다림', barobill_fax_result_map(3, '') === null);
+$bk = sys_get_temp_dir() . '/bbk' . getmypid();
+ok('파일 서버 지문: 처음은 기억, 같으면 통과, 다르면 막음', barobill_hostkey_ok('aa', $bk) && barobill_hostkey_ok('aa', $bk) && !@barobill_hostkey_ok('bb', $bk));
+unlink($bk);
+$bx = barobill_soap_body('SendFaxFromFTPEx', ['ReceiveCorp' => 'A&B <상사>', 'FileNames' => ['a.png', 'b.png']]);
+ok('SOAP 요청: 특수문자 처리·파일 목록', str_contains($bx, 'A&amp;B &lt;상사&gt;') && str_contains($bx, '<FileNames><string>a.png</string><string>b.png</string></FileNames>'));
+$br = '<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><R xmlns="http://ws.baroservice.com/"><SendState>3</SendState><SendResult>802</SendResult></R></soap:Body></soap:Envelope>';
+eq('SOAP 응답 읽기', barobill_soap_values($br, ['SendState', 'SendResult', 'None']), ['SendState' => '3', 'SendResult' => '802', 'None' => null]);
+eq('SOAP 응답이 XML 이 아니면 null', barobill_soap_values('<html', ['SendState']), ['SendState' => null]);
 
 // 상차·하차 방법(12-15): 방법 + 장비 준비 → 한 칸, 다시 나누기
 require_once __DIR__ . '/../app/po_shipment.php';
