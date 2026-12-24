@@ -145,6 +145,18 @@ function ai_direct_inquiry_enabled(?bool $set = null): bool
 // false: 반영 전처럼. 가격·수량 계산·고객이 말한 차량 조건의 안전 규칙은 스위치와 관계없이 그대로
 const FEATURE_AI_GRADE_SIZE_GUIDE = true;
 
+// 모델명·관경으로 찾기(마스터님 2026-12-24, 두 상담 공통): 고객이 말한 모델명('NS-03')이 등록된 상품이면 그 모델만 찾고, 'D300'·'Ø300'은 폭이 아니라 관경으로 찾는다.
+// false: 반영 전처럼(모델명 숫자를 빼고 이름으로만 검색). 가격·수량 계산·하중 안전 규칙은 그대로
+const FEATURE_AI_MODEL_CODE = true;
+
+/** 모델명·관경으로 찾기 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
+function ai_model_code_enabled(?bool $set = null): bool
+{
+    static $override = null;
+    if ($set !== null) { $override = $set; }
+    return $override ?? FEATURE_AI_MODEL_CODE;
+}
+
 /** 등급별 표·수로관 규격 읽기 켜짐 여부. 테스트는 $set 으로 이 요청 동안만 바꿀 수 있다. */
 function ai_grade_size_guide_enabled(?bool $set = null): bool
 {

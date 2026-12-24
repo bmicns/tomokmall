@@ -1792,6 +1792,8 @@ function rag_prepare_search_input(array $input, array $ctx): array
     $fills = array_merge($fills, $f2);
     [$input, $f5] = rag_apply_channel_size($input, $ctx['channel_size'] ?? null, $explicit);   // 수로관 '300x300' = 폭×깊이(12-23)
     $fills = array_merge($fills, $f5);
+    [$input, $f6] = rag_apply_model_code($input, $ctx['model_code'] ?? [], $explicit);   // 모델명 'NS-03'·관경 'D300'(12-24)
+    $fills = array_merge($fills, $f6);
     [$input, $f3, $c3] = rag_apply_ambiguity($input, $explicit);
     $fills = array_merge($fills, $f3);
     $clarify = array_merge($clarify, $c3);
@@ -1902,6 +1904,56 @@ function rag_apply_channel_size(array $input, ?array $size, array $explicit = []
     $input['depth_mm'] = $size['d'];
     if ($size['l'] !== null) { $input['product_length_mm'] = $size['l']; }
     return [$input, ['수로관 규격 ' . spec_axis_num($size['w']) . '×' . spec_axis_num($size['d']) . ' → 폭×깊이' . ($size['l'] !== null ? '×길이' : '')]];
+}
+
+/**
+ * 고객이 말한 모델명('NS-03')과 관경('D300'·'Ø300') (순수 함수, 마스터님 2026-12-24) — 나중 말이 이긴다.
+ * 모델명·관경 없이 다른 품목을 말하면('그레이팅 폭 300') 앞에서 말한 값은 쓰지 않고, 폭을 새로 말하면 관경은 쓰지 않는다.
+ * @return array{codes:list<string>, dia:?float}
+ */
+function rag_said_model(array $messages): array
+{
+    $codes = [];
+    $dia = null;
+    foreach ($messages as $m) {
+        if (($m['role'] ?? '') !== 'user') { continue; }
+        $t = (string) ($m['content'] ?? '');
+        $c = ai_model_codes_in($t);
+        $d = preg_match('/(?:(?<![A-Za-z0-9])[DdØøΦφ∅]\s?-?|(?:관경|직경|지름|내경|구경)\s*(?:은|는|이|가|:)?\s*)(\d{2,4})(?![\d.])/u', $t, $x) === 1 ? (float) $x[1] : null;
+        if ($c) {
+            if ($c !== $codes) { $dia = null; }
+            $codes = $c;
+        } elseif (rag_inquiry_family($t) !== '') {   // 품목을 말했는데 모델명은 없음 — 새 품목
+            $codes = [];
+            $dia = null;
+        }
+        if ($d !== null) { $dia = $d; }
+        elseif (preg_match('/(?:폭|너비)\s*(?:은|는|을|를|이|가|:)?\s*\d/u', $t) === 1) { $dia = null; }
+    }
+    return ['codes' => $codes, 'dia' => $dia];
+}
+
+/** 검색 입력에 고객이 말한 모델명·관경 넣기 (순수 함수) — 덮개 검색에는 쓰지 않는다('NS-03에 맞는 그레이팅'). GPT 가 관경을 폭·규격 숫자로 넘긴 값은 뺀다. [입력, 바꾼 내용] */
+function rag_apply_model_code(array $input, array $said, array $explicit = []): array
+{
+    unset($input['model_codes'], $input['diameter_mm']);   // 서버만 넣는 칸
+    $q = (string) ($input['query'] ?? '');
+    if (!ai_model_code_enabled() || ai_is_cover_query($q)) { return [$input, []]; }
+    $fills = [];
+    if ($said['codes'] ?? []) {
+        $input['model_codes'] = $said['codes'];
+        $fills[] = '모델명 ' . implode('·', $said['codes']) . ' 상품만(등록된 모델일 때)';
+    }
+    $dia = $said['dia'] ?? null;
+    if ($dia !== null) {
+        $input['diameter_mm'] = $dia;
+        foreach (['width_mm', 'spec_mm', 'product_length_mm'] as $k) {
+            $g = ai_parse_mm($input[$k] ?? null);
+            if ($g !== null && abs($g - $dia) < 0.5 && !isset($explicit['cond'][$k])) { unset($input[$k]); if ($k === 'spec_mm') { unset($input['spec_strict']); } }
+        }
+        $fills[] = '관경 D' . spec_axis_num($dia) . '(폭 아님)';
+    }
+    return [$input, $fills];
 }
 
 /** 서버 안내 $lead 를 답 맨 앞에 한 번만 넣고, GPT 가 같은 내용($drop)을 따로 말한 문장은 뺀다 (순수 함수, 마스터님 12-23). 제품 줄('- ')은 그대로 */
@@ -2533,7 +2585,7 @@ function rag_must_search(string $lastUser, array $explicit, array $formTerms, bo
  */
 function rag_direct_inquiry(string $text): bool
 {
-    if (rag_inquiry_family($text) === '') { return false; }
+    if (rag_inquiry_family($text) === '' && !(ai_model_code_enabled() && ai_model_codes_in($text))) { return false; }   // 품목 이름 없이 모델명만('NS-03 있어요?')도
     return preg_match('/(?<!고)(?<!고\s)있(?:어요|어\s*\?|나요|습니까|는지|을까요|냐|니)|파(?:나요|시나요|세요|는지)|판매\s*(?:하|되|중)|가격|얼마|단가|몇\s*(?:m|미터|메타)\s*짜리|길이(?:는|가)\s*(?:몇|얼마)/u', $text) === 1;
 }
 
@@ -3464,6 +3516,7 @@ function rag_process(array $messages, string $sid, string $style = 'consult'): a
     $searchCtx   = [
         'explicit'     => $explicit,
         'channel_size' => rag_channel_size($messages),
+        'model_code' => rag_said_model($messages),
         'place_hint'   => rag_place_hint($messages),
         'said_channel' => (bool) preg_match('/수로|측구|트렌치|플륨/u', implode(' ', array_map(static fn($m) => ($m['role'] ?? '') === 'user' && is_string($m['content'] ?? null) ? $m['content'] : '', $messages))),
         'runs'         => $runsCtx,

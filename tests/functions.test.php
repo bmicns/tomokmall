@@ -2054,5 +2054,35 @@ eq('빈 분류: 상품 0개 분류와 빈 중분류만', $ceEmpty, [9, 26]);
 eq('빈 분류: 상품이 하나도 없으면 대분류까지 숨김', category_empty_ids([14 => null, 271 => 14], []), [14, 271]);
 eq('빈 분류: 부모 고리가 있어도 멈춤', category_empty_ids([1 => 2, 2 => 1, 3 => null], [1 => 1]), [3]);
 
+// 모델명·관경으로 찾기(12-24, A23)
+require_once __DIR__ . '/../app/ai_tools.php';
+require_once __DIR__ . '/../app/rag.php';
+eq('모델명: NS-03', ai_model_codes_in('돌무늬 원형사각수로관 NS-03 D300 가격 얼마예요?'), ['NS-03']);
+eq('모델명: 붙여 쓴 NS03·소문자', ai_model_codes_in('ns03 있어요?'), ['NS-03']);
+eq('모델명: 끝 글자 MA-400A', ai_model_codes_in('집수정 MA-400A'), ['MA-400A']);
+eq('모델명: 한 글자(D300·T-14·H500)는 아님', ai_model_codes_in('D300 T-14 H500 S200 A형'), []);
+eq('모델명: 재질·표준 이름은 아님', ai_model_codes_in('PE300 THP-200 KS-4006 SUS304'), []);
+eq('모델명: 띄어 쓴 숫자는 0 으로 시작할 때만', [ai_model_codes_in('NS 03'), ai_model_codes_in('흄관 KD 300')], [['NS-03'], []]);
+ok('모델명 정규식: NS-03 = NS03·(NS-03)', preg_match('/' . ai_model_code_regex('NS-03') . '/', 'D300*2M (NS03)') === 1 && preg_match('/' . ai_model_code_regex('NS-03') . '/', '돌무늬원형사각수로관NS-03') === 1);
+ok('모델명 정규식: NS-02·NS-030·DNS-03 은 다름', preg_match('/' . ai_model_code_regex('NS-03') . '/', 'NS-02 NS-030 DNS-03') === 0);
+ok('관경: 규격의 첫 D 표기', ai_row_has_diameter(['spec' => '규격: D300*2M (460*470*2000) (NS-03) | 중량: 500kg'], 300.0));
+ok('관경: 접속부 D300 은 그 상품 관경이 아님', !ai_row_has_diameter(['spec' => '규격: D600 (접속부 D300)'], 300.0));
+ok('관경: 폭 300 은 관경이 아님', !ai_row_has_diameter(['spec' => '규격: 300*1000*50'], 300.0));
+$mcMsgs = static fn(string ...$t) => array_map(static fn($x) => ['role' => 'user', 'content' => $x], $t);
+eq('고객 말: 모델명+관경', rag_said_model($mcMsgs('원형수로관 NS-03 D300 얼마예요?')), ['codes' => ['NS-03'], 'dia' => 300.0]);
+eq('고객 말: 관경은 다음 턴에', rag_said_model($mcMsgs('NS-03 있어요?', '관경 300으로요')), ['codes' => ['NS-03'], 'dia' => 300.0]);
+eq('고객 말: 다른 품목을 말하면 지움', rag_said_model($mcMsgs('원형수로관 NS-03 D300', '그레이팅 폭 300 얼마예요?')), ['codes' => [], 'dia' => null]);
+eq('고객 말: 흄관 300mm 는 관경 표기 아님', rag_said_model($mcMsgs('흄관 300mm 있어요?')), ['codes' => [], 'dia' => null]);
+[$mcIn, $mcFill] = rag_apply_model_code(['query' => '원형수로관', 'width_mm' => 300, 'spec_mm' => 300, 'spec_strict' => true, 'model_codes' => ['XX-1']], ['codes' => ['NS-03'], 'dia' => 300.0]);
+eq('검색 입력: 폭·규격 300 을 관경으로', $mcIn, ['query' => '원형수로관', 'model_codes' => ['NS-03'], 'diameter_mm' => 300.0]);
+ok('검색 입력: 바꾼 내용 기록', count($mcFill) === 2);
+eq('검색 입력: 고객이 폭이라고 말한 값은 그대로', rag_apply_model_code(['query' => '수로관', 'width_mm' => 300], ['codes' => [], 'dia' => 300.0], ['cond' => ['width_mm' => 300]])[0], ['query' => '수로관', 'width_mm' => 300, 'diameter_mm' => 300.0]);
+eq('검색 입력: 덮개 검색에는 안 씀', rag_apply_model_code(['query' => '그레이팅'], ['codes' => ['NS-03'], 'dia' => 300.0])[0], ['query' => '그레이팅']);
+eq('검색 입력: GPT 가 넣은 서버 전용 칸은 지움', rag_apply_model_code(['query' => '흄관', 'diameter_mm' => 300, 'model_codes' => ['NS-03']], ['codes' => [], 'dia' => null])[0], ['query' => '흄관']);
+ai_model_code_enabled(false);
+eq('스위치 끄면 예전처럼', rag_apply_model_code(['query' => '원형수로관', 'width_mm' => 300], ['codes' => ['NS-03'], 'dia' => 300.0])[0], ['query' => '원형수로관', 'width_mm' => 300]);
+ai_model_code_enabled(true);
+ok('바로 묻는 질문: 품목 이름 없이 모델명만', rag_direct_inquiry('NS-03 있어요?'));
+
 echo "\n결과: {$pass} 통과 / {$fail} 실패\n";
 exit($fail > 0 ? 1 : 0);

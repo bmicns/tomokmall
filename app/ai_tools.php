@@ -601,7 +601,7 @@ function tool_search_products(array $input): string
     $dimParams = [];
     $dimSql    = $want ? ai_dim_sql($want, $dimParams) : '';
     $dimTotal  = null;
-    $find      = static fn(string $q, int $n) => search_products($q, $n, 0, $dimTotal, $dimSql, $dimParams);   // 치수 조건은 모든 재검색에 그대로(완화하지 않음)
+    $find      = static function (string $q, int $n) use (&$dimTotal, &$dimSql, &$dimParams): array { return search_products($q, $n, 0, $dimTotal, $dimSql, $dimParams); };   // 치수 조건은 모든 재검색에 그대로(완화하지 않음)
     $cond      = ai_dim_cond_label($want, $specMm);
 
     // ★숫자 역할 분리: AI 질의 텍스트의 떠도는 숫자(길이·수량 등)는 규격 오필터를 유발하므로 제거.
@@ -611,6 +611,23 @@ function tool_search_products(array $input): string
         $qText = $rawQuery; // 안전장치: 전부 숫자였으면 원본 사용
     }
     $effQuery = $specMm > 0 ? ($qText . ' ' . $specMm) : $qText;
+
+    // 관경(diameter_mm — 고객이 'D300'으로 말한 값, 서버가 넣음, 12-24): 폭·규격 숫자 대신 관경 칸과 규격의 D 표기로만 확인
+    $onlyIdsGiven = ai_int_list($input['only_ids'] ?? null, 20) !== [];
+    $diaMm    = ai_model_code_enabled() && !$onlyIdsGiven ? (ai_parse_mm($input['diameter_mm'] ?? null) ?? 0.0) : 0.0;
+    // 모델명(model_codes — 고객이 말한 'NS-03', 서버가 넣음, 12-24): 등록된 모델이면 이름 검색 대신 그 모델 상품만 후보로
+    $codeRows = ai_model_code_enabled() && !$onlyIdsGiven ? ai_model_code_rows(is_array($input['model_codes'] ?? null) ? $input['model_codes'] : [], $qText) : [];
+    if ($codeRows && $diaMm <= 0 && $specMm > 0 && array_filter($codeRows, static fn($r) => ai_row_has_diameter($r, (float) $specMm))) {
+        $diaMm = (float) $specMm;   // 모델명과 함께 말한 '관경 300' — GPT 가 spec_mm 으로 넘긴 값
+        $specMm = 0;
+        $effQuery = $qText;
+    }
+    $diaNote = '';
+    if ($diaMm > 0) {
+        $dimSql .= ai_diameter_sql($diaMm, $dimParams);
+        $cond    = ai_dim_cond_label($want, $specMm);
+        $cond   .= ($cond !== '' ? '·' : '') . '관경 ' . spec_axis_num($diaMm) . 'mm';
+    }
 
     // 중복 제거·재정렬 여지를 두려고 넉넉히 조회
     $fetch = max(40, $limit * 8);
@@ -632,10 +649,10 @@ function tool_search_products(array $input): string
         $recheckRows = array_map(static fn($r) => (preg_match('/그레이팅/u', (string) ($r['name'] ?? '')) ? ['_nominal' => true] : []) + $r, $recheckRows);
     }
     $recheck   = $recheckRows ? ai_recheck($recheckRows, $want, $traffic) : [];
-    $rows      = $onlyIds ? $recheckRows : $find($effQuery, $fetch);
+    $rows      = $onlyIds ? $recheckRows : ($codeRows ?: $find($effQuery, $fetch));
     $matchCatIds = [];
     // 상품명에 품목 이름이 없는 카테고리(1련암거 — 상품명이 규격 코드뿐): 검색어가 카테고리 이름에 들어 있으면 그 상품을 후보로(2026-11-12)
-    if (!$onlyIds) {
+    if (!$onlyIds && !$codeRows) {
         $catRows = ai_category_name_rows($qText, $rows, $want, $specMm);
         if ($catRows) { $rows = array_merge($rows, $catRows); }
         // 검색어가 분류 이름에만 있는 상품(상용콘크리트 2026-11-12: '투수블록' → 분류 '인조화강블록 투수/불투수', 'U형 수로관' → 'U형 플륨')
@@ -644,6 +661,17 @@ function tool_search_products(array $input): string
     }
     if ($onlyIds) {
         $limit = max($limit, count($rows));   // 지정한 상품은 모두 표에(조건에 맞는 것만)
+    }
+    if ($diaMm > 0) {
+        $same = array_values(array_filter($rows, static fn($r) => ai_row_has_diameter($r, $diaMm)));
+        if ($same) {
+            $rows = $same;
+        } elseif ($codeRows) {   // 그 모델은 있는데 그 관경이 없음 — 같은 모델의 다른 관경을 보이고 알린다
+            $diaNote = '요청하신 관경 ' . spec_axis_num($diaMm) . 'mm와 일치하는 상품은 없어 같은 모델의 다른 관경 상품을 안내해 드립니다.';
+            $cond    = ai_dim_cond_label($want, $specMm);
+        } else {   // 관경으로 확인되는 상품이 없으면 예전처럼 규격 숫자로 찾음(가까운 규격 안내 포함)
+            return tool_search_products(['diameter_mm' => null, 'spec_mm' => $diaMm] + $input);
+        }
     }
 
     // ★0건 대안 제시: 데드엔드("제품 선택하세요"만 노출) 방지
@@ -1092,6 +1120,18 @@ function tool_search_products(array $input): string
         $extraNotes[] = $gm;
     }
     if ($depthNote !== '') { $extraNotes[] = $depthNote; }
+    if ($diaNote !== '') { $extraNotes[] = $diaNote; }
+    if ($codeRows && $diaMm <= 0) {   // 모델명만 말함 — 표는 일부라, 그 모델의 등록 관경을 알려 준다(답이 표의 규격만 있다고 하지 않게)
+        $dias = [];
+        foreach ($codeRows as $r) {
+            $reg = parse_spec_field((string) ($r['spec'] ?? ''))['spec'] ?: (string) ($r['spec'] ?? '');
+            if (preg_match('/(?<![A-Za-z0-9])[DdØøΦφ∅]\s?(\d+(?:\.\d+)?)/u', $reg, $dm)) { $dias[(string) (float) $dm[1]] = (float) $dm[1]; }
+        }
+        sort($dias);
+        if (count($dias) > 1) {
+            $extraNotes[] = '이 모델의 등록 관경: ' . implode('·', array_map(static fn($d) => 'D' . spec_axis_num($d), $dias)) . '. 표는 그중 일부입니다. 고객이 관경을 말하지 않았으면 표의 규격만 있다고 하지 말고 필요한 관경을 물어봅니다.';
+        }
+    }
     if ($recheck) {
         $out['recheck'] = $recheck;   // 앞서 보인 제품을 지금 조건으로 다시 확인한 결과
         $rn = ai_recheck_note($recheck);
@@ -1627,6 +1667,92 @@ function ai_row_dim_mm(array $row, string $k): ?float
         return ($v !== null && $v !== '') ? (float) $v : null;
     }
     return ai_spec_labeled_dims((string) ($row['spec'] ?? ''))[$k] ?? null;
+}
+
+/** 모델명의 앞 글자가 재질·표준 이름이라 모델명으로 보지 않는 말('PE300'·'KS-4006') */
+const AI_MODEL_CODE_NOT = ['PE', 'PVC', 'PP', 'HDPE', 'THP', 'HIVG', 'KS', 'KC', 'KDS', 'KCS', 'LH', 'SUS', 'STS', 'EX', 'PC', 'PHC', 'MM', 'CM', 'KG'];
+
+/**
+ * 글에 적힌 모델명 (순수 함수, 마스터님 2026-12-24) — 영문 2~4자 + 숫자: 'NS-03'·'NS03'·'NS 03'(0 으로 시작할 때만)·'DR-01'·'MA-400A'·'KD303'.
+ * 한 글자('D300' 관경·'T-14' 하중·'A형')와 재질·표준 이름은 모델명이 아니다. 실제로 등록된 모델인지는 ai_model_code_rows 가 확인.
+ * @return list<string> 예: ['NS-03']
+ */
+function ai_model_codes_in(string $text): array
+{
+    preg_match_all('/(?<![A-Za-z0-9])([A-Za-z]{2,4})(?:\s?-\s?(?=\d)|(?=\d)|\s(?=0\d))(\d{1,3})([A-Za-z]?)(?![A-Za-z0-9])/u', $text, $m, PREG_SET_ORDER);
+    $out = [];
+    foreach ($m as $x) {
+        if (in_array(strtoupper($x[1]), AI_MODEL_CODE_NOT, true)) { continue; }
+        $out[] = strtoupper($x[1] . '-' . $x[2] . $x[3]);
+    }
+    return array_slice(array_values(array_unique($out)), 0, 4);
+}
+
+/** 모델명 → 규격·모델 코드·상품명·분류 이름에서 찾는 정규식 (순수 함수). '-'·앞의 0 은 있어도 없어도 같음, 'NS-03'은 'NS-030'·'DNS-03'과 다름 */
+function ai_model_code_regex(string $code): string
+{
+    if (!preg_match('/^([A-Z]{2,4})-(\d{1,3})([A-Z]?)$/', $code, $m)) { return ''; }
+    return '(^|[^A-Za-z0-9])' . $m[1] . '-?0*' . (ltrim($m[2], '0') ?: '0') . $m[3] . '([^A-Za-z0-9]|$)';
+}
+
+/** 그 모델명의 판매 중 상품 — 등록된 모델이 아니면 빈 목록(이름 검색 그대로) */
+function ai_model_code_rows(array $codes, string $query = ''): array
+{
+    $res = array_values(array_filter(array_map(static fn($c) => ai_model_code_regex((string) $c), array_slice($codes, 0, 4))));
+    $pdo = db();
+    if (!$res || !$pdo) { return []; }
+    // 검색어가 다른 품목이면('NS-03용 집수정') 모델명으로 좁히지 않는다 — 검색어의 한글 낱말이 그 모델 상품명·분류에 하나는 있어야 함
+    preg_match_all('/[가-힣]{2,}/u', $query, $w);
+    $words = $w[0] ?? [];
+    try {
+        $st = $pdo->prepare("SELECT p.*, c.name AS category_name FROM products p JOIN categories c ON c.id = p.category_id
+            WHERE p.is_active = 1 AND CONCAT_WS(' ', p.name, p.spec, c.name) REGEXP :re ORDER BY p.id LIMIT 200");
+        $st->execute([':re' => implode('|', array_map(static fn($r) => "({$r})", $res))]);
+        $rows = $st->fetchAll();
+    } catch (\Throwable $e) {
+        return [];
+    }
+    if (!$words) { return $rows; }
+    return array_values(array_filter($rows, static function (array $r) use ($words): bool {
+        $hay = str_replace(' ', '', ($r['name'] ?? '') . ' ' . ($r['category_name'] ?? ''));
+        foreach ($words as $x) { if (mb_strpos($hay, $x) !== false) { return true; } }
+        return false;
+    }));
+}
+
+/** 관경 표기 정규식 — 'D300'·'Ø300'·'Φ300'(뒤에 숫자가 이어지지 않음) */
+function ai_diameter_regex(float $mm): string
+{
+    return '(^|[^A-Za-z0-9])[DdØøΦφ∅]' . str_replace('.', '[.]', spec_axis_num($mm)) . '([^0-9.]|$)';
+}
+
+/**
+ * 상품의 관경이 그 값인지 (순수 함수) — 관경 칸(지름 dim_d·내경 dim_d_i) 또는 규격의 첫 D 표기.
+ * 첫 표기만 보는 이유: '600 (접속부 D300)' 같은 접속부 치수는 그 상품의 관경이 아니다.
+ */
+function ai_row_has_diameter(array $row, float $mm): bool
+{
+    if (spec_axes_row_fresh($row)) {
+        foreach (['dim_d', 'dim_d_i'] as $c) {
+            if (is_numeric($row[$c] ?? null) && abs((float) $row[$c] - $mm) < 0.5) { return true; }
+        }
+    }
+    $reg = parse_spec_field((string) ($row['spec'] ?? ''))['spec'] ?: (string) ($row['spec'] ?? '');
+    return preg_match('/(?<![A-Za-z0-9])[DdØøΦφ∅]\s?(\d+(?:\.\d+)?)/u', $reg, $m) === 1 && abs((float) $m[1] - $mm) < 0.5;
+}
+
+/** 관경 조건 SQL 조각 (DB 검색 전 거르기 — 최종 판정은 ai_row_has_diameter) */
+function ai_diameter_sql(float $mm, array &$params): string
+{
+    $params[':aidDre'] = ai_diameter_regex($mm);
+    $or = ['p.spec REGEXP :aidDre'];
+    if (spec_axes_ready()) {
+        $params[':aidD']  = $mm;
+        $params[':aidDi'] = $mm;
+        $or[] = 'p.dim_d = :aidD';
+        $or[] = 'p.dim_d_i = :aidDi';
+    }
+    return ' AND (' . implode(' OR ', $or) . ')';
 }
 
 /**
