@@ -17,10 +17,11 @@ declare(strict_types=1);
 
 const BAROBILL_NS = 'http://ws.baroservice.com/';
 
-/** 설정값(없으면 '') */
+/** 설정값(없으면 ''). '0' 도 값이므로 ?: 로 걸러내지 않는다(BAROBILL_IS_TEST=0) */
 function barobill_cfg(string $key): string
 {
-    return trim((string) (getenv($key) ?: ''));
+    $v = getenv($key);
+    return $v === false ? '' : trim($v);
 }
 
 /** 팩스에 필요한 값이 모두 있는지 — 없으면 전송 버튼은 안내만 */

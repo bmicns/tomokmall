@@ -2010,6 +2010,12 @@ eq('견적 카드 없으면 그대로', rag_last_quote_only([['type' => 'a']]), 
 
 // 바로빌 팩스(12-23): 번호 정리·결과 코드 해석·SOAP 요청/응답
 require_once __DIR__ . '/../app/barobill_fax.php';
+foreach (['0' => false, '1' => true, '' => true] as $bv => $bt) {
+    putenv('BAROBILL_IS_TEST=' . $bv);
+    ok("바로빌 환경: BAROBILL_IS_TEST='$bv' → " . ($bt ? '테스트' : '운영'), barobill_is_test() === $bt);
+}
+putenv('BAROBILL_IS_TEST');
+ok('바로빌 환경: 값이 없으면 테스트', barobill_is_test());
 eq('팩스 번호: 하이픈 제거', barobill_fax_number('031-000-0001'), '0310000001');
 eq('팩스 번호: 너무 짧으면 빈 값', barobill_fax_number('1234'), '');
 eq('팩스 결과: 완료+802 = 성공', barobill_fax_result_map(3, '802')[0], 'SUCCESS');
