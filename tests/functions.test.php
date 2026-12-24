@@ -2004,9 +2004,6 @@ eq('팩스 결과: 일부만 성공 = 실패', barobill_fax_result_map(7, ''), [
 eq('팩스 결과: 취소 = 실패', barobill_fax_result_map(4, '')[0], 'FAIL');
 ok('팩스 결과: 전송중이면 아직 없음', barobill_fax_result_map(2, '') === null);
 ok('팩스 결과: 완료인데 결과 코드가 아직 없으면 기다림', barobill_fax_result_map(3, '') === null);
-$bk = sys_get_temp_dir() . '/bbk' . getmypid();
-ok('파일 서버 지문: 처음은 기억, 같으면 통과, 다르면 막음', barobill_hostkey_ok('aa', $bk) && barobill_hostkey_ok('aa', $bk) && !@barobill_hostkey_ok('bb', $bk));
-unlink($bk);
 $bx = barobill_soap_body('SendFaxFromFTPEx', ['ReceiveCorp' => 'A&B <상사>', 'FileNames' => ['a.png', 'b.png']]);
 ok('SOAP 요청: 특수문자 처리·파일 목록', str_contains($bx, 'A&amp;B &lt;상사&gt;') && str_contains($bx, '<FileNames><string>a.png</string><string>b.png</string></FileNames>'));
 $br = '<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><R xmlns="http://ws.baroservice.com/"><SendState>3</SendState><SendResult>802</SendResult></R></soap:Body></soap:Envelope>';

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * 바로빌 e-팩스(마스터님 12-23 — 팝빌에서 변경) — 발주서·배송의뢰서를 팩스로 보내고 결과를 조회한다.
- * 방식: 쪽 그림을 바로빌 파일 서버에 올리고(암호화되는 SFTP 먼저, 안 되면 FTP) SOAP API 로 전송을 요청한다.
+ * 방식: 쪽 그림을 바로빌 파일 서버(FTP)에 올리고 SOAP API 로 전송을 요청한다.
  *       접수되면 바로빌이 올린 파일을 지운다. SDK 없이 curl 만 사용.
  * 문서: https://dev.barobill.co.kr/docs/references/팩스전송-API
  *
@@ -109,15 +109,16 @@ function barobill_error_text(int $code): string
     return $t === '' || preg_match('/^-?\d+$/', $t) ? '오류 코드 ' . $code : $t;
 }
 
-/** 파일 서버 주소. 바로빌은 같은 계정으로 SFTP 와 FTP 를 모두 받는다 */
-function barobill_file_url(string $proto, string $name = ''): string
+/**
+ * 파일 서버(FTP) 주소. 바로빌이 함께 제공하는 SFTP 는 닷홈 서버의 curl(libssh)이 서버 지문 등록을 요구해 쓸 수 없다(12-23 확인, curl 51).
+ */
+function barobill_file_url(string $name = ''): string
 {
-    $port = barobill_is_test() ? ['sftp' => 2202, 'ftp' => 9031] : ['sftp' => 2201, 'ftp' => 9030];
-    return $proto . '://' . (barobill_is_test() ? 'testftp' : 'ftp') . '.barobill.co.kr:' . $port[$proto] . '/' . rawurlencode($name);
+    return 'ftp://' . (barobill_is_test() ? 'testftp.barobill.co.kr:9031' : 'ftp.barobill.co.kr:9030') . '/' . rawurlencode($name);
 }
 
 /** 파일 서버 연결(여러 파일을 한 연결로) */
-function barobill_file_open(string $proto): \CurlHandle
+function barobill_file_open(): \CurlHandle
 {
     $c = curl_init();
     curl_setopt_array($c, [
@@ -127,78 +128,36 @@ function barobill_file_open(string $proto): \CurlHandle
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT        => 30,
     ]);
-    if ($proto === 'sftp') {
-        curl_setopt($c, CURLOPT_SSH_AUTH_TYPES, CURLSSH_AUTH_PASSWORD);
-        // 서버 신분(호스트 키) 확인: 처음 접속 때 지문을 기억하고, 달라지면 비밀번호를 보내기 전에 끊음
-        if (defined('CURLOPT_SSH_HOSTKEYFUNCTION')) {
-            curl_setopt($c, CURLOPT_SSH_HOSTKEYFUNCTION, static fn($ch, int $type, string $key, int $len): int
-                => barobill_hostkey_ok(hash('sha256', $key)) ? CURLKHMATCH_OK : CURLKHMATCH_MISMATCH);
-        }
-    }
     return $c;
 }
 
-/** 기억해 둔 지문과 같은지(처음이면 기억). 바로빌이 서버 키를 바꾸면 app/cache/barobill-hostkey-*.txt 를 지우면 된다 */
-function barobill_hostkey_ok(string $fingerprint, ?string $file = null): bool
+/** 파일들 올리기(['이름' => 바이트]). 실패하면 올린 것을 지우고 예외 */
+function barobill_file_put(array $files): void
 {
-    $file ??= __DIR__ . '/cache/barobill-hostkey-' . (barobill_is_test() ? 'test' : 'live') . '.txt';
-    $known = is_file($file) ? trim((string) file_get_contents($file)) : '';
-    if ($known === '') {
-        if ((!is_dir(dirname($file)) && !mkdir(dirname($file), 0775, true)) || file_put_contents($file, $fingerprint) === false) {
-            error_log('[barobill] 서버 지문을 저장하지 못함');
-        }
-        return true;
-    }
-    if (hash_equals($known, $fingerprint)) { return true; }
-    error_log('[barobill] 파일 서버 지문이 바뀜 — 바로빌에 확인 뒤 ' . basename($file) . ' 삭제');
-    $GLOBALS['barobill_hostkey_mismatch'] = true;
-    return false;
-}
-
-/** 파일들 올리기(['이름' => 바이트]). 실패하면 예외 */
-function barobill_file_put(string $proto, array $files): void
-{
-    $c = barobill_file_open($proto);
+    $c = barobill_file_open();
+    $sent = [];
     foreach ($files as $name => $data) {
         $fh = fopen('php://temp', 'r+');
         fwrite($fh, $data);
         rewind($fh);
-        curl_setopt_array($c, [CURLOPT_URL => barobill_file_url($proto, (string) $name), CURLOPT_UPLOAD => true, CURLOPT_INFILE => $fh, CURLOPT_INFILESIZE => strlen($data)]);
+        curl_setopt_array($c, [CURLOPT_URL => barobill_file_url((string) $name), CURLOPT_UPLOAD => true, CURLOPT_INFILE => $fh, CURLOPT_INFILESIZE => strlen($data)]);
         $ok = curl_exec($c) !== false;
         fclose($fh);
-        if (!$ok) { throw new RuntimeException($proto . ' 올리기 실패 curl ' . curl_errno($c)); }
-    }
-}
-
-/**
- * 암호화되는 SFTP 로 올리고, 서버 환경 때문에 안 되면 FTP 로(바로빌 기본 방식 — 12-23 닷홈에서 접속 확인). 쓴 방식을 돌려줌.
- * 서버 지문이 바뀐 경우는 FTP 로 넘어가지 않고 멈춘다.
- */
-function barobill_upload(array $files): string
-{
-    try {
-        barobill_file_put('sftp', $files);
-        return 'sftp';
-    } catch (\Throwable $e) {
-        error_log('[barobill] ' . $e->getMessage());
-        if (!empty($GLOBALS['barobill_hostkey_mismatch'])) { throw $e; }
-    }
-    try {
-        barobill_file_put('ftp', $files);
-        return 'ftp';
-    } catch (\Throwable $e) {
-        barobill_file_remove('ftp', array_keys($files));
-        throw $e;
+        $sent[] = (string) $name;
+        if (!$ok) {
+            $no = curl_errno($c);
+            if ($no !== 67 && $no !== 7) { barobill_file_remove($sent); }   // 로그인·접속 실패면 올라간 것이 없음
+            throw new RuntimeException('파일 올리기 실패 curl ' . $no);
+        }
     }
 }
 
 /** 접수되지 않은 파일 지우기(받는 분 정보가 있는 문서라 남기지 않음). 실패는 로그만 */
-function barobill_file_remove(string $proto, array $names): void
+function barobill_file_remove(array $names): void
 {
-    $c = barobill_file_open($proto);
-    curl_setopt_array($c, [CURLOPT_URL => barobill_file_url($proto), CURLOPT_NOBODY => true,
-        CURLOPT_QUOTE => array_map(static fn($n) => $proto === 'sftp' ? '*rm /' . $n : '*DELE ' . $n, $names)]);
-    if (curl_exec($c) === false) { error_log('[barobill] 올린 파일 삭제 실패 ' . $proto . ' curl ' . curl_errno($c)); }
+    $c = barobill_file_open();
+    curl_setopt_array($c, [CURLOPT_URL => barobill_file_url(), CURLOPT_NOBODY => true, CURLOPT_QUOTE => array_map(static fn($n) => '*DELE ' . $n, $names)]);
+    if (curl_exec($c) === false) { error_log('[barobill] 올린 파일 삭제 실패 curl ' . curl_errno($c)); }
 }
 
 /**
@@ -221,7 +180,7 @@ function barobill_fax_send(array $pages, string $to, string $toName, string $req
     foreach (array_values($pages) as $i => $png) { $files[$base . '-' . ($i + 1) . '.png'] = $png; }
     $names = array_keys($files);
     try {
-        $proto = barobill_upload($files);
+        barobill_file_put($files);
     } catch (\Throwable $e) {
         error_log('[barobill] ' . $e->getMessage());
         return ['ok' => false, 'error' => '팩스 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'];
@@ -247,7 +206,7 @@ function barobill_fax_send(array $pages, string $to, string $toName, string $req
     }
     if ($key === '' || preg_match('/^-\d+$/', $key)) {
         error_log('[barobill] send ' . ($key === '' ? '빈 응답' : $key));
-        barobill_file_remove($proto, $names);
+        barobill_file_remove($names);
         return ['ok' => false, 'error' => '팩스를 접수하지 못했습니다.' . ($key === '' ? '' : ' (' . barobill_error_text((int) $key) . ')')];
     }
     return ['ok' => true, 'receipt_num' => $key];
