@@ -552,7 +552,7 @@ function ai_estimate_quantity(array $p, float $lengthM, ?float $widthMm, ?float 
     $perMm = ai_row_dim_mm($p, 'l');
     if ($perMm !== null && $perMm >= 100) {
         // 여러 줄이면 줄마다 올림(자투리를 다른 줄에 이어 쓰는 PE·PVC 관류는 합계) — install_runs_piece_qty, 한 줄이면 기존 계산 그대로
-        return install_runs_piece_qty($lengthM, $perMm / 1000.0, $unit, $runs, install_runs_reuse_offcut($p));
+        return install_runs_piece_qty($lengthM, install_runs_unit_mm($perMm) / 1000.0, $unit, $runs, install_runs_reuse_offcut($p));
     }
 
     // 선형(본/개/조 등) — 길이 칸이 없는 상품: 규격 최대 치수 = 1개 길이(mm)

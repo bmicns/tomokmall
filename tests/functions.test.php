@@ -1051,7 +1051,13 @@ eq('폭 표기', ai_format_widths(['그레이팅수로용' => ['150', '200', '25
 
 echo "[AI 상담: 설치 길이 → 수량은 이름표의 길이 L 로(숫자 크기로 짐작하지 않음)·금액 비교 키 ai_cost_key·대표 규격]\n";
 eq('길이 L 500 그레이팅 10m → 20개', ai_estimate_quantity($D, 10.0, null, null), [20, '10m ÷ 0.5m = 20개']);
-eq('길이 L 995(날개형) 10m → 11개', ai_estimate_quantity($fr('285*995*25', ['dim_w' => 285, 'dim_l' => 995, 'dim_h' => 25]), 10.0, null, null)[0], 11);
+$G995 = $fr('285*995*25', ['dim_w' => 285, 'dim_l' => 995, 'dim_h' => 25]);
+eq('길이 L 995 는 1m 로 계산: 10m → 10개(마스터님 12-24)', ai_estimate_quantity($G995, 10.0, null, null), [10, '10m ÷ 1m = 10개']);
+eq('길이 L 995: 10.5m → 11개', ai_estimate_quantity($G995, 10.5, null, null)[0], 11);
+install_runs_ctx(['runs' => [10.0, 15.0], 'count' => 2]);
+eq('길이 L 995 여러 줄: 10m·15m → 25개', ai_estimate_quantity($G995, 25.0, null, null)[0], 25);
+install_runs_ctx(null, true);
+eq('995 가 아닌 길이는 그대로(990·998·1995)', array_map('install_runs_unit_mm', [990.0, 998.0, 1995.0, 995.0]), [990.0, 998.0, 1995.0, 1000.0]);
 eq('개거 길이 2.0m(2000mm) 6m → 3본(칸이 없을 때는 계산 못 하던 m 표기)', ai_estimate_quantity($M, 6.0, null, null)[0], 3);
 eq('칸이 없는 상품은 기존 규칙(1m 미만이면 계산 안 함)', [ai_estimate_quantity(['spec' => '규격: 500*500*50 | 단위: 개'], 10.0, null, null)[0], ai_estimate_quantity(['spec' => '규격: 500*1000*50 | 단위: 개'], 10.0, null, null)[0]], [null, 10]);
 $g10 = ['spec' => '규격: 500*1000*50 | 단위: 개'];

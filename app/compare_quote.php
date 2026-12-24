@@ -417,7 +417,7 @@ function cmp_piece_length(array $row): ?float
     $t = (string) ($row['category_name'] ?? '') . ' ' . (string) ($row['name'] ?? '');
     if (preg_match(CMP_FLAT_BLOCK_RE, $t) === 1) { return null; }
     $l = (float) $row['dim_l'];
-    return $l >= 500 && $l <= 12000 ? $l / 1000 : null;
+    return $l >= 500 && $l <= 12000 ? install_runs_unit_mm($l) / 1000 : null;   // 995mm 상품은 1m 로(두 상담 수량 계산과 같게)
 }
 
 /**

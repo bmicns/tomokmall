@@ -252,6 +252,12 @@ function install_runs_label(array $c, float $lengthM): string
     return count($u) === 1 ? $u[0] . 'm×' . count($c['runs']) . '줄' : implode('·', array_map(static fn($v) => $v . 'm', array_map($f, $c['runs'])));
 }
 
+/** 수량 계산에 쓰는 1개 길이(mm) (순수 함수) — 995mm 로 표기된 상품은 1m 로 센다(마스터님 2026-12-24, 10m = 10개). 다른 길이는 그대로. 화면 규격 표기는 바꾸지 않음 */
+function install_runs_unit_mm(float $mm): float
+{
+    return abs($mm - 995.0) < 0.05 ? 1000.0 : $mm;
+}
+
 /**
  * 1개 길이(m)로 줄별 수량 (순수 함수). 줄마다 길이를 알면 줄마다 올림해 더한다(줄 끝에서 자른 자투리를 다른 줄에 쓰지 않는 자재).
  * 자투리 재사용이 검증된 자재($reuse — 지금은 없음)·줄마다 길이를 모르면 합계로 계산한다(근거에 그 사실을 밝힘).
