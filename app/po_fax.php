@@ -55,7 +55,7 @@ function pos_fax_send(string $type, array $doc, int $staffId): array
     try {
         $html = pos_doc_html($type, $doc, pdf_head());
         $pdf = pdf_render($html);                    // 보낸 문서 보관용(인쇄본과 같음)
-        $pages = pdf_render_fax_images($html);       // 팩스로 보내는 것 = 세로 2292줄 흑백 그림(글자 깨짐·털 방지, 12-16)
+        $pages = pdf_render_fax_images($html);       // 팩스로 보내는 것 = 흑백 쪽 그림(업체가 다시 그리지 않는 크기 — app/pdf.php)
     } catch (\Throwable $e) {
         error_log('[po-fax] pdf: ' . $e->getMessage());
         return ['ok' => false, 'error' => '팩스로 보낼 PDF 를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'];
