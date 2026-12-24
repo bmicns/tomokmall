@@ -252,10 +252,21 @@ function install_runs_label(array $c, float $lengthM): string
     return count($u) === 1 ? $u[0] . 'm×' . count($c['runs']) . '줄' : implode('·', array_map(static fn($v) => $v . 'm', array_map($f, $c['runs'])));
 }
 
-/** 수량 계산에 쓰는 1개 길이(mm) (순수 함수) — 995mm 로 표기된 상품은 1m 로 센다(마스터님 2026-12-24, 10m = 10개). 다른 길이는 그대로. 화면 규격 표기는 바꾸지 않음 */
-function install_runs_unit_mm(float $mm): float
+/**
+ * 수량 계산에 쓰는 1개 길이(mm) (순수 함수, 마스터님 2026-12-24) — 화면 규격 표기는 바꾸지 않음.
+ *  - 995mm 로 표기된 상품은 1m 로 센다(10m = 10개).
+ *  - 규격에 '2M'·'1M'·'0.5M'가 적혀 있고 등록 길이가 그보다 2mm 짧은 상품(돌무늬 원형사각수로관 NS-03 'D150*2M (260*290*1998)')은 적힌 길이로 센다.
+ * 다른 길이는 그대로(예: 'M' 표기가 없는 잔디블록 998).
+ */
+function install_runs_unit_mm(float $mm, string $spec = ''): float
 {
-    return abs($mm - 995.0) < 0.05 ? 1000.0 : $mm;
+    if (abs($mm - 995.0) < 0.05) { return 1000.0; }
+    if (preg_match_all('/(?<![\d.])(\d+(?:\.\d+)?)\s*M(?![a-zA-Z0-9²])/u', $spec, $m)) {
+        foreach ($m[1] as $v) {
+            if (abs((float) $v * 1000 - $mm - 2.0) < 0.05) { return (float) $v * 1000; }
+        }
+    }
+    return $mm;
 }
 
 /**

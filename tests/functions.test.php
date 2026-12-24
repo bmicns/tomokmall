@@ -1057,6 +1057,9 @@ eq('길이 L 995: 10.5m → 11개', ai_estimate_quantity($G995, 10.5, null, null
 install_runs_ctx(['runs' => [10.0, 15.0], 'count' => 2]);
 eq('길이 L 995 여러 줄: 10m·15m → 25개', ai_estimate_quantity($G995, 25.0, null, null)[0], 25);
 install_runs_ctx(null, true);
+$ns = static fn(string $m, float $l) => $fr("D150*{$m} (260*290*" . (int) $l . ') (NS-03)', ['dim_l' => $l], 1000, '원형수로관', '본');
+eq('NS-03 2M·1M·0.5M(등록 1998·998·498mm): 10m → 5·10·20본(마스터님 12-24)', [ai_estimate_quantity($ns('2M', 1998), 10.0, null, null)[0], ai_estimate_quantity($ns('1M', 998), 10.0, null, null)[0], ai_estimate_quantity($ns('0.5M', 498), 10.0, null, null)[0]], [5, 10, 20]);
+eq("규격에 적힌 M 길이와 등록 길이가 2mm 차이일 때만", [install_runs_unit_mm(1998.0, '규격: D300*300*2M (460*490*1998)'), install_runs_unit_mm(1998.0, 'D300*1M (460*460*1998)'), install_runs_unit_mm(998.0, '998*998*155 (KD305)'), install_runs_unit_mm(1950.0, 'D300*2M')], [2000.0, 1998.0, 998.0, 1950.0]);
 eq('995 가 아닌 길이는 그대로(990·998·1995)', array_map('install_runs_unit_mm', [990.0, 998.0, 1995.0, 995.0]), [990.0, 998.0, 1995.0, 1000.0]);
 eq('개거 길이 2.0m(2000mm) 6m → 3본(칸이 없을 때는 계산 못 하던 m 표기)', ai_estimate_quantity($M, 6.0, null, null)[0], 3);
 eq('칸이 없는 상품은 기존 규칙(1m 미만이면 계산 안 함)', [ai_estimate_quantity(['spec' => '규격: 500*500*50 | 단위: 개'], 10.0, null, null)[0], ai_estimate_quantity(['spec' => '규격: 500*1000*50 | 단위: 개'], 10.0, null, null)[0]], [null, 10]);

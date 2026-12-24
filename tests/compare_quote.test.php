@@ -311,6 +311,7 @@ ok("배수 낱개 → m: 견적서 규격의 '6M' 또는 우리 규격에 없는
     cmp_unit_factor('ea', 'm', $pipeM, ['name' => '파형강관', 'spec' => 'D200×6M']) === 6.0 && cmp_unit_factor('ea', 'm', $pipeM, ['name' => '파형강관', 'spec' => 'D200*6000*1.6T']) === 6.0
     && cmp_unit_factor('ea', 'm', $pipeM, ['name' => '파형강관', 'spec' => 'D200']) === null && cmp_unit_factor('ea', 'm', $pipeM, ['name' => '파형강관', 'spec' => 'D1200*6000*2500']) === null);
 ok('배수 m → 낱개: 길이 995mm 상품은 1m 로(마스터님 12-24)', cmp_unit_factor('m', 'ea', ['name' => '중하중 그레이팅', 'category_name' => '중하중 그레이팅', 'spec' => '규격: 295*995*50H | 단위: 개', 'dim_l' => 995.0], ['name' => '그레이팅', 'spec' => '300']) === 1.0);
+ok('배수 m → 낱개: NS-03 0.5M(등록 498mm)는 0.5m 로(마스터님 12-24)', cmp_unit_factor('m', 'ea', ['name' => '원형수로관', 'category_name' => '돌무늬원형사각수로관NS-03', 'spec' => '규격: D150*0.5M (260*290*498) (NS-03) | 단위: 본', 'dim_l' => 498.0], ['name' => '원형수로관', 'spec' => 'D150']) === 2.0);
 ok('바꿀 수 없는 짝·모르는 단위는 null, 같은 단위는 1', cmp_unit_factor('roll', 'ea', $clayEa, $clayItem) === null && cmp_unit_factor('', 'ea', $clayEa, $clayItem) === null && cmp_unit_factor('m2', 'm', $pipeM, $clayItem) === null && cmp_unit_factor('ea', 'ea', $clayEa, $clayItem) === 1.0);
 $quPipe = cmp_quote_in_unit(['name' => '파형강관', 'spec' => 'D200', 'qty' => 30.0], 11500, 'm', $pipeEa);
 ok('견적서 m 단가 11,500원 × 30m → 본(6m) 단가 69,000원 × 5본', $quPipe !== null && $quPipe['quote'] === 69000 && $quPipe['conv'] === ['unit' => '본', 'theirs' => 69000, 'qty' => 5.0], $quPipe);
